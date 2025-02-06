@@ -1,8 +1,12 @@
 # Preprocessing Pipeline
 # Preprocessing handler
 
+# imports
+import helpers
 
-# import data from Box
+opts = []
+# get layout
+layout = helpers.get_bids_layout("PictureNaming", 1.3)
 # option to do all subjects or just one subject
 # option for type of processing to do
 
@@ -10,6 +14,8 @@
 # if linefilt
     # load raw data
     # do linefiltering
+    # currently doing 60hz AND setting freqs = None
+
 
 # if wavelet
     # load clean data - raw from layout, no preload

@@ -15,7 +15,7 @@ def get_bids_layout(task_name, task_v):
     LAB_root = os.path.join(HOME, "Box", "CoganLab")
     PN_path = os.path.join(LAB_root, ("BIDS-" + str(task_v) + "_" + task_name), "BIDS")
 
-    print("PN path: {}".format(PN_path))
+    # print("PN path: {}".format(PN_path))
     # layout is a lightweight container for all files in a BIDS directory
     layout = BIDSLayout(PN_path)
     print(layout)
