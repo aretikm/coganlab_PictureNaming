@@ -6,21 +6,9 @@ import os
 from ieeg.io import get_data, raw_from_layout, save_derivative
 import mne
 from ieeg.mt_filter import line_filter
-
-
-
-print("Done importing")
-
-# paths
-HOME = os.path.expanduser("~")
-LAB_root = os.path.join(HOME, "Box", "CoganLab")
-PN_path = os.path.join(LAB_root, "BIDS-1.3_PictureNaming", "BIDS")
-
-print("PN path: {}".format(PN_path))
-
+import helpers
 # layout is a lightweight container for all files in a BIDS directory
-layout = BIDSLayout(PN_path)
-print(layout)
+layout = helpers.get_bids_layout("PictureNaming", 1.3)
 
 # gets all subject ids in layout container
 subjects = layout.get(return_type="id", target="subject")
