@@ -5,7 +5,7 @@ from ieeg.mt_filter import line_filter
 import helpers
 
 
-def line_filter(layout, sub):
+def line_filter_wrapper(layout, sub):
     print("Line Filtering Subject: {}".format(sub))
     raw = raw_from_layout(layout, subject=sub, extension='.edf', preload=True)
 
@@ -15,6 +15,7 @@ def line_filter(layout, sub):
         filter_length='700ms', freqs=None,
         notch_widths=20)
 
+    PN_path = layout.root
 
     # Check if derivatives folder exists and create if not
     if not os.path.exists(os.path.join(PN_path, "derivatives")):
@@ -30,7 +31,9 @@ def line_filter(layout, sub):
 if __name__ == "__main__":
     layout = helpers.get_bids_layout("PictureNaming", 1.3)
     subjects = layout.get(return_type="id", target="subject")
-    # gets all subject ids in layout container
+    
     subjects = ['D0102']
-    not_done = []
+    for sub in subjects:
+        line_filter_wrapper(layout, sub)
+    
 

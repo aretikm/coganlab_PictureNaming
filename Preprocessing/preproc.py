@@ -7,6 +7,7 @@ import helpers
 opts = []
 # get layout
 layout = helpers.get_bids_layout("PictureNaming", 1.3)
+layout.get(return_type="id", target="subject")
 # option to do all subjects or just one subject
 # option for type of processing to do
 
@@ -15,7 +16,7 @@ layout = helpers.get_bids_layout("PictureNaming", 1.3)
     # load raw data
     # do linefiltering
     # currently doing 60hz AND setting freqs = None
-
+helpers.line_filter_wrapper(layout, sub)
 
 # if wavelet
     # load clean data - raw from layout, no preload
