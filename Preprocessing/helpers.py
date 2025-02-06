@@ -94,6 +94,21 @@ def load_data_wrapper(layout, sub, deriv, car, mark_chans):
 
     return good
 
+
+def zip_epochs(epochs):
+    '''Creates a zip object (iterator of tuples) in the format
+    of epoch, times, and names
+    '''
+    t_s = []
+    names = []
+    for epoch in epochs:
+        if "Start" in epoch:
+            t_s.append[(-0.5, 0.5)]
+            names.append["start"]
+        elif 
+
+
+
 if __name__ == "__main__":
     # test get_bids_layout
     layout = get_bids_layout('PictureNaming', 1.3)
