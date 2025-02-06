@@ -18,23 +18,19 @@ layout.get(return_type="id", target="subject")
     # currently doing 60hz AND setting freqs = None
 helpers.line_filter_wrapper(layout, sub)
 
+## Load clean data if anything more than linefilt in options
+# good is RawEDF - loaded
+good = helpers.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=False)
+
+
 # if wavelet
-    # load clean data - raw from layout, no preload
-    # drop trigger channel
-    # crop empty data
-    # remove bad channels
-    # load good data, CAR
     # run wavelet spectrograms
     # options: epoch, t, name stuff
     # output - tfr
         # option - plot
 
+
 # if multitaper
-    # load clean data - raw from layout, no preload
-    # drop trigger channel
-    # crop empty data
-    # remove bad channels
-    # load good data, CAR
     # run multitaper spectrogram
     # options: epoch, t, name stuff
     # output - tfr

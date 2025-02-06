@@ -17,7 +17,7 @@ def get_bids_layout(task_name, task_v):
 
     # print("PN path: {}".format(PN_path))
     # layout is a lightweight container for all files in a BIDS directory
-    layout = BIDSLayout(PN_path)
+    layout = BIDSLayout(PN_path, derivatives=True)
     print(layout)
     return layout
 
@@ -59,6 +59,40 @@ def line_filter_wrapper(layout, sub):
     save_derivative(raw, layout, "clean", True)
     return True
 
+
+def load_data_wrapper(layout, sub, deriv, car, mark_chans):
+    '''Loads data based on subject and derivative
+
+    Args:
+        layout: BIDSLayout
+        sub (str): subject id
+        deriv (str): derivative to load from (ex. "clean")
+        car (bool): Performs common average referencing if true
+        mark_chans (bool): Runs channel_outlier_marker if true
+            This only needs to be done once per patient
+    '''
+    from ieeg.io import raw_from_layout
+    from ieeg.navigate import crop_empty_data, channel_outlier_marker
+    raw = raw_from_layout(layout.derivatives[("derivatives/" + deriv)],
+                          subject=sub, desc=deriv,
+                          extension='.edf', preload=False)
+    if "Trigger" in raw.ch_names:
+        raw.drop_channels(["Trigger"])
+    
+    good = crop_empty_data(raw, )
+    if mark_chans:
+        raw.info['bads'] = channel_outlier_marker(good, 3, 2)
+    
+    print("Dropping bad channels: {}".format(raw.info['bads']))
+    good.drop_channels(raw.info['bads'])
+    
+    good.load_data()
+
+    if car:
+        ch_type = raw.get_channel_types(only_data_chs=True)[0]
+        good.set_eeg_reference(ref_channels="average", ch_type=ch_type)
+
+    return good
 
 if __name__ == "__main__":
     # test get_bids_layout
