@@ -1,0 +1,267 @@
+import os
+import sys
+from bids import BIDSLayout  # pybids
+
+
+def get_bids_layout(task_name, task_v):
+    '''Gets a BIDS layout
+
+    Does all the layout stuff and returns the layout
+    Args:
+        task_name (str): for example, 'PictureNaming'
+        task_v (float or str): for example, 1.3, BIDS task version 
+    '''
+    HOME = os.path.expanduser("~")
+    LAB_root = os.path.join(HOME, "Box", "CoganLab")
+    PN_path = os.path.join(LAB_root, ("BIDS-" + str(task_v) + "_" + task_name), "BIDS")
+
+    # print("PN path: {}".format(PN_path))
+    # layout is a lightweight container for all files in a BIDS directory
+    layout = BIDSLayout(PN_path, derivatives=True)
+    print(layout)
+    return layout
+
+
+def line_filter_wrapper(layout, sub):
+    ''' Perform line filtering
+
+    Function takes a BIDS layout and subject ID
+    and returns True if line filtering was successful
+
+    Currently, line filtering done on 60 hz line noise and
+    also looks at (?) all freqs
+
+    Args:
+        layout: BIDSLayout
+        sub (str): subject to do
+    '''
+    from ieeg.io import raw_from_layout, save_derivative
+    from ieeg.mt_filter import line_filter
+    print("Line Filtering Subject: {}".format(sub))
+    raw = raw_from_layout(layout, subject=sub, extension='.edf', preload=True)
+
+    line_filter(raw, mt_bandwidth=10., n_jobs=-3, copy=False, verbose=10,
+        filter_length='700ms', freqs=[60], notch_widths=20)
+    line_filter(raw, mt_bandwidth=10., n_jobs=-3, copy=False, verbose=10,
+        filter_length='700ms', freqs=None,
+        notch_widths=20)
+
+    PN_path = layout.root
+
+    # Check if derivatives folder exists and create if not
+    if not os.path.exists(os.path.join(PN_path, "derivatives")):
+        os.mkdir(os.path.join(PN_path, "derivatives"))
+        os.mkdir(os.path.join(PN_path, "derivatives", "clean"))
+    elif not os.path.exists(os.path.join(PN_path, "derivatives", "clean")):
+        os.mkdir(os.path.join(PN_path, "derivatives", "clean"))
+
+    # save the data
+    save_derivative(raw, layout, "clean", True)
+    return True
+
+
+def load_data_wrapper(layout, sub, deriv, car, mark_chans):
+    '''Loads data based on subject and derivative
+
+    Args:
+        layout: BIDSLayout
+        sub (str): subject id
+        deriv (str): derivative to load from (ex. "clean")
+        car (bool): Performs common average referencing if true
+        mark_chans (bool): Runs channel_outlier_marker if true
+            This only needs to be done once per patient
+    '''
+    from ieeg.io import raw_from_layout
+    from ieeg.navigate import crop_empty_data, channel_outlier_marker
+    raw = raw_from_layout(layout.derivatives[("derivatives/" + deriv)],
+                          subject=sub, desc=deriv,
+                          extension='.edf', preload=False)
+    if "Trigger" in raw.ch_names:
+        raw.drop_channels(["Trigger"])
+    
+    good = crop_empty_data(raw, )
+    if mark_chans:
+        raw.info['bads'] = channel_outlier_marker(good, 3, 2)
+    
+    print("Dropping bad channels: {}".format(raw.info['bads']))
+    good.drop_channels(raw.info['bads'])
+    
+    good.load_data()
+
+    if car:
+        ch_type = raw.get_channel_types(only_data_chs=True)[0]
+        good.set_eeg_reference(ref_channels="average", ch_type=ch_type)
+
+    return good
+
+
+def zip_epochs(epochs):
+    '''Creates a zip object (iterator of tuples) in the format
+    of epoch, times, and names
+    '''
+    t_s = []
+    names = []
+    for epoch in epochs:
+        if "Start" in epoch:
+            t_s.append((-0.5, 0.5))
+            names.append("start")
+        elif "Stimulus" in epoch:
+            t_s.append((-0.5, 2))
+            n = epoch.split('/')[1]
+            cond = "stim_" + n
+            names.append(cond)
+        elif "Go" in epoch:
+            t_s.append((-1, 2))
+            names.append("go")
+        elif "Response" in epoch:
+            t_s.append((-1, 1))
+            names.append("resp")
+    out = zip(epochs, t_s, names)
+    return out
+
+
+def plot_chans(layout, sub, conds, spec_type):
+    '''Plots channel grids
+
+    Args:
+        conds (list of str): names of conds to plot - matches 'names' in zipped object
+        spec_type (str): wavelet or multitaper
+    '''
+    import mne.time_frequency
+    import matplotlib.pyplot as plt
+    from ieeg.io import get_bad_chans
+    from ieeg.viz.ensemble import chan_grid
+    from ieeg.viz.parula import parula_map
+
+    for cond in conds:
+        filename = os.path.join(layout.root, 'derivatives', 'spec', spec_type, sub, f'{cond}-tfr.h5')
+        spec = mne.time_frequency.read_tfrs(filename)
+        info_file = os.path.join(layout.root, spec.info['subject_info']['files'][0])
+        all_bad = get_bad_chans(info_file)
+        spec.info.update(bads=[b for b in all_bad if b in spec.ch_names])
+
+        if spec_type == 'wavelet':
+            figs = chan_grid(spec, size=(20,1),
+                             vlim=(-2, 2), cmap=parula_map,
+                             show=False, yscale="log")
+        elif spec_type == 'multitaper':
+            figs = chan_grid(spec, size=(20, 10),
+                             vlim=(0.7, 1.4), cmap=parula_map,
+                             show=False)
+        fig_path = os.path.join(layout.root, 'derivatives', 'spec', spec_type, sub, 'figs')
+        if not os.path.exists(fig_path):
+            os.makedirs(fig_path)
+
+        for i, f in enumerate(figs):
+            f.savefig(os.path.join(fig_path, f'{sub}_{cond}_{i + 1}.jpg'), bbox_inches='tight')
+            plt.close(f)
+    
+    return True
+
+
+def run_wavelet_spec(layout, sub, good, epochs, plot):
+    '''Creates wavelet spectrogram trf files and plots (optional)
+    based on inputted zip object
+
+    Args:
+        good (rawEDF): data file of clean data
+        epochs (zip object): conditions to process
+        plot (bool): plots and saves figs if True
+    '''
+    from ieeg.navigate import trial_ieeg, outliers_to_nan
+    from ieeg.timefreq.utils import crop_pad, wavelet_scaleogram
+    from ieeg.calc.scaling import rescale
+    import numpy as np
+    import mne
+    
+    # maybe can get layout.root and sub from data (good)?
+    save_dir = os.path.join(layout.root, 'derivatives', 'spec', 'wavelet', sub)
+    if not os.path.exists(save_dir):
+        os.makedirs(save_dir)
+
+    for epoch, t, name in epochs:
+        times = [None, None]
+        times[0] = t[0] - 0.5
+        times[1] = t[1] + 0.5
+
+        trials = trial_ieeg(good, epoch, times, preload=True)
+        outliers_to_nan(trials, outliers=10)
+        spec = wavelet_scaleogram(trials, n_jobs=5, decim=int(
+            good.info['sfreq'] / 100))
+        crop_pad(spec, "0.5s")
+        if name == "start":
+            base = spec.copy().crop(-0.5, 0)
+
+        spec_a = rescale(spec, base, copy=True, mode='ratio').average(
+            lambda x: np.nanmean(x, axis=0), copy=True
+        )
+
+        spec_a._data = np.log10(spec_a._data) * 20
+        # using layout.root below here
+        fnames = [os.path.relpath(f, layout.root) for f in good.filenames]
+        spec_a.info['subject_info']['files'] = tuple(fnames)
+        spec_a.info['bads'] = good.info['bads']
+        filename = os.path.join(save_dir, f'{name}-tfr.h5')
+        mne.time_frequency.write_tfrs(filename, spec_a, overwrite=True)
+
+    if plot:
+        epoch, t, names = zip(*epochs) #unzips into epoch, t, and name
+        check = plot_chans(layout, sub, conds=names, spec_type='wavelet')
+
+
+def run_multitaper_spec(layout, sub, good, epochs, plot):
+    '''Creates multitaper spectrogram trf files and plots (optional)
+    based on inputted zip object
+
+    Args:
+        good (rawEDF): data file of clean data
+        epochs (zip object): conditions to process
+        plot (bool): plots and saves figs if True
+    '''
+    from ieeg.navigate import trial_ieeg, outliers_to_nan
+    from ieeg.timefreq.utils import crop_pad, wavelet_scaleogram
+    from ieeg.calc.scaling import rescale
+    import numpy as np
+    import mne
+    save_dir = os.path.join(layout.root, 'derivatives', 'spec', 'multitaper', sub)
+    if not os.path.exists(save_dir):
+        os.makedirs(save_dir)
+    for epoch, t, name in epochs:
+        times = [None, None]
+        times[0] = t[0] - 0.5
+        times[1] = t[1] + 0.5
+
+        trials = trial_ieeg(good, epoch, times, preload=True)
+        outliers_to_nan(trials, outliers=10)
+        freq = np.linspace(0.5, 200, num=80)
+        kwargs = dict(average=False, n_jobs=-2, freqs=freq, return_itc=False,
+                            n_cycles=freq/2, time_bandwidth=4,
+                            # n_fft=int(trials.info['sfreq'] * 2.75),
+                            decim=20, )
+                            # adaptive=True)
+        spectra = trials.compute_tfr(method="multitaper",  **kwargs)
+        del trials
+        crop_pad(spectra, "0.5s")
+        if name == "start":
+            base = spectra.average(lambda x: np.nanmean(x, axis=0), copy=True)
+            base = base.crop(-0.5, 0) # try a baseline before timepoint 0? check notes
+
+        spectra = spectra.average(lambda x: np.nanmean(x, axis=0), copy=True)
+        rescale(spectra._data, base._data, mode='ratio', axis=-1)
+
+        fnames = [os.path.relpath(f, layout.root) for f in good.filenames]
+        spectra.info['subject_info']['files'] = tuple(fnames)
+        spectra.info['bads'] = good.info['bads']
+        filename = os.path.join(save_dir, f'{name}-tfr.h5')
+        mne.time_frequency.write_tfrs(filename, spectra, overwrite=True)
+    
+    if plot:
+        epoch, t, names = zip(*epochs) #unzips into epoch, t, and name
+        check = plot_chans(layout, sub, conds=names, spec_type='multitaper')
+
+
+if __name__ == "__main__":
+    # test get_bids_layout
+    layout = get_bids_layout('PictureNaming', 1.3)
+    subjects = layout.get(return_type="id", target="subject")
+    print(subjects)
