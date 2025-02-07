@@ -29,7 +29,7 @@ good = helpers.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chan
     # output - tfr
         # option - plot
 epochs = ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
-
+run_wavelet_spec(layout, sub, good, epochs, plot=True)
 
 # if multitaper
     # run multitaper spectrogram

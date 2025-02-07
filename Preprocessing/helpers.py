@@ -120,6 +120,47 @@ def zip_epochs(epochs):
     return out
 
 
+def run_wavelet_spec(layout, sub, good, epochs, plot):
+    from ieeg.navigate import trial_ieeg, outliers_to_nan
+    from ieeg.timefreq.utils import crop_pad, wavelet_scaleogram
+    from ieeg.calc.scaling import rescale
+    import numpy as np
+    import mne
+    '''Creates wavelet spectrogram trf files and plots (optional)
+    based on inputted zip object
+
+
+    '''
+    # maybe can get layout.root and sub from data (good)?
+    save_dir = os.path.join(layout.root, 'derivatives', 'spec', 'wavelet', sub)
+    if not os.path.exists(save_dir):
+        os.makedirs(save_dir)
+
+    for epoch, t, name in epochs:
+        times = [None, None]
+        times[0] = t[0] - 0.5
+        times[1] = t[1] + 0.5
+
+        trials = trial_ieeg(good, epoch, times, preload=True)
+        outliers_to_nan(trials, outliers=10)
+        spec = wavelet_scaleogram(trials, n_jobs=5, decim=int(
+            good.info['sfreq'] / 100))
+        crop_pad(spec, "0.5s")
+        if name == "start":
+            base = spec.copy().crop(-0.5, 0)
+
+        spec_a = rescale(spec, base, copy=True, mode='ratio').average(
+            lambda x: np.nanmean(x, axis=0), copy=True
+        )
+
+        spec_a._data = np.log10(spec_a._data) * 20
+        # using layout.root below here
+        fnames = [os.path.relpath(f, layout.root) for f in good.filenames]
+        spec_a.info['subject_info']['files'] = tuple(fnames)
+        spec_a.info['bads'] = good.info['bads']
+        filename = os.path.join(save_dir, f'{name}-tfr.h5')
+        mne.time_frequency.write_tfrs(filename, spec_a, overwrite=True)
+
 
 if __name__ == "__main__":
     # test get_bids_layout
