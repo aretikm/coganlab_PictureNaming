@@ -123,8 +123,9 @@ def zip_epochs(epochs):
 def plot_chans(layout, sub, conds, spec_type):
     '''Plots channel grids
 
-    conds (list of str): names of conds to plot - matches 'names' in zipped object
-    spec_type (str): wavelet or multitaper
+    Args:
+        conds (list of str): names of conds to plot - matches 'names' in zipped object
+        spec_type (str): wavelet or multitaper
     '''
     import mne.time_frequency
     import matplotlib.pyplot as plt
@@ -154,6 +155,8 @@ def plot_chans(layout, sub, conds, spec_type):
         for i, f in enumerate(figs):
             f.savefig(os.path.join(fig_path, f'{sub}_{cond}_{i + 1}.jpg'), bbox_inches='tight')
             plt.close(f)
+    
+    return True
 
 def run_wavelet_spec(layout, sub, good, epochs, plot):
     from ieeg.navigate import trial_ieeg, outliers_to_nan
@@ -163,6 +166,11 @@ def run_wavelet_spec(layout, sub, good, epochs, plot):
     import mne
     '''Creates wavelet spectrogram trf files and plots (optional)
     based on inputted zip object
+
+    Args:
+        good (rawEDF): data file of clean data
+        epochs (zip object): conditions to process
+        plot (bool): plots and saves figs if True
     '''
     # maybe can get layout.root and sub from data (good)?
     save_dir = os.path.join(layout.root, 'derivatives', 'spec', 'wavelet', sub)
@@ -196,7 +204,7 @@ def run_wavelet_spec(layout, sub, good, epochs, plot):
 
     if plot:
         epoch, t, names = zip(*epochs) #unzips into epoch, t, and name
-        plot_chans(layout, sub, conds=names, spec_type='wavelet')
+        check = plot_chans(layout, sub, conds=names, spec_type='wavelet')
 
 
 if __name__ == "__main__":
