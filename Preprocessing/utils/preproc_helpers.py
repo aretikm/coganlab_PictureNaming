@@ -158,6 +158,7 @@ def plot_chans(layout, sub, conds, spec_type):
     
     return True
 
+
 def run_wavelet_spec(layout, sub, good, epochs, plot):
     '''Creates wavelet spectrogram trf files and plots (optional)
     based on inputted zip object

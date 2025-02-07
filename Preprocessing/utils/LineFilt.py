@@ -2,7 +2,7 @@ import ieeg  # https://ieeg-pipelines.readthedocs.io/en/latest/references/ieeg.h
 import os
 from ieeg.io import raw_from_layout, save_derivative
 from ieeg.mt_filter import line_filter
-import helpers
+import Preprocessing.utils.preproc_helpers as preproc_helpers
 
 
 def line_filter_wrapper(layout, sub):
@@ -29,7 +29,7 @@ def line_filter_wrapper(layout, sub):
 
 
 if __name__ == "__main__":
-    layout = helpers.get_bids_layout("PictureNaming", 1.3)
+    layout = preproc_helpers.get_bids_layout("PictureNaming", 1.3)
     subjects = layout.get(return_type="id", target="subject")
     
     subjects = ['D0102']
