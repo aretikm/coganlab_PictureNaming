@@ -120,6 +120,41 @@ def zip_epochs(epochs):
     return out
 
 
+def plot_chans(layout, sub, conds, spec_type):
+    '''Plots channel grids
+
+    conds (list of str): names of conds to plot - matches 'names' in zipped object
+    spec_type (str): wavelet or multitaper
+    '''
+    import mne.time_frequency
+    import matplotlib.pyplot as plt
+    from ieeg.io import get_bad_chans
+    from ieeg.viz.ensemble import chan_grid
+    from ieeg.viz.parula import parula_map
+
+    for cond in conds:
+        filename = os.path.join(layout.root, 'derivatives', 'spec', spec_type, sub, f'{cond}-tfr.h5')
+        spec = mne.time_frequency.read_tfrs(filename)
+        info_file = os.path.join(layout.root, spec.info['subject_info']['files'][0])
+        all_bad = get_bad_chans(info_file)
+        spec.info.update(bads=[b for b in all_bad if b in spec.ch_names])
+
+        if spec_type == 'wavelet':
+            figs = chan_grid(spec, size=(20,1),
+                             vlim=(-2, 2), cmap=parula_map,
+                             show=False, yscale="log")
+        elif spec_type == 'multitaper':
+            figs = chan_grid(spec, size=(20, 10),
+                             vlim=(0.7, 1.4), cmap=parula_map,
+                             show=False)
+        fig_path = os.path.join(layout.root, 'derivatives', 'spec', spec_type, sub, 'figs')
+        if not os.path.exists(fig_path):
+            os.makedirs(fig_path)
+
+        for i, f in enumerate(figs):
+            f.savefig(os.path.join(fig_path, f'{sub}_{cond}_{i + 1}.jpg'), bbox_inches='tight')
+            plt.close(f)
+
 def run_wavelet_spec(layout, sub, good, epochs, plot):
     from ieeg.navigate import trial_ieeg, outliers_to_nan
     from ieeg.timefreq.utils import crop_pad, wavelet_scaleogram
@@ -128,8 +163,6 @@ def run_wavelet_spec(layout, sub, good, epochs, plot):
     import mne
     '''Creates wavelet spectrogram trf files and plots (optional)
     based on inputted zip object
-
-
     '''
     # maybe can get layout.root and sub from data (good)?
     save_dir = os.path.join(layout.root, 'derivatives', 'spec', 'wavelet', sub)
@@ -160,6 +193,10 @@ def run_wavelet_spec(layout, sub, good, epochs, plot):
         spec_a.info['bads'] = good.info['bads']
         filename = os.path.join(save_dir, f'{name}-tfr.h5')
         mne.time_frequency.write_tfrs(filename, spec_a, overwrite=True)
+
+    if plot:
+        epoch, t, names = zip(*epochs) #unzips into epoch, t, and name
+        plot_chans(layout, sub, conds=names, spec_type='wavelet')
 
 
 if __name__ == "__main__":
