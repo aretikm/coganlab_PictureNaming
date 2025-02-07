@@ -159,11 +159,6 @@ def plot_chans(layout, sub, conds, spec_type):
     return True
 
 def run_wavelet_spec(layout, sub, good, epochs, plot):
-    from ieeg.navigate import trial_ieeg, outliers_to_nan
-    from ieeg.timefreq.utils import crop_pad, wavelet_scaleogram
-    from ieeg.calc.scaling import rescale
-    import numpy as np
-    import mne
     '''Creates wavelet spectrogram trf files and plots (optional)
     based on inputted zip object
 
@@ -172,6 +167,12 @@ def run_wavelet_spec(layout, sub, good, epochs, plot):
         epochs (zip object): conditions to process
         plot (bool): plots and saves figs if True
     '''
+    from ieeg.navigate import trial_ieeg, outliers_to_nan
+    from ieeg.timefreq.utils import crop_pad, wavelet_scaleogram
+    from ieeg.calc.scaling import rescale
+    import numpy as np
+    import mne
+    
     # maybe can get layout.root and sub from data (good)?
     save_dir = os.path.join(layout.root, 'derivatives', 'spec', 'wavelet', sub)
     if not os.path.exists(save_dir):
@@ -205,6 +206,57 @@ def run_wavelet_spec(layout, sub, good, epochs, plot):
     if plot:
         epoch, t, names = zip(*epochs) #unzips into epoch, t, and name
         check = plot_chans(layout, sub, conds=names, spec_type='wavelet')
+
+
+def run_multitaper_spec(layout, sub, good, epochs, plot):
+    '''Creates multitaper spectrogram trf files and plots (optional)
+    based on inputted zip object
+
+    Args:
+        good (rawEDF): data file of clean data
+        epochs (zip object): conditions to process
+        plot (bool): plots and saves figs if True
+    '''
+    from ieeg.navigate import trial_ieeg, outliers_to_nan
+    from ieeg.timefreq.utils import crop_pad, wavelet_scaleogram
+    from ieeg.calc.scaling import rescale
+    import numpy as np
+    import mne
+    save_dir = os.path.join(layout.root, 'derivatives', 'spec', 'multitaper', sub)
+    if not os.path.exists(save_dir):
+        os.makedirs(save_dir)
+    for epoch, t, name in epochs:
+        times = [None, None]
+        times[0] = t[0] - 0.5
+        times[1] = t[1] + 0.5
+
+        trials = trial_ieeg(good, epoch, times, preload=True)
+        outliers_to_nan(trials, outliers=10)
+        freq = np.linspace(0.5, 200, num=80)
+        kwargs = dict(average=False, n_jobs=-2, freqs=freq, return_itc=False,
+                            n_cycles=freq/2, time_bandwidth=4,
+                            # n_fft=int(trials.info['sfreq'] * 2.75),
+                            decim=20, )
+                            # adaptive=True)
+        spectra = trials.compute_tfr(method="multitaper",  **kwargs)
+        del trials
+        crop_pad(spectra, "0.5s")
+        if name == "start":
+            base = spectra.average(lambda x: np.nanmean(x, axis=0), copy=True)
+            base = base.crop(-0.5, 0) # try a baseline before timepoint 0? check notes
+
+        spectra = spectra.average(lambda x: np.nanmean(x, axis=0), copy=True)
+        rescale(spectra._data, base._data, mode='ratio', axis=-1)
+
+        fnames = [os.path.relpath(f, layout.root) for f in good.filenames]
+        spectra.info['subject_info']['files'] = tuple(fnames)
+        spectra.info['bads'] = good.info['bads']
+        filename = os.path.join(save_dir, f'{name}-tfr.h5')
+        mne.time_frequency.write_tfrs(filename, spectra, overwrite=True)
+    
+    if plot:
+        epoch, t, names = zip(*epochs) #unzips into epoch, t, and name
+        check = plot_chans(layout, sub, conds=names, spec_type='multitaper')
 
 
 if __name__ == "__main__":
