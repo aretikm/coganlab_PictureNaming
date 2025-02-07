@@ -103,9 +103,21 @@ def zip_epochs(epochs):
     names = []
     for epoch in epochs:
         if "Start" in epoch:
-            t_s.append[(-0.5, 0.5)]
-            names.append["start"]
-        elif 
+            t_s.append((-0.5, 0.5))
+            names.append("start")
+        elif "Stimulus" in epoch:
+            t_s.append((-0.5, 2))
+            n = epoch.split('/')[1]
+            cond = "stim_" + n
+            names.append(cond)
+        elif "Go" in epoch:
+            t_s.append((-1, 2))
+            names.append("go")
+        elif "Response" in epoch:
+            t_s.append((-1, 1))
+            names.append("resp")
+    out = zip(epochs, t_s, names)
+    return out
 
 
 

@@ -28,7 +28,7 @@ good = helpers.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chan
     # options: epoch, t, name stuff
     # output - tfr
         # option - plot
-epochs = ['StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response']
+epochs = ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
 
 
 # if multitaper
