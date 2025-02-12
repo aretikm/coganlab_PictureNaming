@@ -28,7 +28,8 @@ good = preproc_helpers.load_data_wrapper(layout, sub, deriv="clean", car=True, m
     # options: epoch, t, name stuff
     # output - tfr
         # option - plot
-epochs = ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
+ep = ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
+epochs = preproc_helpers.zip_epochs(ep)
 preproc_helpers.run_wavelet_spec(layout, sub, good, epochs, plot=True)
 
 # if multitaper

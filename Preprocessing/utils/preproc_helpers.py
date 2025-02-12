@@ -260,8 +260,57 @@ def run_multitaper_spec(layout, sub, good, epochs, plot):
         check = plot_chans(layout, sub, conds=names, spec_type='multitaper')
 
 
+def run_gamma_perm(layout, sub, epochs):
+    from ieeg.io import get_data
+    out = extract_gamma(good, epochs)
+
+    base = out[0].copy().crop(-0.5, 0)
+
+    # run time cluster stats
+    save_dir = os.path.join(layout.root, 'derivatives', 'stats', sub)
+    if not os.path.exists(save_dir):
+        os.makedirs(save_dir)
+
+    nperm = 100000 # permutation parameters
+    mask = dict() # mask is a bool array marking time points where significant cluster was found
+    data = []
+    sig2 = base.get_data(copy=True)
+
+    test = zip((out[0]), tuple(out[i] for i in range(len(out))), name, t)
+
+
+def extract_gamma(good, epochs):
+    from ieeg.navigate import trial_ieeg, outliers_to_nan
+    from ieeg.timefreq import gamma, utils
+    out = []
+
+    # High Gamma filter and epoching
+    for epoch, t, name in epochs:
+        times = [None, None]
+        times[0] = t[0] - 0.5
+        times[1] = t[1] - 0.5
+
+        trials = trial_ieeg(good, epoch, times, preload=True)
+        outliers_to_nan(trials, outliers=10)
+
+        gamma.extract(trials, copy=False, n_jobs=-1)
+        utils.crop_pad(trials, "0.5s")
+        trials.resample(100)
+        trials.filenames = good.filenames
+        out.append(trials)
+        del trials
+    
+    return out
+
+# def plot_gamma_mask(mask, epoch_mask, gamma_dir, fname):
+
+
 if __name__ == "__main__":
     # test get_bids_layout
     layout = get_bids_layout('PictureNaming', 1.3)
     subjects = layout.get(return_type="id", target="subject")
-    print(subjects)
+    sub = 'D0096'
+    ep = ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
+    good = load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=False)
+    epochs = zip_epochs(ep)
+    run_gamma_perm(layout, sub, good, epochs)
