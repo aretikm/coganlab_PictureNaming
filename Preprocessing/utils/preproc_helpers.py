@@ -261,7 +261,6 @@ def run_multitaper_spec(layout, sub, good, epochs, plot):
 
 
 def run_gamma_perm(layout, sub, epochs):
-    from ieeg.io import get_data
     out = extract_gamma(good, epochs)
 
     base = out[0].copy().crop(-0.5, 0)
