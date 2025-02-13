@@ -112,13 +112,19 @@ def zip_epochs(epochs):
             names.append(cond)
         elif "Go" in epoch:
             t_s.append((-1, 2))
-            n = epoch.split('/')[2]
-            cond = "go_" + n
+            try:
+                n = epoch.split('/')[2]
+                cond = "go_" + n
+            except IndexError:
+                cond = "go"
             names.append(cond)
         elif "Response" in epoch:
             t_s.append((-1, 1))
-            n = epoch.split('/')[1]
-            cond = "resp_" + n
+            try:
+                n = epoch.split('/')[1]
+                cond = "resp_" + n
+            except IndexError:
+                cond = "resp"
             names.append(cond)
     out = zip(epochs, t_s, names)
     return out
