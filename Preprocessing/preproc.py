@@ -3,8 +3,19 @@
 
 # imports
 import Preprocessing.utils.preproc_helpers as preproc_helpers
+from itertools import product
+
 
 opts = []
+############# MAKE THIS WORK BETTER, MAYBE CMD LINE OPT? ####################
+general = True
+if general:
+    ep = ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
+
+else:
+    #Potentially don't need to map gocue to all
+    ep = tuple(e for e in ["StartCue"] + list(map("/".join, product(["Stimulus", "GoCue/ListenSpeak", "Response"], ["image", "sound", "text"]))))
+
 # get layout
 layout = preproc_helpers.get_bids_layout("PictureNaming", 1.3)
 layout.get(return_type="id", target="subject")
@@ -28,7 +39,6 @@ good = preproc_helpers.load_data_wrapper(layout, sub, deriv="clean", car=True, m
     # options: epoch, t, name stuff
     # output - tfr
         # option - plot
-ep = ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
 epochs = preproc_helpers.zip_epochs(ep)
 preproc_helpers.run_wavelet_spec(layout, sub, good, epochs, plot=True)
 

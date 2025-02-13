@@ -271,21 +271,40 @@ def run_multitaper_spec(layout, sub, good, epochs, plot):
 
 
 def run_gamma_perm(layout, sub, epochs):
+    from ieeg.calc import stats
+    import mne
     out = extract_gamma(good, epochs)
 
     base = out[0].copy().crop(-0.5, 0)
 
     # run time cluster stats
     save_dir = os.path.join(layout.root, 'derivatives', 'stats', sub)
+    gamma_dir = os.path.join(layout.root, 'derivatives', 'gamma', sub)
     if not os.path.exists(save_dir):
         os.makedirs(save_dir)
+    if not os.path.exists(gamma_dir):
+        os.makedirs(gamma_dir)
 
     nperm = 100000 # permutation parameters
     mask = dict() # mask is a bool array marking time points where significant cluster was found
     data = []
     sig2 = base.get_data(copy=True)
 
-    test = zip((out[0]), tuple(out[i] for i in range(len(out))), name, t)
+    count = 1
+    for ep, t, name in epochs:
+        epoch = out[count]
+        sig1 = epoch.get_data(tmin=t[0], tmax=t[1], copy=True)
+        # time-perm: test whether signal is greater than baseline, one-tailed t-test
+        mask[name], p_act = stats.time_perm_cluster(
+            sig1, sig2, p_thresh=0.05, axis=0, n_perm=nperm, n_jobs=-1, ignore_adjacency=1
+        )
+        # epoch_mask holds significance mask over time
+        #       - stores which time points have significant differences between conditions
+        #       - plotting mask - visualize sig time windows in gamma band
+        #       - mask saved as .fif
+        epoch_mask = mne.EvokedArray(mask[name], epoch.average().info, tmin=t[0])
+
+        plot_gamma_mask(mask[name], epoch_mask, gamma_dir, f'{name}.jpg')
 
 
 def extract_gamma(good, epochs):
@@ -311,7 +330,24 @@ def extract_gamma(good, epochs):
     
     return out
 
-# def plot_gamma_mask(mask, epoch_mask, gamma_dir, fname):
+def plot_gamma_mask(mask, epoch_mask, gamma_dir, fname):
+    from matplotlib import pyplot as plt
+    import numpy as np
+    fig, ax = plt.subplots()
+    ax.imshow(mask, cmap='Reds')
+    channel_names = epoch_mask.ch_names[::5]
+    ax.set_yticks(range(0, len(channel_names)*5, 5))
+    ax.set_yticklabels(channel_names)
+    time_stamps = epoch_mask.times[::20]
+    ax.set_xticks(range(0, len(time_stamps)*20, 20))
+    ax.set_xticklabels(time_stamps)
+    try:
+        zero_time_index = np.where(epoch_mask.times == 0)[0][0]
+        ax.axvline(x=zero_time_index, color='black', linestyle='--', linewidth=1)
+    except Exception as e:
+        print('No zero time found')
+    fig.savefig(os.path.join(gamma_dir, fname), dpi=300)
+    plt.close(fig)
 
 
 if __name__ == "__main__":
