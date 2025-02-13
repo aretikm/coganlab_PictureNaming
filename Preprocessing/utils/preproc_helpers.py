@@ -271,7 +271,7 @@ def run_multitaper_spec(layout, sub, good, epochs, plot):
 
 
 def run_gamma_perm(layout, sub, epochs):
-    from ieeg.calc import stats
+    from ieeg.calc import stats, scaling
     import mne
     out = extract_gamma(good, epochs)
 
@@ -306,6 +306,22 @@ def run_gamma_perm(layout, sub, epochs):
 
         plot_gamma_mask(mask[name], epoch_mask, gamma_dir, f'{name}.jpg')
 
+        power = scaling.rescale(epoch, base, 'mean', copy=True).crop(*t)
+        z_score = scaling.rescale(epoch, base, 'zscore', copy=True).crop(*t)
+
+        # calculate the p-value
+        p_vals = mne.EvokedArray(p_act, epoch_mask.info, tmin=t[0])
+
+        data.append((name, epoch_mask.copy(), power.copy(), z_score.copy(), p_vals.copy()))
+
+    for tag, epoch_mask, power, z_score, p_vals in data:
+        power.save(save_dir + f"/{tag}_power-epo.fif", overwrite=True,fmt='double')
+        z_score.save(save_dir + f"/{tag}_zscore-epo.fif", overwrite=True,fmt='double')
+        epoch_mask.save(save_dir + f"/{tag}_mask-ave.fif", overwrite=True)
+        p_vals.save(save_dir + f"/{tag}_pval-ave.fif", overwrite=True)
+    
+    base.save(save_dir + f"/base-epo.fif", overwrite=True)
+    del data
 
 def extract_gamma(good, epochs):
     from ieeg.navigate import trial_ieeg, outliers_to_nan
