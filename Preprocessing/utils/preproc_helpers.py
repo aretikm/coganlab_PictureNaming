@@ -112,10 +112,14 @@ def zip_epochs(epochs):
             names.append(cond)
         elif "Go" in epoch:
             t_s.append((-1, 2))
-            names.append("go")
+            n = epoch.split('/')[2]
+            cond = "go_" + n
+            names.append(cond)
         elif "Response" in epoch:
             t_s.append((-1, 1))
-            names.append("resp")
+            n = epoch.split('/')[1]
+            cond = "resp_" + n
+            names.append(cond)
     out = zip(epochs, t_s, names)
     return out
 
@@ -309,7 +313,7 @@ if __name__ == "__main__":
     layout = get_bids_layout('PictureNaming', 1.3)
     subjects = layout.get(return_type="id", target="subject")
     sub = 'D0096'
-    ep = ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
+    ep = tuple(e for e in ["StartCue"] + list(map("/".join, product(["Stimulus", "GoCue/ListenSpeak", "Response"], ["image", "sound", "text"]))))
     good = load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=False)
     epochs = zip_epochs(ep)
     run_gamma_perm(layout, sub, good, epochs)
