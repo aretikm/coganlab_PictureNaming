@@ -8,7 +8,7 @@ from itertools import product
 
 opts = []
 ############# MAKE THIS WORK BETTER, MAYBE CMD LINE OPT? ####################
-general = True
+general = False
 if general:
     ep = ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
 
@@ -50,7 +50,7 @@ preproc_helpers.run_wavelet_spec(layout, sub, good, epochs, plot=True)
 preproc_helpers.run_multitaper_spec(layout, sub, good, epochs, plot=True)
 
 # gamma perm
-    # needs some fixing, check Aaron's script out
+
 
 # High Gamma Filter and Epoch
 #   plus option to plot

@@ -119,7 +119,7 @@ def zip_epochs(epochs):
                 cond = "go"
             names.append(cond)
         elif "Response" in epoch:
-            t_s.append((-1, 1))
+            t_s.append((-1, 2))
             try:
                 n = epoch.split('/')[1]
                 cond = "resp_" + n
@@ -270,9 +270,10 @@ def run_multitaper_spec(layout, sub, good, epochs, plot):
         check = plot_chans(layout, sub, conds=names, spec_type='multitaper')
 
 
-def run_gamma_perm(layout, sub, epochs):
+def run_gamma_perm(layout, sub, good, ep):
     from ieeg.calc import stats, scaling
     import mne
+    epochs = zip_epochs(ep)
     out = extract_gamma(good, epochs)
 
     base = out[0].copy().crop(-0.5, 0)
@@ -289,9 +290,10 @@ def run_gamma_perm(layout, sub, epochs):
     mask = dict() # mask is a bool array marking time points where significant cluster was found
     data = []
     sig2 = base.get_data(copy=True)
-
-    count = 1
+    epochs = zip_epochs(ep)
+    count = 0
     for ep, t, name in epochs:
+        print(name)
         epoch = out[count]
         sig1 = epoch.get_data(tmin=t[0], tmax=t[1], copy=True)
         # time-perm: test whether signal is greater than baseline, one-tailed t-test
@@ -313,6 +315,7 @@ def run_gamma_perm(layout, sub, epochs):
         p_vals = mne.EvokedArray(p_act, epoch_mask.info, tmin=t[0])
 
         data.append((name, epoch_mask.copy(), power.copy(), z_score.copy(), p_vals.copy()))
+        count += 1
 
     for tag, epoch_mask, power, z_score, p_vals in data:
         power.save(save_dir + f"/{tag}_power-epo.fif", overwrite=True,fmt='double')
@@ -367,11 +370,12 @@ def plot_gamma_mask(mask, epoch_mask, gamma_dir, fname):
 
 
 if __name__ == "__main__":
-    # test get_bids_layout
+    # testing funcs
+    from itertools import product
+
     layout = get_bids_layout('PictureNaming', 1.3)
     subjects = layout.get(return_type="id", target="subject")
     sub = 'D0096'
-    ep = tuple(e for e in ["StartCue"] + list(map("/".join, product(["Stimulus", "GoCue/ListenSpeak", "Response"], ["image", "sound", "text"]))))
+    ep = tuple(e for e in ["StartCue"] + list(map("/".join, product(["Stimulus", "GoCue/ListenSpeak", "Response"], ["image", "sound", "text"]))))    
     good = load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=False)
-    epochs = zip_epochs(ep)
-    run_gamma_perm(layout, sub, good, epochs)
+    run_gamma_perm(layout, sub, good, ep)
