@@ -3,9 +3,12 @@
 
 # imports
 import Preprocessing.utils.preproc_helpers as preproc_helpers
+import os
 from itertools import product
+from ieeg.io import get_data
 
-
+HOME = os.path.expanduser("~")
+LAB_root = os.path.join(HOME, "Box", "CoganLab")
 opts = []
 ############# MAKE THIS WORK BETTER, MAYBE CMD LINE OPT? ####################
 general = False
@@ -17,8 +20,7 @@ else:
     ep = tuple(e for e in ["StartCue"] + list(map("/".join, product(["Stimulus", "GoCue/ListenSpeak", "Response"], ["image", "sound", "text"]))))
 
 # get layout
-layout = preproc_helpers.get_bids_layout("PictureNaming", 1.3)
-layout.get(return_type="id", target="subject")
+layout = get_data("PictureNaming", root=LAB_root)
 # option to do all subjects or just one subject
 # option for type of processing to do
 
