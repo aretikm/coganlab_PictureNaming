@@ -309,7 +309,7 @@ def run_gamma_perm(layout, sub, good, ep):
         plot_gamma_mask(mask[name], epoch_mask, gamma_dir, f'{name}.jpg')
 
         power = scaling.rescale(epoch, base, 'mean', copy=True).crop(*t)
-        z_score = scaling.rescale(epoch, base, 'zscore', copy=True).crop(*t)
+        z_score = scaling.rescale(epoch, base, 'zscore', copy=True).crop(*t) 
 
         # calculate the p-value
         p_vals = mne.EvokedArray(p_act, epoch_mask.info, tmin=t[0])
