@@ -169,7 +169,7 @@ def plot_chans(layout, sub, conds, spec_type):
     return True
 
 
-def run_wavelet_spec(layout, sub, good, epochs, plot):
+def run_wavelet_spec(layout, sub, good, ep, plot):
     '''Creates wavelet spectrogram trf files and plots (optional)
     based on inputted zip object
 
@@ -188,7 +188,7 @@ def run_wavelet_spec(layout, sub, good, epochs, plot):
     save_dir = os.path.join(layout.root, 'derivatives', 'spec', 'wavelet', sub)
     if not os.path.exists(save_dir):
         os.makedirs(save_dir)
-
+    epochs = zip_epochs(ep)
     for epoch, t, name in epochs:
         times = [None, None]
         times[0] = t[0] - 0.5
@@ -219,7 +219,7 @@ def run_wavelet_spec(layout, sub, good, epochs, plot):
         check = plot_chans(layout, sub, conds=names, spec_type='wavelet')
 
 
-def run_multitaper_spec(layout, sub, good, epochs, plot):
+def run_multitaper_spec(layout, sub, good, ep, plot):
     '''Creates multitaper spectrogram trf files and plots (optional)
     based on inputted zip object
 
@@ -236,6 +236,8 @@ def run_multitaper_spec(layout, sub, good, epochs, plot):
     save_dir = os.path.join(layout.root, 'derivatives', 'spec', 'multitaper', sub)
     if not os.path.exists(save_dir):
         os.makedirs(save_dir)
+    
+    epochs = zip_epochs(ep)
     for epoch, t, name in epochs:
         times = [None, None]
         times[0] = t[0] - 0.5
@@ -270,7 +272,7 @@ def run_multitaper_spec(layout, sub, good, epochs, plot):
         check = plot_chans(layout, sub, conds=names, spec_type='multitaper')
 
 
-def run_gamma_perm(layout, sub, good, ep):
+def run_gamma_perm(layout, sub, good, ep, plot):
     from ieeg.calc import stats, scaling
     import mne
     epochs = zip_epochs(ep)
@@ -306,7 +308,8 @@ def run_gamma_perm(layout, sub, good, ep):
         #       - mask saved as .fif
         epoch_mask = mne.EvokedArray(mask[name], epoch.average().info, tmin=t[0])
 
-        plot_gamma_mask(mask[name], epoch_mask, gamma_dir, f'{name}.jpg')
+        if plot:
+            plot_gamma_mask(mask[name], epoch_mask, gamma_dir, f'{name}.jpg')
 
         power = scaling.rescale(epoch, base, 'mean', copy=True).crop(*t)
         z_score = scaling.rescale(epoch, base, 'zscore', copy=True).crop(*t) 
