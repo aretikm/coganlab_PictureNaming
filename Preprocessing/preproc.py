@@ -2,7 +2,7 @@
 # Preprocessing handler
 
 # imports
-import Preprocessing.utils.preproc_helpers as ph
+import utils.preproc_helpers as ph
 import os
 from itertools import product
 from ieeg.io import get_data
@@ -11,10 +11,11 @@ HOME = os.path.expanduser("~")
 LAB_root = os.path.join(HOME, "Box", "CoganLab")
 
 BAD_PATIENTS = ['D0076', 'D0081', 'D0082', 'D0090', 'D0092', 'D00103', 'D115'] #check excel
-
+print("Removing patients from analysis: {}".format(BAD_PATIENTS))
 
 # get layout
 layout = get_data("PictureNaming", root=LAB_root)
+print(layout)
 # option to do all subjects or just one subject
 # option for type of processing to do
 
@@ -22,7 +23,11 @@ subjects = layout.get(return_type="id", target="subject")
 subjects = [s for s in subjects if s not in BAD_PATIENTS]
 
 ################ ITEMS TO RUN ##################
-opt = tuple(e for e in list(product(subjects, ["gamma"])))
+opt = {}
+for sub in subjects:
+    opt[sub] = ['gamma']
+
+print(opt)
 
 ############# MAKE THIS WORK BETTER, MAYBE CMD LINE OPT? ####################
 general = False
@@ -34,11 +39,11 @@ else:
     epochs = tuple(e for e in ["StartCue"] + list(map("/".join, product(["Stimulus", "GoCue/ListenSpeak", "Response"], ["image", "sound", "text"]))))
 
 
-for sub, task in opt:
+for sub, task_list in opt.items():
 
-    print("RUNNING PATIENT {sub}")
-    for sub_task in task:
-        print("RUNNING TASK {sub_task}")
+    print("RUNNING PATIENT {}".format(sub))
+    for sub_task in task_list:
+        print("RUNNING TASK {}".format(sub_task))
         # if linefilt
             # load raw data
             # do linefiltering
@@ -49,6 +54,7 @@ for sub, task in opt:
 
         ## Load clean data if anything more than linefilt in options
         # good is RawEDF - loaded
+        print("Loading Data")
         good = ph.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=False)
 
 

@@ -73,6 +73,7 @@ def load_data_wrapper(layout, sub, deriv, car, mark_chans):
     '''
     from ieeg.io import raw_from_layout
     from ieeg.navigate import crop_empty_data, channel_outlier_marker
+    print(("derivatives/" + deriv))
     raw = raw_from_layout(layout.derivatives[("derivatives/" + deriv)],
                           subject=sub, desc=deriv,
                           extension='.edf', preload=False)
