@@ -36,7 +36,7 @@ subjects = layout.get(return_type="id", target="subject")
 subjects = [s for s in subjects if s not in BAD_PATIENTS]
 
 # IF ONLY RUNNING SINGLE PATIENT
-# subjects = ['D00']
+subjects = ['D0077']
 
 ################ ITEMS TO RUN ##################
 # option to do all subjects or just one subject
@@ -46,6 +46,7 @@ for sub in subjects:
     opt[sub] = ['gamma']
 
 print(opt)
+not_done = [] # REMOVE THIS ONCE LOGGING IS FIXED
 
 ############# MAKE THIS WORK BETTER, MAYBE CMD LINE OPT? ####################
 general = False
@@ -74,7 +75,7 @@ for sub, task_list in opt.items():
         # good is RawEDF - loaded
         print("Loading Data")
         good = ph.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=False)
-
+        print("Data Loaded")
 
         # if wavelet
             # run wavelet spectrograms
@@ -94,7 +95,11 @@ for sub, task_list in opt.items():
 
         # gamma perm
         if sub_task == 'gamma':
+            print("Running Gamma")
+            # try:
             ph.run_gamma_perm(layout, sub, good, epochs, plot=True)
+            # except:
+                # not_done.append(sub)
 
 
-
+# print("NOT COMPLETED: {}".format(not_done))
