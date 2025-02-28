@@ -6,23 +6,41 @@ import utils.preproc_helpers as ph
 import os
 from itertools import product
 from ieeg.io import get_data
+import logging # FIGURE OUT LOGGING
+
 
 HOME = os.path.expanduser("~")
 LAB_root = os.path.join(HOME, "Box", "CoganLab")
 
-BAD_PATIENTS = ['D0076', 'D0081', 'D0082', 'D0090', 'D0092', 'D00103', 'D115'] #check excel
-print("Removing patients from analysis: {}".format(BAD_PATIENTS))
-
 # get layout
 layout = get_data("PictureNaming", root=LAB_root)
 print(layout)
-# option to do all subjects or just one subject
-# option for type of processing to do
+
+
+################# LOGGING - FIGURE OUT ###################
+# log_fname = os.path.join(layout.root, "logs")
+# if not os.path.exists(log_fname):
+#     os.makedirs(log_fname)
+
+# log_lev = logging.INFO ######## CMD LINE OPT TO RUN DEBUG OR NOT
+
+# fname = os.path.join(log_fname, "preproc.log")
+# print(fname)
+# logging.basicConfig(filename=fname, level=log_lev)
+# file_handler = logging.FileHandler(fname)
+
+BAD_PATIENTS = ['D0075', 'D0076', 'D0081', 'D0082', 'D0090', 'D0092', 'D00103', 'D115'] #check excel
+print("Removing patients from analysis: {}".format(BAD_PATIENTS))
 
 subjects = layout.get(return_type="id", target="subject")
 subjects = [s for s in subjects if s not in BAD_PATIENTS]
 
+# IF ONLY RUNNING SINGLE PATIENT
+# subjects = ['D00']
+
 ################ ITEMS TO RUN ##################
+# option to do all subjects or just one subject
+# option for type of processing to do
 opt = {}
 for sub in subjects:
     opt[sub] = ['gamma']

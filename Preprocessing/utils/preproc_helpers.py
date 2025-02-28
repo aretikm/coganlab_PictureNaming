@@ -1,7 +1,9 @@
 import os
 import sys
 from bids import BIDSLayout  # pybids
+import logging
 
+logger = logging.getLogger(__name__)
 
 def get_bids_layout(task_name, task_v):
     '''Gets a BIDS layout
@@ -73,7 +75,7 @@ def load_data_wrapper(layout, sub, deriv, car, mark_chans):
     '''
     from ieeg.io import raw_from_layout
     from ieeg.navigate import crop_empty_data, channel_outlier_marker
-    print(("derivatives/" + deriv))
+    logging.info("Loading raw data for subject {}".format(sub))
     raw = raw_from_layout(layout.derivatives[("derivatives/" + deriv)],
                           subject=sub, desc=deriv,
                           extension='.edf', preload=False)
