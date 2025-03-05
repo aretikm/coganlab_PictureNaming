@@ -40,7 +40,7 @@ subjects = [s for s in subjects if s not in BAD_PATIENTS]
 subjects = [s for s in subjects if s not in DONE_PATIENTS]
 
 # IF ONLY RUNNING SINGLE PATIENT
-subjects = ['D0091']
+subjects = ['D0106']
 ################ ITEMS TO RUN ##################
 # option to do all subjects or just one subject
 # option for type of processing to do
@@ -57,8 +57,7 @@ print(opt)
 not_done = [] # REMOVE THIS ONCE LOGGING IS FIXED
 
 ############# MAKE THIS WORK BETTER, MAYBE CMD LINE OPT? ####################
-general = False
-if general:
+if opt["General"]:
     epochs = ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
 
 else:
