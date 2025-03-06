@@ -317,7 +317,7 @@ def run_gamma_perm(layout, sub, good, ep, plot):
         sig1 = epoch.get_data(tmin=t[0], tmax=t[1], copy=True)
         # time-perm: test whether signal is greater than baseline, one-tailed t-test
         mask[name], p_act = stats.time_perm_cluster(
-            sig1, sig2, p_thresh=0.05, axis=0, n_perm=nperm, n_jobs=3, ignore_adjacency=1
+            sig1, sig2, p_thresh=0.05, axis=0, n_perm=nperm, n_jobs=3 #, ignore_adjacency=1
         )
         # epoch_mask holds significance mask over time
         #       - stores which time points have significant differences between conditions
