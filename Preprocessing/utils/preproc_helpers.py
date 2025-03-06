@@ -1,9 +1,15 @@
-import os
-import sys
-from bids import BIDSLayout  # pybids
 import logging
 
 logger = logging.getLogger(__name__)
+
+import os
+import sys
+from bids import BIDSLayout  # pybids
+
+
+def test_logger():
+    logger.info("TESTTESTTESTEST")
+
 
 def get_bids_layout(task_name, task_v):
     '''Gets a BIDS layout

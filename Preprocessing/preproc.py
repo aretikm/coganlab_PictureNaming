@@ -2,12 +2,14 @@
 # Preprocessing handler
 
 # imports
+import logging # FIGURE OUT LOGGING
+logging.basicConfig(filename="preproc.log", level=logging.INFO)
+
 import utils.preproc_helpers as ph
 import os
 from itertools import product
 from ieeg.io import get_data
-import logging # FIGURE OUT LOGGING
-print("imports done")
+logging.info("imports done")
 
 HOME = os.path.expanduser("~")
 LAB_root = os.path.join(HOME, "Box", "CoganLab")
@@ -17,30 +19,18 @@ layout = get_data("PictureNaming", root=LAB_root)
 print(layout)
 
 
-################# LOGGING - FIGURE OUT ###################
-# log_fname = os.path.join(layout.root, "logs")
-# if not os.path.exists(log_fname):
-#     os.makedirs(log_fname)
-
-# log_lev = logging.INFO ######## CMD LINE OPT TO RUN DEBUG OR NOT
-
-# fname = os.path.join(log_fname, "preproc.log")
-# print(fname)
-# logging.basicConfig(filename=fname, level=log_lev)
-# file_handler = logging.FileHandler(fname)
-
 BAD_PATIENTS = ['D0075', 'D0076', 'D0081', 'D0082', 'D0090', 'D0092', 'D0103', 'D115'] #check excel
-print("Removing patients from analysis: {}".format(BAD_PATIENTS))
+logging.info("Removing patients from analysis: {}".format(BAD_PATIENTS))
 
 
 DONE_PATIENTS = ['D0077', 'D0079', 'D0080', 'D0085']
-print("Done Individually: {}".format(DONE_PATIENTS))
+logging.info("Done Individually: {}".format(DONE_PATIENTS))
 subjects = layout.get(return_type="id", target="subject")
 subjects = [s for s in subjects if s not in BAD_PATIENTS]
 subjects = [s for s in subjects if s not in DONE_PATIENTS]
 
 # IF ONLY RUNNING SINGLE PATIENT
-subjects = ['D0106']
+subjects = ['D0103']
 ################ ITEMS TO RUN ##################
 # option to do all subjects or just one subject
 # option for type of processing to do
@@ -50,11 +40,10 @@ for sub in subjects:
     opt["Subjects"][sub] = ['gamma']
 
 
-opt["Debug"] = 1 # debug = 1 will run script without try and except blocks to diagnose errors
+opt["Debug"] = 0 # debug = 1 will run script without try and except blocks to diagnose errors
 opt["General"] = 0 # General = 1 will not split epochs by modality. General = 0 will split epochs by modality (vis, aud, text)
-print(opt)
 
-not_done = [] # REMOVE THIS ONCE LOGGING IS FIXED
+opt["Errors"] = {} # REMOVE THIS ONCE LOGGING IS FIXED
 
 ############# MAKE THIS WORK BETTER, MAYBE CMD LINE OPT? ####################
 if opt["General"]:
@@ -64,6 +53,8 @@ else:
     #Potentially don't need to map gocue to all
     epochs = tuple(e for e in ["StartCue"] + list(map("/".join, product(["Stimulus", "GoCue/ListenSpeak", "Response"], ["image", "sound", "text"]))))
 
+
+logging.info("Running with options: {}".format(opt))
 
 for sub, task_list in opt["Subjects"].items():
 
@@ -75,21 +66,28 @@ for sub, task_list in opt["Subjects"].items():
             # do linefiltering
             # currently doing 60hz AND setting freqs = None
         if sub_task == 'line':
-            ph.line_filter_wrapper(layout, sub)
-            continue
+            try:
+                ph.line_filter_wrapper(layout, sub)
+                logging.info(f"Sub {sub} line filtered")
+            except Exception as e:
+                if opt["Debug"]:
+                    raise e
+                else:
+                    logging.error(f"\n\n\nSub: {sub}, Task: {sub_task}\n\tError: {e}")
+                    continue
+    
 
         ## Load clean data if anything more than linefilt in options
         # good is RawEDF - loaded
         print("Loading Data")
-
         try:
             good = ph.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=False)
+            logging.info(f"Sub {sub} data loaded")
         except Exception as e:
             if opt["Debug"]:
-                print(f"Error Loading data for patient {sub}: {e}")
                 raise e
             else:
-                not_done.append({sub: "Loading error"})
+                logging.error(f"\n\n\nSub: {sub}, Task: {sub_task}\n\tError: {e}")
                 continue
         print("Data Loaded")
 
@@ -102,12 +100,12 @@ for sub, task_list in opt["Subjects"].items():
             print("Running Wavelet")
             try:
                 ph.run_wavelet_spec(layout, sub, good, epochs, plot=True)
+                logging.info(f"Sub {sub} wavelets done")
             except Exception as e:
                 if opt["Debug"]:
-                    print(f"Error running gamma perm for patient {sub}: {e}")
                     raise e
                 else:
-                    not_done.append({sub: "Gamma error"})
+                    logging.error(f"\n\n\nSub: {sub}, Task: {sub_task}\n\tError: {e}")
                     continue
 
         # if multitaper
@@ -119,12 +117,12 @@ for sub, task_list in opt["Subjects"].items():
             print("Running multitaper")
             try:
                 ph.run_multitaper_spec(layout, sub, good, epochs, plot=True)
+                logging.info(f"Sub {sub} multitaper done")
             except Exception as e:
                 if opt["Debug"]:
-                    print(f"Error running gamma perm for patient {sub}: {e}")
                     raise e
                 else:
-                    not_done.append({sub: "Gamma error"})
+                    logging.error(f"\n\n\nSub: {sub}, Task: {sub_task}\n\tError: {e}")
                     continue
 
         # gamma perm
@@ -132,13 +130,11 @@ for sub, task_list in opt["Subjects"].items():
             print("Running Gamma")
             try:
                 ph.run_gamma_perm(layout, sub, good, epochs, plot=True)
+                logging.info(f"Sub {sub} gamma perm done")
             except Exception as e:
                 if opt["Debug"]:
-                    print(f"Error running gamma perm for patient {sub}: {e}")
                     raise e
                 else:
-                    not_done.append({sub: "Gamma error"})
+                    logging.error(f"\n\n\nSub: {sub}, Task: {sub_task}\n\tError: {e}")
                     continue
 
-
-print("NOT COMPLETED: {}".format(not_done))
