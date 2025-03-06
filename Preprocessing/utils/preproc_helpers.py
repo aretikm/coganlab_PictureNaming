@@ -313,6 +313,7 @@ def run_gamma_perm(layout, sub, good, ep, plot):
     for ep, t, name in epochs:
         print(name)
         epoch = out[count]
+        logging.info(f"Sub:{sub}, cond: {name}, times: {t}")
         sig1 = epoch.get_data(tmin=t[0], tmax=t[1], copy=True)
         # time-perm: test whether signal is greater than baseline, one-tailed t-test
         mask[name], p_act = stats.time_perm_cluster(

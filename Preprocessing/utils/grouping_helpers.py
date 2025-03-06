@@ -49,7 +49,10 @@ def get_sig_chans_patient(layout, sub, ep):
     return patient_data
 
 def get_sig_chans(layout, subjects, ep):
-
+    '''
+    This function iterates through each subject and gets the significant channels for each epoch
+    and puts them in a dictionary 
+    '''
     save_dir = os.path.join(layout.root, "derivatives", "grouping")
     sig_data = {}
     for sub in subjects:
