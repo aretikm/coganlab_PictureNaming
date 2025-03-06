@@ -332,6 +332,7 @@ def run_gamma_perm(layout, sub, good, ep, plot):
     base.save(save_dir + f"/base-epo.fif", overwrite=True)
     del data
 
+
 def extract_gamma(good, epochs):
     from ieeg.navigate import trial_ieeg, outliers_to_nan
     from ieeg.timefreq import gamma, utils
@@ -355,6 +356,7 @@ def extract_gamma(good, epochs):
     
     return out
 
+
 def plot_gamma_mask(mask, epoch_mask, gamma_dir, fname):
     from matplotlib import pyplot as plt
     import numpy as np
@@ -373,6 +375,7 @@ def plot_gamma_mask(mask, epoch_mask, gamma_dir, fname):
         print('No zero time found')
     fig.savefig(os.path.join(gamma_dir, fname), dpi=300)
     plt.close(fig)
+
 
 
 if __name__ == "__main__":
