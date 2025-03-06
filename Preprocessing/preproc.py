@@ -68,7 +68,6 @@ for sub, task_list in opt["Subjects"].items():
         if sub_task == 'line':
             try:
                 ph.line_filter_wrapper(layout, sub)
-                logging.info(f"Sub {sub} line filtered")
             except Exception as e:
                 if opt["Debug"]:
                     raise e
@@ -82,7 +81,6 @@ for sub, task_list in opt["Subjects"].items():
         print("Loading Data")
         try:
             good = ph.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=False)
-            logging.info(f"Sub {sub} data loaded")
         except Exception as e:
             if opt["Debug"]:
                 raise e
@@ -100,7 +98,7 @@ for sub, task_list in opt["Subjects"].items():
             print("Running Wavelet")
             try:
                 ph.run_wavelet_spec(layout, sub, good, epochs, plot=True)
-                logging.info(f"Sub {sub} wavelets done")
+                
             except Exception as e:
                 if opt["Debug"]:
                     raise e
@@ -117,7 +115,6 @@ for sub, task_list in opt["Subjects"].items():
             print("Running multitaper")
             try:
                 ph.run_multitaper_spec(layout, sub, good, epochs, plot=True)
-                logging.info(f"Sub {sub} multitaper done")
             except Exception as e:
                 if opt["Debug"]:
                     raise e
@@ -130,7 +127,6 @@ for sub, task_list in opt["Subjects"].items():
             print("Running Gamma")
             try:
                 ph.run_gamma_perm(layout, sub, good, epochs, plot=True)
-                logging.info(f"Sub {sub} gamma perm done")
             except Exception as e:
                 if opt["Debug"]:
                     raise e

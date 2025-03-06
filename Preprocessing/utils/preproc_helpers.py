@@ -65,6 +65,7 @@ def line_filter_wrapper(layout, sub):
 
     # save the data
     save_derivative(raw, layout, "clean", True)
+    logger.info(f"Sub {sub} line filtered")
     return True
 
 
@@ -100,7 +101,9 @@ def load_data_wrapper(layout, sub, deriv, car, mark_chans):
     if car:
         ch_type = raw.get_channel_types(only_data_chs=True)[0]
         good.set_eeg_reference(ref_channels="average", ch_type=ch_type)
-
+        logging.info(f"Sub {sub}: Common Average Referencing")
+    
+    logging.info(f"Sub {sub} data loaded")
     return good
 
 
@@ -227,6 +230,8 @@ def run_wavelet_spec(layout, sub, good, ep, plot):
         epoch, t, names = zip(*epochs) #unzips into epoch, t, and name
         check = plot_chans(layout, sub, conds=names, spec_type='wavelet')
 
+    logging.info(f"Sub {sub} wavelets done")
+
 
 def run_multitaper_spec(layout, sub, good, ep, plot):
     '''Creates multitaper spectrogram trf files and plots (optional)
@@ -279,6 +284,8 @@ def run_multitaper_spec(layout, sub, good, ep, plot):
     if plot:
         epoch, t, names = zip(*epochs) #unzips into epoch, t, and name
         check = plot_chans(layout, sub, conds=names, spec_type='multitaper')
+
+    logging.info(f"Sub {sub} multitaper done")
 
 
 def run_gamma_perm(layout, sub, good, ep, plot):
@@ -336,6 +343,8 @@ def run_gamma_perm(layout, sub, good, ep, plot):
         p_vals.save(save_dir + f"/{tag}_pval-ave.fif", overwrite=True)
     
     base.save(save_dir + f"/base-epo.fif", overwrite=True)
+
+    logging.info(f"Sub {sub} gamma perm done")
     del data
 
 
