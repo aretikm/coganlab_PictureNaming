@@ -358,7 +358,7 @@ def extract_gamma(good, epochs):
     for epoch, t, name in epochs:
         times = [None, None]
         times[0] = t[0] - 0.5
-        times[1] = t[1] - 0.5
+        times[1] = t[1] + 0.5
 
         trials = trial_ieeg(good, epoch, times, preload=True)
         outliers_to_nan(trials, outliers=10)
