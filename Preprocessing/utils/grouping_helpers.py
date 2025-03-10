@@ -20,7 +20,18 @@ def get_suffix(do_type):
         suffix += "-epo.fif"
     else:
         suffix += "-ave.fif"
-    return suffix
+    
+    match do_type:
+        case "zscore":
+            fif_read = lambda f: mne.read_epochs(f, False, preload=True)
+        case "power":
+            fif_read = lambda f: mne.read_epochs(f, False, preload=True)
+        case "pval":
+            fif_read = mne.read_evokeds
+        case "mask":
+            fif_read = mne.read_evokeds
+
+    return fif_read, suffix
 
 
 def get_sig_chans_patient(layout, sub, ep):
