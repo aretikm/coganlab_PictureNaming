@@ -73,4 +73,12 @@ def get_sig_chans(layout, subjects, ep):
 
     print(sig_data.keys)
     return sig_data  
-    
+
+
+def remove_zeros(sub):
+    spl = sub.replace("D", "")
+    id = spl.lstrip('0')
+    if id == "107":
+        id = '107A'
+    out = "D" + id
+    return out
