@@ -127,11 +127,21 @@ def get_activation_onsets(data, all_chans, times, window_length):
     sig_dat_sorted = [sig_dat[i] for i in sorted_idx]
     sig_chans_sorted = [sig_chans[i] for i in sorted_idx]
     sig_onsets_sorted = [sig_onsets[i] for i in sorted_idx]
+    subs = [x[0] for x in sig_chans_sorted]
+    chans = [x[1] for x in sig_chans_sorted]
 
-    sorted_df = pd.DataFrame({"sorted_idx": sorted_idx,
+    format_sub = []
+    for sub in subs:
+        sub_format = remove_zeros(sub)
+        format_sub.append(sub_format)
+
+    sorted_df = pd.DataFrame({"Subject": subs,
+                              "Channel": chans,
+                              "sorted_idx": sorted_idx,
                               "sig_data_sorted": sig_dat_sorted,
                               "sig_chans_sorted": sig_chans_sorted,
-                              "sig_onsets_sorted": sig_onsets_sorted})
+                              "sig_onsets_sorted": sig_onsets_sorted,
+                              "Formatted_sub": format_sub})
     return sorted_df
 
 
@@ -175,3 +185,37 @@ def plot_grouped_electrodes(sorted_df, same_color, cond):
     '''Plotting grouped significant electrodes on average brain
     removing 107 rn trying to figure out how to plot
     '''
+    import numpy as np
+    from ieeg.viz.mri import plot_on_average
+
+    uniq_subs = sorted_df['Subject'].unique().tolist()
+
+    round = 0
+    for i, sub in enumerate(uniq_subs):
+        if "107" in sub:
+            continue
+        sub_format = remove_zeros(sub)
+        if same_color:
+            col = get_color(cond)
+        else:
+            col = (np.random.random(), np.random.random(), np.random.random())
+        result = sorted_df.loc[sorted_df["Subject"] == sub, "Channel"].tolist()
+        if '91' in sub:
+            result = list(map(replace_value, result))
+
+        if '85' in sub:
+            for i in range(len(result)):
+                ch = [result[i]]
+                plot_on_average([sub_format], picks=ch, fig=fig, color=col, hemi="both", size = 0.25, transparency=0.3)
+            continue
+
+        if round == 0:
+            fig = plot_on_average([sub_format], picks=result, color=col, hemi="both", size = 0.25, transparency=0.3)
+            round += 1
+        else:
+            plot_on_average([sub_format], picks=result, fig=fig, color=col, hemi="both", size = 0.25, transparency=0.3)
+
+
+def get_color(cond):
+    if "aud" in cond:
+        return (0, .5, 0) # green
