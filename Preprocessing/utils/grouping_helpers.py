@@ -9,6 +9,10 @@ except ModuleNotFoundError:
 import mne
 
 
+BAD_PATIENTS = ['D0075', 'D0076', 'D0081', 'D0082', 'D0090', 'D0092', 'D0103', 'D115'] #check excel
+
+
+
 def get_suffix(do_type):
     allowed = ["zscore", "power", "pval", "mask"]
     if do_type not in allowed:
@@ -34,47 +38,6 @@ def get_suffix(do_type):
     return fif_read, suffix
 
 
-def get_sig_chans_patient(layout, sub, ep):
-    '''
-    This function should go through a set of epochs for a specific patient and get the significant channels (and epoch mask)
-    should return patient_data - dictionary {epoch_name: {significant_channel: epoch_mask}}
-    '''
-    all_epochs = ph.zip_epochs(ep)
-    patient_data = {}
-    for ep, times, name in all_epochs:
-        # print(name)
-        if name == 'start':
-            continue
-        save_dir = os.path.join(layout.root, "derivatives", "stats", sub)
-        # print(save_dir)
-        suffix_m = get_suffix("mask")
-        epoch_mask = mne.read_evokeds(f"{save_dir}/{name}_{suffix_m}")[0]
-        condition_data = {}
-        for idx, mask in enumerate(epoch_mask.data):
-            if (mask == 1).any():
-                # print(epoch_mask.ch_names[idx])
-                sig_tp = (mask == 1) # time points that are significant
-                condition_data[epoch_mask.ch_names[idx]] = sig_tp # append current channel as significant
-        patient_data[name] = condition_data
-
-    return patient_data
-
-def get_sig_chans(layout, subjects, ep):
-    '''
-    This function iterates through each subject and gets the significant channels for each epoch
-    and puts them in a dictionary 
-    '''
-    save_dir = os.path.join(layout.root, "derivatives", "grouping")
-    sig_data = {}
-    for sub in subjects:
-        patient_data = get_sig_chans_patient(layout, sub, ep)
-        print(patient_data.keys())
-        sig_data[sub] = patient_data
-
-    print(sig_data.keys)
-    return sig_data  
-
-
 def remove_zeros(sub):
     spl = sub.replace("D", "")
     id = spl.lstrip('0')
@@ -82,3 +45,133 @@ def remove_zeros(sub):
         id = '107A'
     out = "D" + id
     return out
+
+
+def replace_value(x):
+    if x[0:4] == 'LPUL':
+        num = x[4:]
+        return ('LPULV' + str(num))
+    return x
+
+
+def get_all_data(layout, subjects, cond):
+    ''' Given a condition, returns the data mask and all channels for all subjects
+    '''
+    import numpy as np
+    all_chans = []
+    all_data = []
+
+    for i, sub in enumerate(subjects):
+        ''' For each subject, extract channel names and data
+        '''
+        sub_path = os.path.join(layout.root, "derivatives", "stats", sub)
+        fif_read, suffix = get_suffix("mask")
+        
+        file_dir = os.path.join(sub_path, f'{cond}_{suffix}')
+        orig_data = fif_read(file_dir)
+
+        data = orig_data[0].data
+        chans = orig_data[0].ch_names
+        
+        labeled_chans = [(sub, ch) for ch in chans]
+        all_data.append(data)
+        all_chans.extend(labeled_chans)
+        if i == 0:
+            times = orig_data[0].times
+    data = np.concatenate(all_data, axis=0)
+    return times, data, all_chans
+
+
+def get_activation_onsets(data, all_chans, times, window_length):
+    '''Finds channels that are significant for at least {window_length}
+    seconds long and returns a dataframe of the signficant data sorted by
+    onset time.
+    '''
+    import pandas as pd
+    import numpy as np
+    # effective cluster defined as 0.2 seconds
+    # window_length in seconds
+    fs = 1/(times[1] - times[0])  # sampling frequency
+    win = int(window_length * fs) # number of samples in window length
+
+    sig_dat = []
+    sig_chans = []
+    sig_chans_idx = []
+    sig_onsets = []
+
+    onsets = {}  # holds starting time of signficance for channel
+    for ch_idx, ch in enumerate(all_chans):
+        ch_name = ch
+        ch_data = data[ch_idx]
+        found = False
+
+        for start_idx in range(len(ch_data) - win + 1):
+            win_data = ch_data[start_idx:start_idx + win]  # search for significant cluster
+
+            if np.all(win_data == 1):
+                onsets[ch_name] = times[start_idx]
+                found = True
+
+                sig_dat.append(data[ch_idx])
+                sig_chans.append(ch_name)
+                sig_chans_idx.append(ch_idx)
+                sig_onsets.append(onsets[ch_name])
+                break
+        if not found:
+            onsets[ch_name] = None
+
+    sig_dat = np.array(sig_dat)
+
+    # Sort from shortest to longest onsets
+    sorted_idx  = np.argsort(np.array(sig_onsets))
+    sig_dat_sorted = [sig_dat[i] for i in sorted_idx]
+    sig_chans_sorted = [sig_chans[i] for i in sorted_idx]
+    sig_onsets_sorted = [sig_onsets[i] for i in sorted_idx]
+
+    sorted_df = pd.DataFrame({"sorted_idx": sorted_idx,
+                              "sig_data_sorted": sig_dat_sorted,
+                              "sig_chans_sorted": sig_chans_sorted,
+                              "sig_onsets_sorted": sig_onsets_sorted})
+    return sorted_df
+
+
+def plot_onsets(layout, cond, sorted_df, times):
+    import matplotlib.pyplot as plt
+    import numpy as np
+    import pandas as pd
+    import os
+    # plot onsets
+    plt.figure(figsize=(2^15, 2^15))
+    fig, ax = plt.subplots()
+    ax.imshow(sorted_df["sig_data_sorted"], cmap='Reds')
+
+
+    ch_gap = 20
+    time_gap = 50
+    chan_names = sorted_df["sig_chans_sorted"][::ch_gap]
+    ax.set_yticks(range(0,len(chan_names)*ch_gap,ch_gap))
+    ax.set_yticklabels(chan_names)
+    time_stamps=times[::time_gap]
+    ax.set_xticks(range(0,len(time_stamps)*time_gap,time_gap))
+    ax.set_xticklabels(time_stamps)
+
+    try:
+        zero_time_index = np.where(times == 0)[0][0]
+        ax.axvline(x=zero_time_index, color='black', linestyle='--', linewidth=1)
+    except Exception as e:
+        print('no zero time found')
+
+    ax.set_title(f"{cond}: Significant Onsets")
+
+    save_path = os.path.join(layout.root, "derivatives", "grouped")
+    if not os.path.exists(save_path):
+        os.makedirs(save_path)
+
+    file_dir = os.path.join(save_path, f'{cond}_activation_onsets.png')
+    fig.savefig(file_dir)
+
+
+def plot_grouped_electrodes(sorted_df, same_color, cond):
+    '''Plotting grouped significant electrodes on average brain
+    removing 107 rn trying to figure out how to plot
+    '''
