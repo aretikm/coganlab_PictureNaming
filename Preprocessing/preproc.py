@@ -29,7 +29,7 @@ subjects = [s for s in subjects if s not in BAD_PATIENTS]
 subjects = [s for s in subjects if s not in DONE_PATIENTS]
 
 # IF ONLY RUNNING SINGLE PATIENT
-subjects = ['D0077']
+#subjects = ['D0077']
 ################ ITEMS TO RUN ##################
 # option to do all subjects or just one subject
 # option for type of processing to do

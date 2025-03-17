@@ -313,11 +313,14 @@ def run_gamma_perm(layout, sub, good, ep, plot):
     for ep, t, name in epochs:
         print(name)
         epoch = out[count]
-        logging.info(f"Sub:{sub}, cond: {name}, times: {t}")
-        sig1 = epoch.get_data(tmin=t[0], tmax=t[1], copy=True)
+        times = [None, None]
+        times[0] = t[0] - 0.5
+        times[1] = t[1] + 0.5
+        logging.info(f"Sub:{sub}, cond: {name}, times: {times}")
+        sig1 = epoch.get_data(tmin=times[0], tmax=times[1], copy=True)
         # time-perm: test whether signal is greater than baseline, one-tailed t-test
         mask[name], p_act = stats.time_perm_cluster(
-            sig1, sig2, p_thresh=0.05, axis=0, n_perm=nperm, n_jobs=3 #, ignore_adjacency=1
+            sig1, sig2, p_thresh=0.05, axis=0, n_perm=nperm, n_jobs=-5 #, ignore_adjacency=1
         )
         # epoch_mask holds significance mask over time
         #       - stores which time points have significant differences between conditions
