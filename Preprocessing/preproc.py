@@ -1,9 +1,9 @@
+import logging # FIGURE OUT LOGGING
+logging.basicConfig(filename="preproc.log", level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 # Preprocessing Pipeline
 # Preprocessing handler
 
 # imports
-import logging # FIGURE OUT LOGGING
-logging.basicConfig(filename="preproc.log", level=logging.INFO)
 
 import utils.preproc_helpers as ph
 import os
@@ -54,9 +54,14 @@ else:
 logging.info("Running Preprocessing with options: {}".format(opt))
 
 for sub, task_list in opt["Subjects"].items():
-
+    
+        
     print("RUNNING PATIENT {}".format(sub))
     for sub_task in task_list:
+        if sub == 'Test':
+            ph.test_logger()
+            continue
+
         print("RUNNING TASK {}".format(sub_task))
         # if linefilt
             # load raw data
