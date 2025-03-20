@@ -309,7 +309,7 @@ def run_gamma_perm(layout, sub, good, ep, plot):
     mask = dict() # mask is a bool array marking time points where significant cluster was found
     data = []
     sig2 = base.get_data(copy=True)
-    sig2 = sig2.astype(np.int32)
+    sig2 = sig2.astype(np.float16)
     epochs = zip_epochs(ep)
     count = 0
     logging.info("{} Starting Permutation testing".format(sub))
@@ -321,7 +321,7 @@ def run_gamma_perm(layout, sub, good, ep, plot):
         times[1] = t[1] + 0.5
         logging.info(f"Sub:{sub}, cond: {name}, times: {times}, nperm: {nperm}, n_jobs: -1, SIG arrays converted to dtype32")
         sig1 = epoch.get_data(tmin=times[0], tmax=times[1], copy=True)
-        sig1 = sig1.astype(np.int32)
+        sig1 = sig1.astype(np.float16)
         # time-perm: test whether signal is greater than baseline, one-tailed t-test
         logging.info("n_jobs=-1")
         mask[name], p_act = stats.time_perm_cluster(
