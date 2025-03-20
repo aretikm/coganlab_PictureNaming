@@ -208,7 +208,7 @@ def run_wavelet_spec(layout, sub, good, ep, plot):
 
         trials = trial_ieeg(good, epoch, times, preload=True)
         outliers_to_nan(trials, outliers=10)
-        spec = wavelet_scaleogram(trials, n_jobs=5, decim=int(
+        spec = wavelet_scaleogram(trials, n_jobs=-1, decim=int(
             good.info['sfreq'] / 100))
         crop_pad(spec, "0.5s")
         if name == "start":
@@ -260,7 +260,7 @@ def run_multitaper_spec(layout, sub, good, ep, plot):
         trials = trial_ieeg(good, epoch, times, preload=True)
         outliers_to_nan(trials, outliers=10)
         freq = np.linspace(0.5, 200, num=80)
-        kwargs = dict(average=False, n_jobs=-2, freqs=freq, return_itc=False,
+        kwargs = dict(average=False, n_jobs=-1, freqs=freq, return_itc=False,
                             n_cycles=freq/2, time_bandwidth=4,
                             # n_fft=int(trials.info['sfreq'] * 2.75),
                             decim=20, )
@@ -291,6 +291,7 @@ def run_multitaper_spec(layout, sub, good, ep, plot):
 def run_gamma_perm(layout, sub, good, ep, plot):
     from ieeg.calc import stats, scaling
     import mne
+    import numpy as np
     epochs = zip_epochs(ep)
     out = extract_gamma(good, epochs)
 
@@ -304,24 +305,29 @@ def run_gamma_perm(layout, sub, good, ep, plot):
     if not os.path.exists(gamma_dir):
         os.makedirs(gamma_dir)
 
-    nperm = 100000 # permutation parameters
+    nperm = 20000 # permutation parameters
     mask = dict() # mask is a bool array marking time points where significant cluster was found
     data = []
     sig2 = base.get_data(copy=True)
+    sig2 = sig2.astype(np.int32)
     epochs = zip_epochs(ep)
     count = 0
+    logging.info("{} Starting Permutation testing".format(sub))
     for ep, t, name in epochs:
         print(name)
         epoch = out[count]
         times = [None, None]
         times[0] = t[0] - 0.5
         times[1] = t[1] + 0.5
-        logging.info(f"Sub:{sub}, cond: {name}, times: {times}")
+        logging.info(f"Sub:{sub}, cond: {name}, times: {times}, nperm: {nperm}, n_jobs: -1, SIG arrays converted to dtype32")
         sig1 = epoch.get_data(tmin=times[0], tmax=times[1], copy=True)
+        sig1 = sig1.astype(np.int32)
         # time-perm: test whether signal is greater than baseline, one-tailed t-test
+        logging.info("n_jobs=-1")
         mask[name], p_act = stats.time_perm_cluster(
-            sig1, sig2, p_thresh=0.05, axis=0, n_perm=nperm, n_jobs=1, ignore_adjacency=1
+            sig1, sig2, p_thresh=0.05, axis=0, n_perm=nperm, n_jobs=-1, ignore_adjacency=1
         )
+        logging.info("Creating Epoch Mask")
         # epoch_mask holds significance mask over time
         #       - stores which time points have significant differences between conditions
         #       - plotting mask - visualize sig time windows in gamma band
@@ -329,6 +335,7 @@ def run_gamma_perm(layout, sub, good, ep, plot):
         epoch_mask = mne.EvokedArray(mask[name], epoch.average().info, tmin=t[0])
 
         if plot:
+            logging.info("plotting gamma mask")
             plot_gamma_mask(mask[name], epoch_mask, gamma_dir, f'{name}.jpg')
 
         power = scaling.rescale(epoch, base, 'mean', copy=True).crop(*t)
@@ -339,7 +346,7 @@ def run_gamma_perm(layout, sub, good, ep, plot):
 
         data.append((name, epoch_mask.copy(), power.copy(), z_score.copy(), p_vals.copy()))
         count += 1
-
+    logging.info("Saving stats")
     for tag, epoch_mask, power, z_score, p_vals in data:
         power.save(save_dir + f"/{tag}_power-epo.fif", overwrite=True,fmt='double')
         z_score.save(save_dir + f"/{tag}_zscore-epo.fif", overwrite=True,fmt='double')
@@ -356,7 +363,7 @@ def extract_gamma(good, epochs):
     from ieeg.navigate import trial_ieeg, outliers_to_nan
     from ieeg.timefreq import gamma, utils
     out = []
-
+    logging.info("Extracting Gamma for all epochs")
     # High Gamma filter and epoching
     for epoch, t, name in epochs:
         times = [None, None]
@@ -372,7 +379,7 @@ def extract_gamma(good, epochs):
         trials.filenames = good.filenames
         out.append(trials)
         del trials
-    
+    logging.info("Gamma extraction done")
     return out
 
 

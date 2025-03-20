@@ -10,8 +10,17 @@ import os
 from itertools import product
 from ieeg.io import get_data
 
+from sys import platform
+
 HOME = os.path.expanduser("~")
-LAB_root = os.path.join(HOME, "Box", "CoganLab")
+
+if platform == 'linux':
+    LAB_root = os.path.join(HOME, "workspace")
+else:
+    LAB_root = os.path.join(HOME, "Box", "CoganLab")
+
+
+
 
 # get layout
 layout = get_data("PictureNaming", root=LAB_root)
@@ -22,7 +31,7 @@ BAD_PATIENTS = ['D0075', 'D0076', 'D0081', 'D0082', 'D0090', 'D0092', 'D0103', '
 logging.info("Removing patients from analysis: {}".format(BAD_PATIENTS))
 
 
-DONE_PATIENTS = []
+DONE_PATIENTS = ['D0077', 'D0079']
 logging.info("Done Individually: {}".format(DONE_PATIENTS))
 subjects = layout.get(return_type="id", target="subject")
 subjects = [s for s in subjects if s not in BAD_PATIENTS]
@@ -128,7 +137,7 @@ for sub, task_list in opt["Subjects"].items():
         if sub_task == 'gamma':
             print("Running Gamma")
             try:
-                ph.run_gamma_perm(layout, sub, good, epochs, plot=True)
+                ph.run_gamma_perm(layout, sub, good, epochs, plot=False)
             except Exception as e:
                 if opt["Debug"]:
                     raise e
