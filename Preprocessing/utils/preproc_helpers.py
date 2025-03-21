@@ -319,7 +319,7 @@ def run_gamma_perm(layout, sub, good, ep, plot: bool = False, njobs: int = -1):
         times = [None, None]
         times[0] = t[0] - 0.5
         times[1] = t[1] + 0.5
-        logging.info(f"Sub:{sub}, cond: {name}, times: {times},\n nperm: {nperm}, n_jobs: {njobs}, arrays converted to dtype16, plot: {plot}")
+        logging.info(f"Sub:{sub}, cond: {name}, times: {times},\n\t\t\t\t\t\t\t\t\t nperm: {nperm}, n_jobs: {njobs}, arrays converted to dtype16, plot: {plot}")
         sig1 = epoch.get_data(tmin=times[0], tmax=times[1], copy=True)
         sig1 = sig1.astype(np.float16)
         # time-perm: test whether signal is greater than baseline, one-tailed t-test
