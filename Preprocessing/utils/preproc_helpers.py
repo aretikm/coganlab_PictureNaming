@@ -30,7 +30,7 @@ def get_bids_layout(task_name, task_v):
     return layout
 
 
-def line_filter_wrapper(layout, sub):
+def line_filter_wrapper(layout, sub, njobs: int = -1):
     ''' Perform line filtering
 
     Function takes a BIDS layout and subject ID
@@ -48,9 +48,9 @@ def line_filter_wrapper(layout, sub):
     print("Line Filtering Subject: {}".format(sub))
     raw = raw_from_layout(layout, subject=sub, extension='.edf', preload=True)
 
-    line_filter(raw, mt_bandwidth=10., n_jobs=-3, copy=False, verbose=10,
+    line_filter(raw, mt_bandwidth=10., n_jobs=njobs, copy=False, verbose=10,
         filter_length='700ms', freqs=[60], notch_widths=20)
-    line_filter(raw, mt_bandwidth=10., n_jobs=-3, copy=False, verbose=10,
+    line_filter(raw, mt_bandwidth=10., n_jobs=njobs, copy=False, verbose=10,
         filter_length='700ms', freqs=None,
         notch_widths=20)
 
@@ -142,7 +142,7 @@ def zip_epochs(epochs):
     return out
 
 
-def plot_chans(layout, sub, conds, spec_type):
+def plot_chans(layout, sub, conds, spec_type, njobs: int = -1):
     '''Plots channel grids
 
     Args:
@@ -181,7 +181,7 @@ def plot_chans(layout, sub, conds, spec_type):
     return True
 
 
-def run_wavelet_spec(layout, sub, good, ep, plot):
+def run_wavelet_spec(layout, sub, good, ep, plot, njobs: int = -1):
     '''Creates wavelet spectrogram trf files and plots (optional)
     based on inputted zip object
 
@@ -208,7 +208,7 @@ def run_wavelet_spec(layout, sub, good, ep, plot):
 
         trials = trial_ieeg(good, epoch, times, preload=True)
         outliers_to_nan(trials, outliers=10)
-        spec = wavelet_scaleogram(trials, n_jobs=-1, decim=int(
+        spec = wavelet_scaleogram(trials, n_jobs=njobs, decim=int(
             good.info['sfreq'] / 100))
         crop_pad(spec, "0.5s")
         if name == "start":
@@ -233,7 +233,7 @@ def run_wavelet_spec(layout, sub, good, ep, plot):
     logging.info(f"Sub {sub} wavelets done")
 
 
-def run_multitaper_spec(layout, sub, good, ep, plot):
+def run_multitaper_spec(layout, sub, good, ep, plot, njobs: int = -1):
     '''Creates multitaper spectrogram trf files and plots (optional)
     based on inputted zip object
 
@@ -260,7 +260,7 @@ def run_multitaper_spec(layout, sub, good, ep, plot):
         trials = trial_ieeg(good, epoch, times, preload=True)
         outliers_to_nan(trials, outliers=10)
         freq = np.linspace(0.5, 200, num=80)
-        kwargs = dict(average=False, n_jobs=-1, freqs=freq, return_itc=False,
+        kwargs = dict(average=False, n_jobs=njobs, freqs=freq, return_itc=False,
                             n_cycles=freq/2, time_bandwidth=4,
                             # n_fft=int(trials.info['sfreq'] * 2.75),
                             decim=20, )
@@ -288,7 +288,7 @@ def run_multitaper_spec(layout, sub, good, ep, plot):
     logging.info(f"Sub {sub} multitaper done")
 
 
-def run_gamma_perm(layout, sub, good, ep, plot):
+def run_gamma_perm(layout, sub, good, ep, plot: bool = False, njobs: int = -1):
     from ieeg.calc import stats, scaling
     import mne
     import numpy as np
@@ -319,13 +319,14 @@ def run_gamma_perm(layout, sub, good, ep, plot):
         times = [None, None]
         times[0] = t[0] - 0.5
         times[1] = t[1] + 0.5
-        logging.info(f"Sub:{sub}, cond: {name}, times: {times}, nperm: {nperm}, n_jobs: -1, SIG arrays converted to dtype32")
+        logging.info(f"Sub:{sub}, cond: {name}, " +
+                     "times: {times},\n nperm: {nperm}, " +
+                     "n_jobs: {njobs}, arrays converted to dtype16, plot: {plot}")
         sig1 = epoch.get_data(tmin=times[0], tmax=times[1], copy=True)
         sig1 = sig1.astype(np.float16)
         # time-perm: test whether signal is greater than baseline, one-tailed t-test
-        logging.info("n_jobs=-1")
         mask[name], p_act = stats.time_perm_cluster(
-            sig1, sig2, p_thresh=0.05, axis=0, n_perm=nperm, n_jobs=-1, ignore_adjacency=1
+            sig1, sig2, p_thresh=0.05, axis=0, n_perm=nperm, n_jobs=njobs, ignore_adjacency=1
         )
         logging.info("Creating Epoch Mask")
         # epoch_mask holds significance mask over time
@@ -359,7 +360,7 @@ def run_gamma_perm(layout, sub, good, ep, plot):
     del data
 
 
-def extract_gamma(good, epochs):
+def extract_gamma(good, epochs, njobs: int = -1):
     from ieeg.navigate import trial_ieeg, outliers_to_nan
     from ieeg.timefreq import gamma, utils
     out = []
@@ -373,7 +374,7 @@ def extract_gamma(good, epochs):
         trials = trial_ieeg(good, epoch, times, preload=True)
         outliers_to_nan(trials, outliers=10)
 
-        gamma.extract(trials, copy=False, n_jobs=-1)
+        gamma.extract(trials, copy=False, n_jobs=njobs)
         utils.crop_pad(trials, "0.5s")
         trials.resample(100)
         trials.filenames = good.filenames

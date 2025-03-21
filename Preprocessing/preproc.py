@@ -16,16 +16,19 @@ HOME = os.path.expanduser("~")
 
 if platform == 'linux':
     LAB_root = os.path.join(HOME, "workspace")
+    # add evironment variable here
+    env_var: str = os.environ['SLURM_ARRAY_TASK_ID']
+    logging.info("Running through slurm")
 else:
     LAB_root = os.path.join(HOME, "Box", "CoganLab")
-
+    env_var = None
+    logging.info("Running locally")
 
 
 
 # get layout
 layout = get_data("PictureNaming", root=LAB_root)
 print(layout)
-
 
 BAD_PATIENTS = ['D0075', 'D0076', 'D0081', 'D0082', 'D0090', 'D0092', 'D0103', 'D115'] #check excel
 logging.info("Removing patients from analysis: {}".format(BAD_PATIENTS))
@@ -63,7 +66,10 @@ else:
 logging.info("Running Preprocessing with options: {}".format(opt))
 
 for sub, task_list in opt["Subjects"].items():
-    
+
+    if env_var is not None:
+        if int(sub[1:]) != int(env_var):
+            continue
         
     logging.info("RUNNING PATIENT {}".format(sub))
     for sub_task in task_list:
@@ -137,7 +143,7 @@ for sub, task_list in opt["Subjects"].items():
         if sub_task == 'gamma':
             print("Running Gamma")
             try:
-                ph.run_gamma_perm(layout, sub, good, epochs, plot=False)
+                ph.run_gamma_perm(layout, sub, good, epochs)
             except Exception as e:
                 if opt["Debug"]:
                     raise e
