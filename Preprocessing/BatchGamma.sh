@@ -5,7 +5,7 @@
 #SBATCH -p common,scavenger
 #SBATCH --mem=32G
 #SBATCH -c 10
-#SBATCH --array=80
+#SBATCH --array=80-110
 
 
 cd /hpc/home/akm87/scripts/coganlab_PictureNaming/Preprocessing
