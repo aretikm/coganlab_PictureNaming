@@ -17,8 +17,11 @@ HOME = os.path.expanduser("~")
 if platform == 'linux':
     LAB_root = os.path.join(HOME, "workspace")
     # add evironment variable here
-    env_var: str = os.environ['SLURM_ARRAY_TASK_ID']
-    logging.info("Running through slurm")
+    try:
+        env_var: str = os.environ['SLURM_ARRAY_TASK_ID']
+        logging.info("Running through slurm")
+    except KeyError:
+        env_var=None
 else:
     LAB_root = os.path.join(HOME, "Box", "CoganLab")
     env_var = None
@@ -41,7 +44,7 @@ subjects = [s for s in subjects if s not in BAD_PATIENTS]
 subjects = [s for s in subjects if s not in DONE_PATIENTS]
 
 # IF ONLY RUNNING SINGLE PATIENT
-#subjects = ['D0077']
+subjects = ['D0080']
 ################ ITEMS TO RUN ##################
 # option to do all subjects or just one subject
 # option for type of processing to do
@@ -51,7 +54,7 @@ for sub in subjects:
     opt["Subjects"][sub] = ['gamma']
 
 
-opt["Debug"] = 0 # debug = 1 will run script without try and except blocks to diagnose errors
+opt["Debug"] = 1 # debug = 1 will run script without try and except blocks to diagnose errors
 opt["General"] = 0 # General = 1 will not split epochs by modality. General = 0 will split epochs by modality (vis, aud, text)
 
 ############# MAKE THIS WORK BETTER, MAYBE CMD LINE OPT? ####################
@@ -66,7 +69,7 @@ else:
 logging.info("Running Preprocessing with options: {}".format(opt))
 
 for sub, task_list in opt["Subjects"].items():
-
+    print(env_var)
     if env_var is not None:
         if int(sub[1:]) != int(env_var):
             continue

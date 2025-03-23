@@ -314,14 +314,14 @@ def run_gamma_perm(layout, sub, good, ep, plot: bool = False, njobs: int = -1):
     count = 0
     logging.info("{} Starting Permutation testing".format(sub))
     for ep, t, name in epochs:
-        print(name)
         epoch = out[count]
         times = [None, None]
         times[0] = t[0] - 0.5
         times[1] = t[1] + 0.5
-        logging.info(f"Sub:{sub}, cond: {name}, times: {times},\n\t\t\t\t\t\t\t\t\t nperm: {nperm}, n_jobs: {njobs}, arrays converted to dtype16, plot: {plot}")
+        logging.info(f"Sub:{sub}, cond: {name}, times: {times}, nperm: {nperm}, n_jobs: {njobs}, arrays converted to dtype16, plot: {plot}")
         sig1 = epoch.get_data(tmin=times[0], tmax=times[1], copy=True)
         sig1 = sig1.astype(np.float16)
+        logging.info(f"Starting time perm")
         # time-perm: test whether signal is greater than baseline, one-tailed t-test
         mask[name], p_act = stats.time_perm_cluster(
             sig1, sig2, p_thresh=0.05, axis=0, n_perm=nperm, n_jobs=njobs, ignore_adjacency=1
