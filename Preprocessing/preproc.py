@@ -34,17 +34,17 @@ layout = get_data("PictureNaming", root=LAB_root)
 print(layout)
 
 BAD_PATIENTS = ['D0075', 'D0076', 'D0081', 'D0082', 'D0090', 'D0092', 'D0103', 'D115'] #check excel
-logging.info("Removing patients from analysis: {}".format(BAD_PATIENTS))
+# logging.info("Removing patients from analysis: {}".format(BAD_PATIENTS))
 
 
 DONE_PATIENTS = ['D0077', 'D0079']
-logging.info("Done Individually: {}".format(DONE_PATIENTS))
+# logging.info("Done Individually: {}".format(DONE_PATIENTS))
 subjects = layout.get(return_type="id", target="subject")
 subjects = [s for s in subjects if s not in BAD_PATIENTS]
 subjects = [s for s in subjects if s not in DONE_PATIENTS]
 
 # IF ONLY RUNNING SINGLE PATIENT
-subjects = ['D0080']
+#subjects = ['D0080']
 ################ ITEMS TO RUN ##################
 # option to do all subjects or just one subject
 # option for type of processing to do
@@ -54,7 +54,7 @@ for sub in subjects:
     opt["Subjects"][sub] = ['gamma']
 
 
-opt["Debug"] = 1 # debug = 1 will run script without try and except blocks to diagnose errors
+opt["Debug"] = 0 # debug = 1 will run script without try and except blocks to diagnose errors
 opt["General"] = 0 # General = 1 will not split epochs by modality. General = 0 will split epochs by modality (vis, aud, text)
 
 ############# MAKE THIS WORK BETTER, MAYBE CMD LINE OPT? ####################
@@ -65,11 +65,11 @@ else:
     #Potentially don't need to map gocue to all
     epochs = tuple(e for e in ["StartCue"] + list(map("/".join, product(["Stimulus", "GoCue/ListenSpeak", "Response"], ["image", "sound", "text"]))))
 
+if env_var is None:
+    logging.info("Running Preprocessing with options: {}".format(opt))
 
-logging.info("Running Preprocessing with options: {}".format(opt))
 
 for sub, task_list in opt["Subjects"].items():
-    print(env_var)
     if env_var is not None:
         if int(sub[1:]) != int(env_var):
             continue
@@ -98,7 +98,7 @@ for sub, task_list in opt["Subjects"].items():
 
         ## Load clean data if anything more than linefilt in options
         # good is RawEDF - loaded
-        print("Loading Data")
+        print(f"{sub}: Loading Data")
         try:
             good = ph.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=False)
         except Exception as e:
@@ -107,7 +107,7 @@ for sub, task_list in opt["Subjects"].items():
             else:
                 logging.error(f"\n\n\nSub: {sub}, Task: {sub_task}\n\tError: {e}")
                 continue
-        print("Data Loaded")
+        print(f"{sub}: Data Loaded")
 
         # if wavelet
             # run wavelet spectrograms
