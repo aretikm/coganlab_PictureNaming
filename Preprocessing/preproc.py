@@ -37,11 +37,11 @@ BAD_PATIENTS = ['D0075', 'D0076', 'D0081', 'D0082', 'D0090', 'D0092', 'D0103', '
 # logging.info("Removing patients from analysis: {}".format(BAD_PATIENTS))
 
 
-DONE_PATIENTS = ['D0077', 'D0079']
+#DONE_PATIENTS = ['D0077', 'D0079']
 # logging.info("Done Individually: {}".format(DONE_PATIENTS))
 subjects = layout.get(return_type="id", target="subject")
 subjects = [s for s in subjects if s not in BAD_PATIENTS]
-subjects = [s for s in subjects if s not in DONE_PATIENTS]
+#subjects = [s for s in subjects if s not in DONE_PATIENTS]
 
 # IF ONLY RUNNING SINGLE PATIENT
 #subjects = ['D0080']
@@ -63,7 +63,13 @@ if opt["General"]:
 
 else:
     #Potentially don't need to map gocue to all
-    epochs = tuple(e for e in ["StartCue"] + list(map("/".join, product(["Stimulus", "GoCue/ListenSpeak", "Response"], ["image", "sound", "text"]))))
+    #epochs = tuple(e for e in ["StartCue"] + list(map("/".join, product(["Stimulus", "GoCue/ListenSpeak", "Response"], ["image", "sound", "text"]))))
+    epochs = tuple(e for e in list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound'], ['JustListen', 'ListenSpeak']))))
+    print(epochs)
+    ep = ph.zip_epochs(epochs)
+    for e, t, name in ep:
+        print("E: {}, t: {}, name: {}".format(e, t, name))
+
 
 if env_var is None:
     logging.info("Running Preprocessing with options: {}".format(opt))

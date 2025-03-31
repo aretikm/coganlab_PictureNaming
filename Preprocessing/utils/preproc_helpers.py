@@ -118,9 +118,13 @@ def zip_epochs(epochs):
             t_s.append((-0.5, 0.5))
             names.append("start")
         elif "Stimulus" in epoch:
-            t_s.append((-0.5, 2))
             n = epoch.split('/')[1]
             cond = "stim_" + n
+            if "JustListen" in epoch:
+                cond += "_JL"
+            else:
+                cond += "_LS"
+            t_s.append((-0.5, 1.85)) # Longest stim is umbrella - .85 seconds, shortest delay is 1 second
             names.append(cond)
         elif "Go" in epoch:
             t_s.append((-1, 2))
