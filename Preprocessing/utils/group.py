@@ -95,3 +95,9 @@ def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):
         chans.extend(good_chans)
 
         logging.info("Data_list: {}, data shape: {}, chans: {}".format(len(data_lst), data_lst[i].shape, len(chans)))
+
+    # create outer data structures
+    data_raw = np.concatenate(data_lst, axis=0)
+    labels = [chans, times]
+    data = LabeledArray(data_raw, labels)
+    return data

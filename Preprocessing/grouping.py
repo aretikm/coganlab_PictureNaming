@@ -9,4 +9,5 @@ from ieeg.io import get_data
 layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
 
-group.load_stats(layout, 'mask', 'stim_sound')
+data = group.load_stats(layout, 'mask', 'stim_sound')
+print(f"data shape: {data.shape}")
