@@ -10,4 +10,5 @@ layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
 
 data = group.load_stats(layout, 'mask', 'stim_sound')
-print(f"data shape: {data.shape}")
+
+group.sort_onsets(data, 0)
