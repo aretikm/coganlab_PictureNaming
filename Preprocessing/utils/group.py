@@ -87,6 +87,11 @@ def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):
 
         del sub_dataset
 
-        print(f"{sub}: {sub_chans}")
+        logging.info("{}: sub_data shape: {}, time dim: {}, num_chans: {}".format(sub, sub_data.shape, times.shape, len(sub_chans)))
 
+        good_chans = [f"{sub} {ch}" for ch in sub_chans]
 
+        data_lst.append(sub_data)
+        chans.extend(good_chans)
+
+        logging.info("Data_list: {}, data shape: {}, chans: {}".format(len(data_lst), data_lst[i].shape, len(chans)))
