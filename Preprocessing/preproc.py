@@ -13,8 +13,6 @@ from ieeg.io import get_data
 
 
 
-
-
 # get layout
 layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
@@ -25,7 +23,7 @@ print(layout)
 #DONE_PATIENTS = ['D0077', 'D0079']
 # logging.info("Done Individually: {}".format(DONE_PATIENTS))
 subjects = layout.get(return_type="id", target="subject")
-subjects = [s for s in subjects if s not in ph.BAD_PATIENTS]
+subjects = [s for s in subjects if s not in config.BAD_PATIENTS]
 #subjects = [s for s in subjects if s not in DONE_PATIENTS]
 
 # IF ONLY RUNNING SINGLE PATIENT

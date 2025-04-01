@@ -22,3 +22,4 @@ else:
     LAB_root = os.path.join(HOME, "Box", "CoganLab")
     env_var = None
     logging.info("Running locally")
+
