@@ -1,10 +1,25 @@
 import logging
-logging.basicConfig(filename="grouping.log", level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
-
-
+logger = logging.getLogger(__name__)
 # Helper functions for running grouping electrode stuff
 import utils.config as config
 
+
+def replace_value(x):
+    ''' Replaces channel names
+    
+    At times, the channels aren't labeled the same way in the
+    BIDS database and in the electrode localization folders. This
+    replaces the name with the one used in electrode localization
+    folders so that they can be plotted.
+    '''
+    if x[0:4] == 'LPUL':
+        logging.info(f"reformatting {x} to LPULV")
+        num = x[4:]
+        return ('LPULV' + str(num))
+    if x[0:3] == 'RAI':
+        logging.info(f"removing {x}")
+        return None
+    return x
 
 def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):
     '''Loads ALL patient stats files into a Labeled Array to be used for data analysis
@@ -21,7 +36,7 @@ def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):
     import numpy as np
     import mne
     from ieeg.calc.mat import LabeledArray
-    
+    logging.info(f"Loading {stat_type} for {cond} || contrast: {contrast}, exclude: {exclude}")
     suffix = stat_type
     if stat_type == "power" or stat_type == "zscore":
         suffix += "-epo.fif"
@@ -48,7 +63,6 @@ def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):
     valid_subs = []
 
     stats_dir = os.path.join(layout.root, "derivatives", "stats")
-
     for i, sub in enumerate(subjects):
         sub_stats_dir = os.path.join(stats_dir, sub, f'{cond}_{suffix}')
         
@@ -64,11 +78,15 @@ def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):
             case "mask":
                 sub_data = sub_dataset[0].data
                 sub_chans = sub_dataset[0].ch_names
+
+                # replace channel names that are wrong
+                sub_chans = [replace_value(ch) for ch in sub_chans]
+                sub_chans = [ch for ch in sub_chans if ch is not None]
                 if i == 0:
                     times = sub_dataset[0].times
 
         del sub_dataset
 
-        print(len(sub_data[0]), sub_chans, times)
+        print(f"{sub}: {sub_chans}")
 
 

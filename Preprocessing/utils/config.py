@@ -15,7 +15,7 @@ if platform == 'linux':
     # add evironment variable here
     try:
         env_var: str = os.environ['SLURM_ARRAY_TASK_ID']
-        logging.info("Running through slurm")
+        logging.info("Running through slurm, env_var={}".format(env_var))
     except KeyError:
         env_var=None
 else:
