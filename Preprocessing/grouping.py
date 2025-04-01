@@ -11,4 +11,5 @@ print(layout)
 
 data = group.load_stats(layout, 'mask', 'stim_sound')
 
-group.sort_onsets(data, 0)
+data_out, sorted_idx, chans_all_idx = group.sort_onsets(data)
+print(chans_all_idx)
