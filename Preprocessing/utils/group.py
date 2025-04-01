@@ -173,4 +173,54 @@ def sort_onsets(data_inp, time_range: bool = False):
     # so, data_out is a structure where for each subject at each time point the value is the mask value
     return data_out, sorted_idx, chans_all_idx
 
-    
+
+def get_unique_subs(data):
+    import numpy as np
+    from ieeg.calc.mat import LabeledArray
+    print(data.labels[0])
+
+
+def plot_onsets(layout, data_inp, cond):
+    import os
+    import numpy as np
+    import matplotlib.pyplot as plt
+
+    times = data_inp.labels[1]
+    times = np.array([float(i) for i in times])
+
+    chans = data_inp.labels[0] # all channels (haven't checked for significance yet)
+    data = data_inp.__array__() # data mask, array is in chans x time format
+
+    num_chans = len(chans)
+    num_times = len(times)
+
+    ch_gap = max(1, num_chans//20)
+    time_gap = max(1, num_times//10)
+
+    plt.figure(figsize=(15, 15))
+    fig, ax = plt.subplots()
+    ax.imshow(data, cmap="Reds")
+    ax.set_title(f"{cond}: {len(num_chans)} Sig channels from subjects")
+
+
+    chan_names = chans[::ch_gap]
+    ax.set_yticks(range(0,len(chan_names)*ch_gap,ch_gap))
+    ax.set_yticklabels(chan_names)
+
+    time_stamps = [round(t, 3) for t in times[::time_gap]]
+    ax.set_xticks(range(0,len(time_stamps)*time_gap,time_gap))
+    ax.set_xticklabels(time_stamps)
+
+    try:
+        zero_time_index = np.where(times == 0)[0][0]
+        ax.axvline(x=zero_time_index, color='black', linestyle='--', linewidth=1)
+    except Exception as e:
+        print('no zero time found')
+
+
+    save_path = os.path.join(layout.root, "derivatives", "grouped", "onsets")
+    if not os.path.exists(save_path):
+        os.makedirs(save_path)
+
+    file_dir = os.path.join(save_path, f'{cond}_onsets.png')
+    fig.savefig(file_dir)
