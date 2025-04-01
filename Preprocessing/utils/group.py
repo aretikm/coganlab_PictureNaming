@@ -79,9 +79,9 @@ def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):
                 sub_data = sub_dataset[0].data
                 sub_chans = sub_dataset[0].ch_names
 
-                # replace channel names that are wrong
-                sub_chans = [replace_value(ch) for ch in sub_chans]
-                sub_chans = [ch for ch in sub_chans if ch is not None]
+                # # replace channel names that are wrong - do this later. Don't seem to need it rn
+                # sub_chans = [replace_value(ch) for ch in sub_chans]
+                # sub_chans = [ch for ch in sub_chans if ch is not None]
                 if i == 0:
                     times = sub_dataset[0].times
 
