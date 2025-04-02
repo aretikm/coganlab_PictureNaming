@@ -24,14 +24,19 @@ def replace_value(x):
 
 def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):
     '''Loads ALL patient stats files into a Labeled Array to be used for data analysis
+    
+    Args:
+        - exclude is a list of subjects to exclude from the analysis. Defaults to an empty list
+            - by default excludes BAD_PATIENTS from config from the analysis. excludes is to just
+                exclude even more
 
-    - exclude is a list of subjects to exclude from the analysis. Defaults to an empty list
-        - by default excludes BAD_PATIENTS from config from the analysis. excludes is to just
-            exclude even more
-
-    - cond is condition to load
-    - contrast is for when I run time_perm stats comparing across conditions 
-        instead of just comparing to baseline
+        - cond is condition to load. If combining data from multiple conditions, can be passed as a list
+        - contrast is for when I run time_perm stats comparing across conditions 
+            instead of just comparing to baseline
+    Returns:
+        - data (LabeledArray): (chans x time x mask)
+            - should be same size REGARDLESS OF CONDITION
+            - indices should be same too
     '''
     import os
     import numpy as np
@@ -96,23 +101,24 @@ def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):
 
         del sub_dataset # for extra mem
 
-        logging.info("{}: sub_data shape: {}, time dim: {}, num_chans: {}".format(sub, sub_data.shape, times.shape, len(sub_chans)))
+        # logging.info("{}: sub_data shape: {}, time dim: {}, num_chans: {}".format(sub, sub_data.shape, times.shape, len(sub_chans)))
 
         good_chans = [f"{sub} {ch}" for ch in sub_chans] # format as string: "sub chan"
 
         data_lst.append(sub_data)
         chans.extend(good_chans)
 
-        logging.info("Data_list: {}, data shape: {}, chans: {}".format(len(data_lst), data_lst[i].shape, len(chans)))
+        # logging.info("Data_list: {}, data shape: {}, chans: {}".format(len(data_lst), data_lst[i].shape, len(chans)))
 
     # create outer data structures
+    logging.info(f"Number of Chans: {len(chans)}")
     data_raw = np.concatenate(data_lst, axis=0) # remove nesting
     labels = [chans, times] # create labels. data is data_raw
     data = LabeledArray(data_raw, labels)
     return data
 
 
-def sort_onsets(data_inp, time_range: bool = False):
+def sort_onsets_OLD(data_inp, time_range: bool = False):
     '''Select channels with significant mask within a time range (time_range)
 
     Args:
@@ -121,7 +127,7 @@ def sort_onsets(data_inp, time_range: bool = False):
             - by default False: use whole window
             - if tuple is passed, tuple should be the times to use
     Returns:
-        data_out: LabeledArray (chans x time x mask)
+        # (MAYBE REMOVE) data_out: LabeledArray (chans x time x mask)
             - where for each subject at each time point the value is the mask value
             - sorted according to sorted_idx
         sorted_idx: indices of data_out sorted
@@ -175,10 +181,61 @@ def sort_onsets(data_inp, time_range: bool = False):
     chans_s_sorted = [chans_s[i] for i in sorted_idx]
     # onsets_s_sorted = [onsets_s[i] for i in sorted_idx]
 
-    labels = [chans_s_sorted, times]
-    data_out = LabeledArray(data_s_sorted, labels) # chans x time x mask
+    #labels = [chans_s_sorted, times]
+    #data_out = LabeledArray(data_s_sorted, labels) # chans x time x mask
     # so, data_out is a structure where for each subject at each time point the value is the mask value
-    return data_out, sorted_idx, chans_all_idx
+    return sorted_idx, chans_all_idx
+
+
+def get_sig(data_inp, time_range: bool = False):
+    '''Select channels with significant mask within a time range (time_range)
+
+    Args:
+        data_inp (LabeledArray) chans x time x mask
+        time_range (bool or tuple):
+            - by default False: use whole window
+            - if tuple is passed, tuple should be the times to use
+    Returns:
+        # (MAYBE REMOVE) data_out: LabeledArray (chans x time x mask)
+            - where for each subject at each time point the value is the mask value
+            - sorted according to sorted_idx
+        sorted_idx: indices of data_out sorted
+        chans_all_idx: set of indices significant in this condition given a time_range
+
+    '''
+    import numpy as np
+    from ieeg.calc.mat import LabeledArray
+
+    times = data_inp.labels[1]
+    times = np.array([float(i) for i in times])
+
+    chans = data_inp.labels[0] # all channels (haven't checked for significance yet)
+    data = data_inp.__array__() # data mask, array is in chans x time format
+
+    chans_all_idx = set()
+    onsets_s = []
+
+    if not time_range:
+        # if time_range not specified, use everything after timepoint 0
+        idx = np.where(times >= 0)[0]
+    else:
+        # use timepoints in the range specified by time_range
+        idx = np.where((times >= time_range[0]) & (times <= time_range[1]))[0]
+
+    for ch_idx, ch_name in enumerate(chans):
+        # ch_idx is index in chans (from 0 to 1650 for stim_sound)
+        # ch_name is string of "sub chan" format
+        ch_data = data[ch_idx]
+
+        # if ANY timepoint the time range is signficant (cluster corrected) add it to sig chans
+        if np.any(ch_data[idx] == 1):
+            # get onset, onset is index in time array where first significant cluster is located
+            onset = np.where(ch_data[idx] == 1)[0][0]
+            chans_all_idx.add(ch_idx)
+            onsets_s.append(onset)
+        
+    sorted_idx = np.argsort(np.array(onsets_s))
+    return sorted_idx, chans_all_idx
 
 
 def get_unique_subs(data):
@@ -196,7 +253,7 @@ def get_unique_subs(data):
     return len(unique)
 
 
-def plot_onsets(layout, data_inp, cond):
+def plot_onsets(layout, data_inp, cond, sorted_idx):
     import os
     import numpy as np
     import matplotlib.pyplot as plt
@@ -204,7 +261,8 @@ def plot_onsets(layout, data_inp, cond):
     times = data_inp.labels[1]
     times = np.array([float(i) for i in times])
 
-    chans = data_inp.labels[0] # all channels (haven't checked for significance yet)
+    chans = data_inp.labels[0] # all channels
+    print(chans)
     data = data_inp.__array__() # data mask, array is in chans x time format
 
     num_chans = len(chans)
