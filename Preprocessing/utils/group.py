@@ -261,9 +261,12 @@ def plot_onsets(layout, data_inp, cond, sorted_idx):
     times = data_inp.labels[1]
     times = np.array([float(i) for i in times])
 
-    chans = data_inp.labels[0] # all channels
+    all_chans = data_inp.labels[0] # all channels
+    print(len(all_chans))
+    all_data = data_inp.__array__() # data mask, array is in chans x time format
+    chans = all_chans[sorted_idx]
     print(chans)
-    data = data_inp.__array__() # data mask, array is in chans x time format
+    data = all_data[sorted_idx]
 
     num_chans = len(chans)
     num_times = len(times)
