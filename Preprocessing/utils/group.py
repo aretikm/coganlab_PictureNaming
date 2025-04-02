@@ -120,6 +120,13 @@ def sort_onsets(data_inp, time_range: bool = False):
         time_range (bool or tuple):
             - by default False: use whole window
             - if tuple is passed, tuple should be the times to use
+    Returns:
+        data_out: LabeledArray (chans x time x mask)
+            - where for each subject at each time point the value is the mask value
+            - sorted according to sorted_idx
+        sorted_idx: indices of data_out sorted
+        chans_all_idx: set of indices significant in this condition given a time_range
+
     '''
     import numpy as np
     from ieeg.calc.mat import LabeledArray
