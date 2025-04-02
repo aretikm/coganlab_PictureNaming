@@ -22,12 +22,15 @@ print(layout)
 # for name in names:
 #     data = group.load_stats(layout, 'mask', name)
 
-cond =  "stim_sound_JL"
+cond =  "stim_sound"
 data = group.load_stats(layout, 'mask', cond)
 
-sorted_idx, chans_idx = group.get_sig(data)
-group.plot_onsets(layout, data, cond, sorted_idx)
+chans_og, sorted_idx, chans_idx = group.get_sig(data)
+chans_2 = group.plot_onsets(layout, data, cond, sorted_idx)
 
+
+print(chans_og)
+print(chans_2)
 
 #data_out, sorted_idx, chans_all_idx = group.sort_onsets(data)
 #print(chans_all_idx) 

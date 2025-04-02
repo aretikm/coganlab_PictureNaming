@@ -76,7 +76,6 @@ def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):
     for i, sub in enumerate(subjects):
         # read in .fif stats file
         sub_stats_dir = os.path.join(stats_dir, sub, f'{cond}_{suffix}')
-        
         sub_dataset = fif_read(sub_stats_dir)
 
         # format correctly depending on stat type
@@ -175,7 +174,6 @@ def sort_onsets_OLD(data_inp, time_range: bool = False):
         
     data_s = np.array(data_s)
     sorted_idx = np.argsort(np.array(onsets_s))
-
     # sort all data based on onsets
     data_s_sorted = data_s[sorted_idx]
     chans_s_sorted = [chans_s[i] for i in sorted_idx]
@@ -226,6 +224,8 @@ def get_sig(data_inp, time_range: bool = False):
         # ch_idx is index in chans (from 0 to 1650 for stim_sound)
         # ch_name is string of "sub chan" format
         ch_data = data[ch_idx]
+        if ch_name == 'D0108 LFMS11':
+            print(ch_name)
 
         # if ANY timepoint the time range is signficant (cluster corrected) add it to sig chans
         if np.any(ch_data[idx] == 1):
@@ -233,12 +233,16 @@ def get_sig(data_inp, time_range: bool = False):
             onset = np.where(ch_data[idx] == 1)[0][0]
             chans_all_idx.add(ch_idx)
             onsets_s.append(onset)
-        
+    logging.info(f"len(chans): {len(chans_all_idx)}")
+    logging.info(f"len(onsets_s): {len(onsets_s)}")
     sorted_idx = np.argsort(np.array(onsets_s))
-    return sorted_idx, chans_all_idx
+
+    logging.info(f"len(sorted_idx): {len(sorted_idx)}")
+    chans_s_sorted = [chans[i] for i in sorted_idx]
+    return chans_s_sorted, sorted_idx, chans_all_idx
 
 
-def get_unique_subs(data):
+def get_unique_subs(chans):
     '''Returns number of unique subjects in the dataset
 
     Args:
@@ -248,8 +252,10 @@ def get_unique_subs(data):
     '''
     import numpy as np
     from ieeg.calc.mat import LabeledArray
-    subjs = [sub[0] for sub in data.labels[0].split()]
+    logging.info(f"len(chans) in get_unique_subs {len(chans)}")
+    subjs = [sub[0] for sub in chans.split()]
     unique = set(subjs)
+    print(unique)
     return len(unique)
 
 
@@ -262,23 +268,23 @@ def plot_onsets(layout, data_inp, cond, sorted_idx):
     times = np.array([float(i) for i in times])
 
     all_chans = data_inp.labels[0] # all channels
-    print(len(all_chans))
     all_data = data_inp.__array__() # data mask, array is in chans x time format
     chans = all_chans[sorted_idx]
-    print(chans)
     data = all_data[sorted_idx]
 
     num_chans = len(chans)
     num_times = len(times)
-
+    logging.info(f"Num significant channels in plot_onsets: {num_chans}")
     ch_gap = max(1, num_chans//20)
     time_gap = max(1, num_times//10)
 
     plt.figure(figsize=(15, 15))
     fig, ax = plt.subplots()
     ax.imshow(data, cmap="Reds")
-    ax.set_title(f"{cond}: {len(num_chans)} Sig channels from subjects")
+    uniq = get_unique_subs(chans)
+    ax.set_title(f"{cond}: {len(chans)} Sig channels from {uniq} subjects")
 
+    logging.info(f"significant subjects in plot_onsets: {uniq}")
 
     chan_names = chans[::ch_gap]
     ax.set_yticks(range(0,len(chan_names)*ch_gap,ch_gap))
@@ -301,3 +307,4 @@ def plot_onsets(layout, data_inp, cond, sorted_idx):
 
     file_dir = os.path.join(save_path, f'{cond}_onsets.png')
     fig.savefig(file_dir)
+    return chans
