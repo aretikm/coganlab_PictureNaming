@@ -175,9 +175,18 @@ def sort_onsets(data_inp, time_range: bool = False):
 
 
 def get_unique_subs(data):
+    '''Returns number of unique subjects in the dataset
+
+    Args:
+        data (LabeledArray) chans x time x mask
+    Returns:
+        number of unique subjects in dataset
+    '''
     import numpy as np
     from ieeg.calc.mat import LabeledArray
-    print(data.labels[0])
+    subjs = [sub[0] for sub in data.labels[0].split()]
+    unique = set(subjs)
+    return len(unique)
 
 
 def plot_onsets(layout, data_inp, cond):
