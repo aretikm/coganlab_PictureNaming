@@ -124,7 +124,7 @@ def zip_epochs(epochs):
                 cond += "_JL"
             else:
                 cond += "_LS"
-            t_s.append((-0.5, 1)) # Stim is 1 second long
+            t_s.append((-0.5, 1.5)) # Stim is 1 second long
             names.append(cond)
         elif "Go" in epoch:
             t_s.append((-1, 2))
