@@ -37,17 +37,21 @@ if plot_onsets:
         data, sorted_idx, chans_idx = group.sort_onsets(data)
 
 
-significance = {}
+sig = {}
 
 if not debug:
+    # load the significant indices into a dictionary
+    # dictionary is sig[condition name] = set([significant indices])
     for name in names:
         logging.info(f"Loading stats for {name}")
         data = group.load_stats(layout, 'mask', name)
         _, _, chans_idx = group.sort_onsets(data)
+        sig[name] = chans_idx
         
 else: #DEBUGGING
     data = group.load_stats(layout, "mask", cond)
     _, _, chans_idx = group.sort_onsets(data)
-    significance[cond] = chans_idx
-    print(significance)
-    print(type(significance[name]))
+    sig[cond] = chans_idx
+    print(sig)
+    print(type(sig[name]))
+
