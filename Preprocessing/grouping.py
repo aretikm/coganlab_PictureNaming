@@ -21,7 +21,7 @@ print(layout)
 # for running many conds
 plot_onsets = False
 debug = True
-cond =  "stim_sound"
+cond =  "stim_text"
 if plot_onsets:
     if not debug:
         for name in names:
@@ -53,6 +53,7 @@ else: #DEBUGGING
     _, _, chans_idx = group.sort_onsets(data)
     sig[cond] = chans_idx
     print(sig)
-    print(type(sig[name]))
+    print(type(sig[cond]))
+    print(len(sig[cond]))
 
 
