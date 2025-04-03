@@ -208,11 +208,12 @@ def get_sig(data_inp, time_range: bool = False):
     times = np.array([float(i) for i in times])
 
     chans = data_inp.labels[0] # all channels (haven't checked for significance yet)
+    print(data_inp)
     data = data_inp.__array__() # data mask, array is in chans x time format
 
     chans_all_idx = set()
     onsets_s = []
-
+    chan_list = []
     if not time_range:
         # if time_range not specified, use everything after timepoint 0
         idx = np.where(times >= 0)[0]
@@ -224,21 +225,20 @@ def get_sig(data_inp, time_range: bool = False):
         # ch_idx is index in chans (from 0 to 1650 for stim_sound)
         # ch_name is string of "sub chan" format
         ch_data = data[ch_idx]
-        if ch_name == 'D0108 LFMS11':
-            print(ch_name)
 
         # if ANY timepoint the time range is signficant (cluster corrected) add it to sig chans
         if np.any(ch_data[idx] == 1):
+            chan_list.append(ch_name)
             # get onset, onset is index in time array where first significant cluster is located
             onset = np.where(ch_data[idx] == 1)[0][0]
+            print(ch_name, ch_idx)
             chans_all_idx.add(ch_idx)
             onsets_s.append(onset)
-    logging.info(f"len(chans): {len(chans_all_idx)}")
-    logging.info(f"len(onsets_s): {len(onsets_s)}")
+        else:
+            onsets_s.append(1000)
     sorted_idx = np.argsort(np.array(onsets_s))
-
-    logging.info(f"len(sorted_idx): {len(sorted_idx)}")
-    chans_s_sorted = [chans[i] for i in sorted_idx]
+    logging.info(sorted_idx)
+    chans_s_sorted = [chan_list[i] for i in sorted_idx]
     return chans_s_sorted, sorted_idx, chans_all_idx
 
 
@@ -274,7 +274,6 @@ def plot_onsets(layout, data_inp, cond, sorted_idx):
 
     num_chans = len(chans)
     num_times = len(times)
-    logging.info(f"Num significant channels in plot_onsets: {num_chans}")
     ch_gap = max(1, num_chans//20)
     time_gap = max(1, num_times//10)
 
@@ -283,8 +282,6 @@ def plot_onsets(layout, data_inp, cond, sorted_idx):
     ax.imshow(data, cmap="Reds")
     uniq = get_unique_subs(chans)
     ax.set_title(f"{cond}: {len(chans)} Sig channels from {uniq} subjects")
-
-    logging.info(f"significant subjects in plot_onsets: {uniq}")
 
     chan_names = chans[::ch_gap]
     ax.set_yticks(range(0,len(chan_names)*ch_gap,ch_gap))
