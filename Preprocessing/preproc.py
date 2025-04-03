@@ -48,6 +48,7 @@ else:
     #Potentially don't need to map gocue to all
     #epochs = tuple(e for e in ["StartCue"] + list(map("/".join, product(["Stimulus", "GoCue/ListenSpeak", "Response"], ["image", "sound", "text"]))))
     epochs = tuple(e for e in list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound'], ['JustListen', 'ListenSpeak']))))
+    epochs = ["Response", "GoCue"]
     print(epochs)
     ep = ph.zip_epochs(epochs)
     for e, t, name in ep:
