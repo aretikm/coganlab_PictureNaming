@@ -19,18 +19,15 @@ layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
 
 # for running many conds
-# for name in names:
-#     data = group.load_stats(layout, 'mask', name)
+for name in names:
+    logging.info(f"Loading stats for {name}")
+    data = group.load_stats(layout, 'mask', name)
+    logging.info(f"Sorting and plotting onsets for {name}")
+    data, sorted_idx, chans_idx = group.sort_onsets(data)
+    group.plot_onsets(layout, data, name, sorted_idx)
 
-cond =  "stim_sound"
-data = group.load_stats(layout, 'mask', cond)
-
-chans_og, sorted_idx, chans_idx = group.get_sig(data)
-chans_2 = group.plot_onsets(layout, data, cond, sorted_idx)
+# cond =  "stim_sound"
+# data = group.load_stats(layout, 'mask', cond)
 
 
-print(chans_og)
-print(chans_2)
 
-#data_out, sorted_idx, chans_all_idx = group.sort_onsets(data)
-#print(chans_all_idx) 

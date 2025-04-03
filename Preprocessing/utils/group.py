@@ -117,7 +117,7 @@ def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):
     return data
 
 
-def sort_onsets_OLD(data_inp, time_range: bool = False):
+def sort_onsets(data_inp, time_range: bool = False):
     '''Select channels with significant mask within a time range (time_range)
 
     Args:
@@ -179,10 +179,10 @@ def sort_onsets_OLD(data_inp, time_range: bool = False):
     chans_s_sorted = [chans_s[i] for i in sorted_idx]
     # onsets_s_sorted = [onsets_s[i] for i in sorted_idx]
 
-    #labels = [chans_s_sorted, times]
-    #data_out = LabeledArray(data_s_sorted, labels) # chans x time x mask
+    labels = [chans_s_sorted, times]
+    data_out = LabeledArray(data_s_sorted, labels) # chans x time x mask
     # so, data_out is a structure where for each subject at each time point the value is the mask value
-    return sorted_idx, chans_all_idx
+    return data_out, sorted_idx, chans_all_idx
 
 
 def get_sig(data_inp, time_range: bool = False):
@@ -237,8 +237,7 @@ def get_sig(data_inp, time_range: bool = False):
         else:
             onsets_s.append(1000)
     sorted_idx = np.argsort(np.array(onsets_s))
-    logging.info(sorted_idx)
-    chans_s_sorted = [chan_list[i] for i in sorted_idx]
+    chans_s_sorted = [chans[i] for i in sorted_idx]
     return chans_s_sorted, sorted_idx, chans_all_idx
 
 
@@ -252,7 +251,6 @@ def get_unique_subs(chans):
     '''
     import numpy as np
     from ieeg.calc.mat import LabeledArray
-    logging.info(f"len(chans) in get_unique_subs {len(chans)}")
     subjs = [sub[0] for sub in chans.split()]
     unique = set(subjs)
     print(unique)
@@ -267,10 +265,8 @@ def plot_onsets(layout, data_inp, cond, sorted_idx):
     times = data_inp.labels[1]
     times = np.array([float(i) for i in times])
 
-    all_chans = data_inp.labels[0] # all channels
-    all_data = data_inp.__array__() # data mask, array is in chans x time format
-    chans = all_chans[sorted_idx]
-    data = all_data[sorted_idx]
+    chans = data_inp.labels[0] # all channels
+    data = data_inp.__array__() # data mask, array is in chans x time format
 
     num_chans = len(chans)
     num_times = len(times)
