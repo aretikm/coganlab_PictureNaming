@@ -178,6 +178,7 @@ def sort_onsets(data_inp, time_range: bool = False):
     data_s_sorted = data_s[sorted_idx]
     chans_s_sorted = [chans_s[i] for i in sorted_idx]
     # onsets_s_sorted = [onsets_s[i] for i in sorted_idx]
+    print(chans_s_sorted)
 
     labels = [chans_s_sorted, times]
     data_out = LabeledArray(data_s_sorted, labels) # chans x time x mask
