@@ -19,15 +19,35 @@ layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
 
 # for running many conds
-for name in names:
-    logging.info(f"Loading stats for {name}")
-    data = group.load_stats(layout, 'mask', name)
-    logging.info(f"Sorting and plotting onsets for {name}")
-    data, sorted_idx, chans_idx = group.sort_onsets(data)
-    group.plot_onsets(layout, data, name, sorted_idx)
+plot_onsets = False
+debug = True
+cond =  "stim_sound"
+if plot_onsets:
+    if not debug:
+        for name in names:
+            logging.info(f"Loading stats for {name}")
+            data = group.load_stats(layout, 'mask', name)
+            logging.info(f"Sorting and plotting onsets for {name}")
+            # data_sig is len significant,
+            # sorted_idx is indices in data,
+            # chans_idx is indices in LARGE dataset
+            data, sorted_idx, chans_idx = group.sort_onsets(data) 
+    else:
+        data = group.load_stats(layout, 'mask', cond)
+        data, sorted_idx, chans_idx = group.sort_onsets(data)
 
-# cond =  "stim_sound"
-# data = group.load_stats(layout, 'mask', cond)
 
+significance = {}
 
-
+if not debug:
+    for name in names:
+        logging.info(f"Loading stats for {name}")
+        data = group.load_stats(layout, 'mask', name)
+        _, _, chans_idx = group.sort_onsets(data)
+        
+else: #DEBUGGING
+    data = group.load_stats(layout, "mask", cond)
+    _, _, chans_idx = group.sort_onsets(data)
+    significance[cond] = chans_idx
+    print(significance)
+    print(type(significance[name]))
