@@ -11,6 +11,7 @@ from ieeg.io import get_data
 from itertools import product
 
 epochs = tuple(e for e in list(map("/".join, product(["Stimulus"], ["image", "sound", "text"], ['JustListen', 'ListenSpeak']))))
+epochs = tuple(list(epochs) + ["Response"])
 ep = ph.zip_epochs(epochs)
 e, t, names = zip(*ep)
 print(names)
@@ -32,6 +33,7 @@ if plot_onsets:
             # sorted_idx is indices in data,
             # chans_idx is indices in LARGE dataset
             data, sorted_idx, chans_idx = group.sort_onsets(data) 
+            group.plot_onsets(layout, data, name)
     else:
         data = group.load_stats(layout, 'mask', cond)
         data, sorted_idx, chans_idx = group.sort_onsets(data)
@@ -47,7 +49,6 @@ if not debug:
         data = group.load_stats(layout, 'mask', name)
         _, _, chans_idx = group.sort_onsets(data)
         sig[name] = chans_idx
-        
 else: #DEBUGGING
     data = group.load_stats(layout, "mask", cond)
     _, _, chans_idx = group.sort_onsets(data)
@@ -57,3 +58,4 @@ else: #DEBUGGING
     print(len(sig[cond]))
 
 
+## Get Conjunctions

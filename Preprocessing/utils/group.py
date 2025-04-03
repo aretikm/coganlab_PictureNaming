@@ -117,7 +117,7 @@ def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):
     return data
 
 
-def sort_onsets(data_inp, time_range: bool = False):
+def sort_onsets(data_inp, time_range: bool = False, wide_win: bool = False):
     '''Select channels with significant mask within a time range (time_range)
 
     Args:
@@ -151,7 +151,10 @@ def sort_onsets(data_inp, time_range: bool = False):
 
     if not time_range:
         # if time_range not specified, use everything after timepoint 0
-        idx = np.where(times >= 0)[0]
+        if wide_win:
+            idx = np.where(times >= 0)[0]
+        else:
+            idx = np.where((times >= 0) & (times <= 0.5))[0]
     else:
         # use timepoints in the range specified by time_range
         idx = np.where((times >= time_range[0]) & (times <= time_range[1]))[0]
@@ -259,7 +262,7 @@ def get_unique_subs(chans):
     return len(unique)
 
 
-def plot_onsets(layout, data_inp, cond, sorted_idx):
+def plot_onsets(layout, data_inp, cond):
     import os
     import numpy as np
     import matplotlib.pyplot as plt
@@ -302,4 +305,4 @@ def plot_onsets(layout, data_inp, cond, sorted_idx):
 
     file_dir = os.path.join(save_path, f'{cond}_onsets.png')
     fig.savefig(file_dir)
-    return chans
+
