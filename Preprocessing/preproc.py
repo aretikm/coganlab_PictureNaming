@@ -37,7 +37,7 @@ for sub in subjects:
     opt["Subjects"][sub] = ['gamma']
 
 
-opt["Debug"] = 0 # debug = 1 will run script without try and except blocks to diagnose errors
+opt["Debug"] = 1 # debug = 1 will run script without try and except blocks to diagnose errors
 opt["General"] = 0 # General = 1 will not split epochs by modality. General = 0 will split epochs by modality (vis, aud, text)
 
 ############# MAKE THIS WORK BETTER, MAYBE CMD LINE OPT? ####################
@@ -46,9 +46,9 @@ if opt["General"]:
 
 else:
     #Potentially don't need to map gocue to all
-    #epochs = tuple(e for e in ["StartCue"] + list(map("/".join, product(["Stimulus", "GoCue/ListenSpeak", "Response"], ["image", "sound", "text"]))))
-    epochs = tuple(e for e in list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound'], ['JustListen', 'ListenSpeak']))))
-    epochs = ["Response", "GoCue"]
+    epochs = tuple(e for e in ["StartCue"] + ["Response"] + ["GoCue"] + list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound'], ['JustListen', 'ListenSpeak']))))
+    # epochs = tuple(e for e in list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound'], ['JustListen', 'ListenSpeak']))))
+    # epochs = ["Response"]
     print(epochs)
     ep = ph.zip_epochs(epochs)
     for e, t, name in ep:

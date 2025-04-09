@@ -115,7 +115,7 @@ def zip_epochs(epochs):
     names = []
     for epoch in epochs:
         if "Start" in epoch:
-            t_s.append((-0.5, 0.5))
+            t_s.append((-1, 0.5))
             names.append("start")
         elif "Stimulus" in epoch:
             n = epoch.split('/')[1]
