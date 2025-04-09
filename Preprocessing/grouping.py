@@ -11,7 +11,6 @@ from ieeg.io import get_data
 from itertools import product
 
 epochs = tuple(e for e in list(map("/".join, product(["Stimulus"], ["image", "sound", "text"], ['JustListen', 'ListenSpeak']))))
-epochs = tuple(list(epochs) + ["Response"])
 ep = ph.zip_epochs(epochs)
 e, t, names = zip(*ep)
 print(names)
@@ -21,7 +20,7 @@ print(layout)
 
 # for running many conds
 plot_onsets = False
-debug = True
+debug = False
 cond =  "stim_text"
 if plot_onsets:
     if not debug:
@@ -41,6 +40,12 @@ if plot_onsets:
 
 sig = {}
 
+# load response but only .5 seconds before response onset
+data = group.load_stats(layout, 'mask', 'resp')
+data, _, chans_idx = group.sort_onsets(data, time_range=(-0.5, 0))
+group.plot_onsets(layout, data, 'pre_resp')
+sig['pre_resp'] = chans_idx
+
 if not debug:
     # load the significant indices into a dictionary
     # dictionary is sig[condition name] = set([significant indices])
@@ -59,3 +64,11 @@ else: #DEBUGGING
 
 
 ## Get Conjunctions
+print(sig.keys())
+
+print("# aud JL: {}".format(len(sig['stim_sound_JL'])))
+print("# pre_resp: {}".format(len(sig['pre_resp'])))
+
+
+stim_aud_pre_resp = sig['stim_sound_JL'] & sig['pre_resp']
+print("# conjunction: {}".format(len(stim_aud_pre_resp)))

@@ -158,6 +158,8 @@ def sort_onsets(data_inp, time_range: bool = False, wide_win: bool = False):
     else:
         # use timepoints in the range specified by time_range
         idx = np.where((times >= time_range[0]) & (times <= time_range[1]))[0]
+        times = times[idx]
+        logging.info("Using times: {}\n Chose indices: {}".format(time_range, idx))
 
     for ch_idx, ch_name in enumerate(chans):
         # ch_idx is index in chans (from 0 to 1650 for stim_sound)
@@ -181,7 +183,6 @@ def sort_onsets(data_inp, time_range: bool = False, wide_win: bool = False):
     data_s_sorted = data_s[sorted_idx]
     chans_s_sorted = [chans_s[i] for i in sorted_idx]
     # onsets_s_sorted = [onsets_s[i] for i in sorted_idx]
-    print(chans_s_sorted)
 
     labels = [chans_s_sorted, times]
     data_out = LabeledArray(data_s_sorted, labels) # chans x time x mask
