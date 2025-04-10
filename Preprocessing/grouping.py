@@ -9,58 +9,48 @@ from ieeg.io import get_data
 
 
 from itertools import product
+# for running many conds
+plot_onsets = True
+debug = False
 
+sig = {} # holds the set of significant electrode indices
+
+# all base epochs
 epochs = tuple(e for e in list(map("/".join, product(["Stimulus"], ["image", "sound", "text"], ['JustListen', 'ListenSpeak']))))
 ep = ph.zip_epochs(epochs)
 e, t, names = zip(*ep)
-print(names)
+
+
+if not plot_onsets:
+    names.append("pre_resp")
 
 layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
 
-# for running many conds
-plot_onsets = False
-debug = False
-cond =  "stim_text"
-if plot_onsets:
-    if not debug:
-        for name in names:
-            logging.info(f"Loading stats for {name}")
-            data = group.load_stats(layout, 'mask', name)
-            logging.info(f"Sorting and plotting onsets for {name}")
-            # data_sig is len significant,
-            # sorted_idx is indices in data,
-            # chans_idx is indices in LARGE dataset
-            data, sorted_idx, chans_idx = group.sort_onsets(data) 
-            group.plot_onsets(layout, data, name)
-    else:
-        data = group.load_stats(layout, 'mask', cond)
-        data, sorted_idx, chans_idx = group.sort_onsets(data)
-
-
-sig = {}
-
-# load response but only .5 seconds before response onset
-data = group.load_stats(layout, 'mask', 'resp')
-data, _, chans_idx = group.sort_onsets(data, time_range=(-0.5, 0))
-group.plot_onsets(layout, data, 'pre_resp')
-sig['pre_resp'] = chans_idx
 
 if not debug:
-    # load the significant indices into a dictionary
-    # dictionary is sig[condition name] = set([significant indices])
     for name in names:
         logging.info(f"Loading stats for {name}")
+
         data = group.load_stats(layout, 'mask', name)
-        _, _, chans_idx = group.sort_onsets(data)
+        
+        # data_sig is len significant,
+        # sorted_idx is indices in data,
+        # chans_idx is indices in LARGE dataset
+        if name == "pre_resp":
+            data, _, chans_idx = group.sort_onsets(data, time_range=(-0.5, 0))
+        else:
+            data, sorted_idx, chans_idx = group.sort_onsets(data) 
+        
         sig[name] = chans_idx
-else: #DEBUGGING
-    data = group.load_stats(layout, "mask", cond)
-    _, _, chans_idx = group.sort_onsets(data)
-    sig[cond] = chans_idx
-    print(sig)
-    print(type(sig[cond]))
-    print(len(sig[cond]))
+
+        if plot_onsets:
+            logging.info(f"Plotting sorted onsets for {name}")
+            group.plot_onsets(layout, data, name)
+else:
+    cond = ''
+    data = group.load_stats(layout, 'mask', cond)
+    data, sorted_idx, chans_idx = group.sort_onsets(data)
 
 
 ## Get Conjunctions
