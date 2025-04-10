@@ -16,37 +16,36 @@ debug = False
 sig = {} # holds the set of significant electrode indices
 
 # all base epochs
-epochs = tuple(e for e in list(map("/".join, product(["Stimulus"], ["image", "sound", "text"], ['JustListen', 'ListenSpeak']))))
+epochs = tuple(e for e in ["Response"] + ["GoCue"] + list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound'], ['JustListen', 'ListenSpeak']))))
 ep = ph.zip_epochs(epochs)
 e, t, names = zip(*ep)
 
-
-if not plot_onsets:
-    names.append("pre_resp")
+conds = list(names)
+conds.append("pre_resp")
 
 layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
 
 
 if not debug:
-    for name in names:
-        logging.info(f"Loading stats for {name}")
+    for cond in conds:
+        logging.info(f"Loading stats for {cond}")
 
-        data = group.load_stats(layout, 'mask', name)
-        
         # data_sig is len significant,
         # sorted_idx is indices in data,
         # chans_idx is indices in LARGE dataset
-        if name == "pre_resp":
+        if cond == "pre_resp":
+            data = group.load_stats(layout, 'mask', "resp")
             data, _, chans_idx = group.sort_onsets(data, time_range=(-0.5, 0))
         else:
+            data = group.load_stats(layout, 'mask', cond)
             data, sorted_idx, chans_idx = group.sort_onsets(data) 
         
-        sig[name] = chans_idx
+        sig[cond] = chans_idx
 
         if plot_onsets:
-            logging.info(f"Plotting sorted onsets for {name}")
-            group.plot_onsets(layout, data, name)
+            logging.info(f"Plotting sorted onsets for {cond}")
+            group.plot_onsets(layout, data, cond)
 else:
     cond = ''
     data = group.load_stats(layout, 'mask', cond)
