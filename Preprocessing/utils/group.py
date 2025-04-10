@@ -158,7 +158,7 @@ def sort_onsets(data_inp, time_range: bool = False, wide_win: bool = False):
     else:
         # use timepoints in the range specified by time_range
         idx = np.where((times >= time_range[0]) & (times <= time_range[1]))[0]
-        times = times[idx]
+        times_check = times[idx]
         logging.info("Using times: {}\n Chose indices: {}".format(time_range, idx))
 
     for ch_idx, ch_name in enumerate(chans):
