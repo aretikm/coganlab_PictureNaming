@@ -328,10 +328,13 @@ def format_chans(labels):
             continue
         sub = 'D' + id[1:].lstrip('0') # fixing formatting in subid
         chan = replace_value(ch) # Sometimes channels not named correctly
-        sub_channels[sub].append(chan)
+        if chan is not None:
+            formatted = sub + '-' + chan
+            sub_channels[sub].append(formatted)
     
     subs = list(sub_channels.keys())
     chan_names = [sub_channels[sub] for sub in subs]
+    chan_names = [ch for sublist in chan_names for ch in sublist]
     return subs, chan_names
 
 
