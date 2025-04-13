@@ -10,7 +10,7 @@ from ieeg.io import get_data
 
 from itertools import product
 # for running many conds
-plot_onsets = True
+plot_onsets = False
 debug = False
 
 sig = {} # holds the set of significant electrode indices
@@ -35,8 +35,8 @@ if not debug:
         # sorted_idx is indices in data,
         # chans_idx is indices in LARGE dataset
         if cond == "pre_resp":
-            data = group.load_stats(layout, 'mask', "resp")
-            data, _, chans_idx = group.sort_onsets(data, time_range=(-0.5, 0))
+            data_orig = group.load_stats(layout, 'mask', "resp")
+            data, _, chans_idx = group.sort_onsets(data_orig, time_range=(-0.5, 0))
         else:
             data = group.load_stats(layout, 'mask', cond)
             data, sorted_idx, chans_idx = group.sort_onsets(data) 
@@ -52,12 +52,16 @@ else:
     data, sorted_idx, chans_idx = group.sort_onsets(data)
 
 
+subs = group.get_unique_subs(data.labels[0])
+
 ## Get Conjunctions
 print(sig.keys())
 
 print("# aud JL: {}".format(len(sig['stim_sound_JL'])))
-print("# pre_resp: {}".format(len(sig['pre_resp'])))
+# TESTING
+group.plot_brain(layout, data_orig, sig['stim_sound_JL'], 'stim_sound_JL')
 
 
-stim_aud_pre_resp = sig['stim_sound_JL'] & sig['pre_resp']
-print("# conjunction: {}".format(len(stim_aud_pre_resp)))
+# print("# pre_resp: {}".format(len(sig['pre_resp'])))
+# stim_aud_pre_resp = sig['stim_sound_JL'] & sig['pre_resp']
+# print("# conjunction: {}".format(len(stim_aud_pre_resp)))

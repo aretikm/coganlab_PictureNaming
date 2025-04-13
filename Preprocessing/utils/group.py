@@ -76,6 +76,7 @@ def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):
     for i, sub in enumerate(subjects):
         # read in .fif stats file
         sub_stats_dir = os.path.join(stats_dir, sub, f'{cond}_{suffix}')
+        valid_subs.append(sub)
         sub_dataset = fif_read(sub_stats_dir)
 
         # format correctly depending on stat type
@@ -107,10 +108,9 @@ def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):
         data_lst.append(sub_data)
         chans.extend(good_chans)
 
-        # logging.info("Data_list: {}, data shape: {}, chans: {}".format(len(data_lst), data_lst[i].shape, len(chans)))
+        #logging.info("Data_list: {}, data shape: {}, chans: {}".format(len(data_lst), data_lst[i].shape, len(chans)))
 
     # create outer data structures
-    logging.info(f"Number of Chans: {len(chans)}")
     data_raw = np.concatenate(data_lst, axis=0) # remove nesting
     labels = [chans, times] # create labels. data is data_raw
     data = LabeledArray(data_raw, labels)
@@ -159,13 +159,12 @@ def sort_onsets(data_inp, time_range: bool = False, wide_win: bool = False):
         # use timepoints in the range specified by time_range
         idx = np.where((times >= time_range[0]) & (times <= time_range[1]))[0]
         times_check = times[idx]
-        logging.info("Using times: {}\n Chose indices: {}".format(time_range, idx))
+        logging.info("Using times: {}".format(time_range))
 
     for ch_idx, ch_name in enumerate(chans):
         # ch_idx is index in chans (from 0 to 1650 for stim_sound)
         # ch_name is string of "sub chan" format
         ch_data = data[ch_idx]
-
         # if ANY timepoint the time range is signficant (cluster corrected) add it to sig chans
         if np.any(ch_data[idx] == 1):
             # get onset, onset is index in time array where first significant cluster is located
@@ -259,8 +258,7 @@ def get_unique_subs(chans):
     from ieeg.calc.mat import LabeledArray
     subjs = [sub[0] for sub in chans.split()]
     unique = set(subjs)
-    print(unique)
-    return len(unique)
+    return unique
 
 
 def plot_onsets(layout, data_inp, cond):
@@ -282,7 +280,7 @@ def plot_onsets(layout, data_inp, cond):
     plt.figure(figsize=(15, 15))
     fig, ax = plt.subplots()
     ax.imshow(data, cmap="Reds")
-    uniq = get_unique_subs(chans)
+    uniq = len(get_unique_subs(chans))
     ax.set_title(f"{cond}: {len(chans)} Sig channels from {uniq} subjects")
 
     chan_names = chans[::ch_gap]
@@ -307,3 +305,33 @@ def plot_onsets(layout, data_inp, cond):
     file_dir = os.path.join(save_path, f'{cond}_onsets.png')
     fig.savefig(file_dir)
 
+
+def format_chans(labels):
+    from collections import defaultdict
+    sub_channels = defaultdict(list)
+
+    for lab in labels:
+        id, ch = lab.split()
+        if '107' in id:
+            logging.info("Removing sub D00107 before plotting")
+            continue
+        sub = 'D' + id[1:].lstrip('0') # fixing formatting in subid
+        chan = replace_value(ch) # Sometimes channels not named correctly
+        sub_channels[sub].append(chan)
+    
+    subs = list(sub_channels.keys())
+    chan_names = [sub_channels[sub] for sub in subs]
+    return subs, chan_names
+
+
+def plot_brain(layout, data, idx_set, cond):
+    from ieeg.viz.mri import plot_on_average
+    from ieeg.calc.mat import LabeledArray
+    # data is ALL channels (including insignificant ones)
+    # don't think I can index with the set, I need to index with a list. Converting set to list
+    idx_list = list(idx_set)
+    labels = data.labels[0][idx_list]
+    subs, chans = format_chans(labels)
+
+    logging.info(f"Subs: {subs}\n\nChans: {chans}")
+    plot_on_average(subs, picks=chans)
