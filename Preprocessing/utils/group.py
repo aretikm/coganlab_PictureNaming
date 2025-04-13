@@ -307,6 +307,17 @@ def plot_onsets(layout, data_inp, cond):
 
 
 def format_chans(labels):
+    '''Format for plot_on_average is a list of subs
+    and a list of lists of channel names. This function:
+     - takes a list of strings (labels) of the significant electrodes 
+     - trims the '00' from the sub id ('D0077' -> 'D77')
+     - checks if the channel name is valid (sometimes they don't exist in patient's electrode localization)
+     - creates a list of the subjects to be returned    
+        - to be used as first argument in plot_on_average
+     - creates a list of lists of channel names
+        - to be used as the picks= argument in plot_on_average
+        - first element in list is list of electrodes for first sub, etc
+    '''
     from collections import defaultdict
     sub_channels = defaultdict(list)
 
