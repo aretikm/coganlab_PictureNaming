@@ -338,7 +338,7 @@ def format_chans(labels):
     return subs, chan_names
 
 
-def plot_brain(layout, data, idx_set, cond_col, fig: None):
+def plot_brain(data, idx_set, cond_col, fig=None):
     '''Plots electrodes on brains
     Args:
         data (LabeledArray): ALL channels, not just significant ones. This is what idx_set indexes into
@@ -347,6 +347,10 @@ def plot_brain(layout, data, idx_set, cond_col, fig: None):
         cond_col (tuple): rgb color for electrodes eg. (0,0,0) = black, (1,1,1)=white
         fig (Brain): figure to plot on - this is how to plot electrodes from dif
                 conditions on top of one another
+
+    Returns:
+        fig (Brain): brain plot with electrodes. Can be passed into plot_brain
+                again to plot electrodes from a different condition on top
     '''
     from ieeg.viz.mri import plot_on_average
     idx_list = list(idx_set)
@@ -356,6 +360,8 @@ def plot_brain(layout, data, idx_set, cond_col, fig: None):
     logging.info(f"Subs: {subs}\n\nChans: {chans}")
     
     if fig is not None: # can pass in a figure to plot electrodes on top of
-        plot_on_average(subs, picks=chans, fig=fig, color=cond_col)
+        plot_on_average(subs, picks=chans, fig=fig, hemi='both', color=cond_col, size=0.25, transparency=0.3)
     else:
-        fig = plot_on_average(subs, picks=chans, color=cond_col)
+        fig = plot_on_average(subs, picks=chans, hemi='both', color=cond_col, size=0.25, transparency=0.3)
+    
+    return fig

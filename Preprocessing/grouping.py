@@ -38,7 +38,7 @@ if not debug:
         if cond == "pre_resp": # 0.5s before resp onset
             data_orig = group.load_stats(layout, 'mask', "resp")
             data, _, chans_idx = group.sort_onsets(data_orig, time_range=(-0.5, 0))
-        if cond == "post_aud": # 0.55 second after stimulus onset - JL condition
+        elif cond == "post_aud": # 0.55 second after stimulus onset - JL condition
             # shortest aud stim is 0.55 seconds and I don't want any delay condition
             data_orig = group.load_stats(layout, 'mask', 'stim_sound_JL')
             data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 0.55))
@@ -64,7 +64,7 @@ print(sig.keys())
 
 print("# aud JL: {}".format(len(sig['stim_sound_JL'])))
 # TESTING - WORKS move on to plots
-group.plot_brain(layout, data_orig, sig['stim_sound_JL'], 'stim_sound_JL')
+group.plot_brain(layout, data_orig, sig['stim_sound_JL'], (0,0,0))
 
 
 # print("# pre_resp: {}".format(len(sig['pre_resp'])))
