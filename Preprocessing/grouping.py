@@ -22,6 +22,7 @@ e, t, names = zip(*ep)
 
 conds = list(names)
 conds.append("pre_resp")
+conds.append("post_aud")
 
 layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
@@ -34,12 +35,16 @@ if not debug:
         # data_sig is len significant,
         # sorted_idx is indices in data,
         # chans_idx is indices in LARGE dataset
-        if cond == "pre_resp":
+        if cond == "pre_resp": # 0.5s before resp onset
             data_orig = group.load_stats(layout, 'mask', "resp")
             data, _, chans_idx = group.sort_onsets(data_orig, time_range=(-0.5, 0))
+        if cond == "post_aud": # 0.55 second after stimulus onset - JL condition
+            # shortest aud stim is 0.55 seconds and I don't want any delay condition
+            data_orig = group.load_stats(layout, 'mask', 'stim_sound_JL')
+            data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 0.55))
         else:
-            data = group.load_stats(layout, 'mask', cond)
-            data, sorted_idx, chans_idx = group.sort_onsets(data) 
+            data_orig = group.load_stats(layout, 'mask', cond)
+            data, sorted_idx, chans_idx = group.sort_onsets(data_orig) 
         
         sig[cond] = chans_idx
 
@@ -58,7 +63,7 @@ subs = group.get_unique_subs(data.labels[0])
 print(sig.keys())
 
 print("# aud JL: {}".format(len(sig['stim_sound_JL'])))
-# TESTING
+# TESTING - WORKS move on to plots
 group.plot_brain(layout, data_orig, sig['stim_sound_JL'], 'stim_sound_JL')
 
 

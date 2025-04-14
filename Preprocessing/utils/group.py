@@ -338,7 +338,7 @@ def format_chans(labels):
     return subs, chan_names
 
 
-def plot_brain(layout, data, idx_set, cond):
+def plot_brain(layout, data, idx_set, cond_col, fig: None):
     from ieeg.viz.mri import plot_on_average
     from ieeg.calc.mat import LabeledArray
     # data is ALL channels (including insignificant ones)
@@ -348,4 +348,8 @@ def plot_brain(layout, data, idx_set, cond):
     subs, chans = format_chans(labels)
 
     logging.info(f"Subs: {subs}\n\nChans: {chans}")
-    plot_on_average(subs, picks=chans)
+    
+    if fig is not None: # can pass in a figure to plot electrodes on top of
+        plot_on_average(subs, picks=chans, fig=fig, color=cond_col)
+    else:
+        fig = plot_on_average(subs, picks=chans, color=cond_col)
