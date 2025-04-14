@@ -339,10 +339,16 @@ def format_chans(labels):
 
 
 def plot_brain(layout, data, idx_set, cond_col, fig: None):
+    '''Plots electrodes on brains
+    Args:
+        data (LabeledArray): ALL channels, not just significant ones. This is what idx_set indexes into
+        idx_set (set): Set of significant electrodes. Indices correspond to large
+                dataset (LabeledArray) that holds ALL electrodes
+        cond_col (tuple): rgb color for electrodes eg. (0,0,0) = black, (1,1,1)=white
+        fig (Brain): figure to plot on - this is how to plot electrodes from dif
+                conditions on top of one another
+    '''
     from ieeg.viz.mri import plot_on_average
-    from ieeg.calc.mat import LabeledArray
-    # data is ALL channels (including insignificant ones)
-    # don't think I can index with the set, I need to index with a list. Converting set to list
     idx_list = list(idx_set)
     labels = data.labels[0][idx_list]
     subs, chans = format_chans(labels)
