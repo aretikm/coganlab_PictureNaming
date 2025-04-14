@@ -6,11 +6,12 @@ import utils.config as config
 import utils.preproc_helpers as ph
 
 from ieeg.io import get_data
-
+import os
 
 from itertools import product
 # for running many conds
 plot_onsets = False
+plot_brains = True
 debug = False
 
 sig = {} # holds the set of significant electrode indices
@@ -51,6 +52,10 @@ if not debug:
         if plot_onsets:
             logging.info(f"Plotting sorted onsets for {cond}")
             group.plot_onsets(layout, data, cond)
+        if plot_brains:
+            col = group.get_color(cond)
+            fig = group.plot_brain(data_orig, chans_idx, col)
+            group.save_brain_plots(layout, fig, cond)
 else:
     cond = ''
     data = group.load_stats(layout, 'mask', cond)
@@ -64,9 +69,7 @@ print(sig.keys())
 
 print("# aud JL: {}".format(len(sig['stim_sound_JL'])))
 # TESTING - WORKS move on to plots
-group.plot_brain(layout, data_orig, sig['stim_sound_JL'], (0,0,0))
-
-
+#group.plot_brain(layout, data_orig, sig['stim_sound_JL'], (0,0,0))
 # print("# pre_resp: {}".format(len(sig['pre_resp'])))
 # stim_aud_pre_resp = sig['stim_sound_JL'] & sig['pre_resp']
 # print("# conjunction: {}".format(len(stim_aud_pre_resp)))

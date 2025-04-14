@@ -22,6 +22,20 @@ def replace_value(x):
     return x
 
 
+def get_color(cond):
+    if 'all' in cond:
+        return (0,0,0)
+    if '&' in cond:
+        return (1, 0.659, 0) # orange
+    if "sound" in cond:
+        return (0, .5, 0) # green
+    if "image" in cond:
+        return (0, 0.6, 1) # blue
+    if 'text' in cond:
+        return (0.9, 0, 0.2) # red
+    if 'resp' in cond:
+        return (0.9, 0.6, 1) # purple
+
 def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):
     '''Loads ALL patient stats files into a Labeled Array to be used for data analysis
     
@@ -365,3 +379,22 @@ def plot_brain(data, idx_set, cond_col, fig=None):
         fig = plot_on_average(subs, picks=chans, hemi='both', color=cond_col, size=0.25, transparency=0.3)
     
     return fig
+
+
+def save_brain_plots(layout, fig, cond):
+    ''' Save 3 views of brain plot
+    '''
+    import os
+    save_dir = os.path.join(layout.root, 'derivatives', 'grouped', 'brain')
+    if not os.path.exists(save_dir):
+        os.makedirs(save_dir)
+    fig.show_view("lateral", hemi='lh')
+    fig.save_image(os.path.join(save_dir, f'{cond}_lh.png'))
+
+    fig.show_view("lateral", hemi='rh')
+    fig.save_image(os.path.join(save_dir, f'{cond}_rh.png'))
+
+    fig.show_view("dorsal")
+    fig.save_image(os.path.join(save_dir, f'{cond}_dorsal.png'))
+
+    fig.close()
