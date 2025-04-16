@@ -1,7 +1,15 @@
 import logging
 logger = logging.getLogger(__name__)
 # Helper functions for running grouping electrode stuff
-import utils.config as config
+
+try:
+    import utils.config as config
+except ModuleNotFoundError:
+    import sys
+    directory ='C:\\Users\\akm87.DHE\\Documents\\github\\coganlab_PictureNaming\\Preprocessing\\utils\\'
+    sys.path.append(directory)
+    import config as config
+    
 
 
 def replace_value(x):
@@ -27,6 +35,15 @@ def get_color(cond):
         return (0,0,0)
     if 'sensorimotor' in cond:
         return (1, 0.75, 0) # orange
+    if 'SM' in cond:
+        if 'sound' in cond:
+            return (0,0,1) # blue?
+        if 'image' in cond:
+            return (0,1,0)
+        if 'text' in cond:
+            return (1,0,0)
+        if 'visual':
+            return (1, 1, 0)
     if "sound" in cond or 'aud' in cond:
         if 'JL' in cond:
             return (0, 0.6, 1) # light blue

@@ -48,15 +48,15 @@ if not debug:
             data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 0.5))
         elif cond == "post_aud": # 0.55 second after stimulus onset - JL condition
             # shortest aud stim is 0.55 seconds and I don't want any delay condition
-            data_orig = group.load_stats(layout, 'mask', 'stim_sound_JL')
+            data_orig = group.load_stats(layout, 'mask', 'stim_sound_LS')
             data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 0.55))
         elif cond == "post_image": # 1 second after stimulus onset - JL condition
             # all images shown for 1 second
-            data_orig = group.load_stats(layout, 'mask', 'stim_image_JL')
+            data_orig = group.load_stats(layout, 'mask', 'stim_image_LS')
             data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 1))
         elif cond == "post_text": # 1 second after stimulus onset - JL condition
             # all text stim displayed for 1 second
-            data_orig = group.load_stats(layout, 'mask', 'stim_text_JL')
+            data_orig = group.load_stats(layout, 'mask', 'stim_text_LS')
             data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 1))
         else:
             data_orig = group.load_stats(layout, 'mask', cond)
@@ -87,35 +87,37 @@ if print_lengths:
 ##########CONJUNCTIONS############
 pre_artic = sig['post_go'] & sig['pre_resp']
 sound_SM = sig['post_aud'] & pre_artic
-# fig = group.plot_brain(data_orig, sound_SM, group.get_color('sound'))
-# group.save_brain_plots(layout, fig, 'sound_SM')
+fig = group.plot_brain(data_orig, sound_SM, group.get_color('sound_SM'))
+group.save_brain_plots(layout, fig, 'sound_SM')
 
 image_SM = sig['post_image'] & pre_artic
-# fig = group.plot_brain(data_orig, image_SM, group.get_color('image'))
-# group.save_brain_plots(layout, fig, 'image_SM')
+fig = group.plot_brain(data_orig, image_SM, group.get_color('image_SM'))
+group.save_brain_plots(layout, fig, 'image_SM')
 
 text_SM = sig['post_text'] & pre_artic
-# fig = group.plot_brain(data_orig, text_SM, group.get_color('text'))
-# group.save_brain_plots(layout, fig, 'text_SM')
+fig = group.plot_brain(data_orig, text_SM, group.get_color('text_SM'))
+group.save_brain_plots(layout, fig, 'text_SM')
 
 # VISUAL = both text and vis
 visual_SM = pre_artic & sig['post_image'] & sig['post_text'] 
-# fig = group.plot_brain(data_orig, visual_SM, group.get_color('visual')) #purple
-# group.save_brain_plots(layout, fig, 'visual_SM')
+fig = group.plot_brain(data_orig, visual_SM, group.get_color('visual_SM')) #purple
+group.save_brain_plots(layout, fig, 'visual_SM')
 
 
 # UNIQUES: electrodes unique to specific modality - plotting all on brain
 sound_SM_uniq = sound_SM.difference(image_SM, text_SM)
-visual_SM_uniq = visual_SM.difference(sound_SM)
-# fig = group.plot_brain(data_orig, sound_SM_uniq, group.get_color('sound')) # sound, dark teal
-# fig = group.plot_brain(data_orig, visual_SM_uniq, group.get_color('visual'), fig=fig) # visual, purple
-# group.save_brain_plots(layout, fig, 'SM_sound_vis')
+image_SM_uniq = image_SM.difference(sound_SM, text_SM)
+text_SM_uniq = text_SM.difference(sound_SM, image_SM)
+fig = group.plot_brain(data_orig, sound_SM_uniq, group.get_color('SM_sound')) 
+fig = group.plot_brain(data_orig, image_SM_uniq, group.get_color('SM_image'), fig=fig) 
+fig = group.plot_brain(data_orig, text_SM_uniq, group.get_color('SM_text'), fig=fig)
+group.save_brain_plots(layout, fig, 'SM_uniqs')
 
 
 
-sensorimotor_all_conds = pre_artic & sig['post_aud'] & sig['post_image'] & sig['post_text']
-# fig = group.plot_brain(data_orig, sensorimotor_all_conds, group.get_color('sensorimotor'))
-# group.save_brain_plots(layout, fig, 'sensorimotor')
+sensorimotor_all_conds = sound_SM & image_SM & text_SM
+fig = group.plot_brain(data_orig, sensorimotor_all_conds, group.get_color('sensorimotor'))
+group.save_brain_plots(layout, fig, 'sensorimotor')
 
 ######## ALL STIMS
 stim_sound = sig['stim_sound_JL'] & sig['stim_sound_LS']
@@ -128,14 +130,14 @@ stim_sound = sig['stim_sound_JL'] & sig['stim_sound_LS']
 stim_image = sig['stim_image_JL'] & sig['stim_image_LS']
 # fig = group.plot_brain(data_orig, sig['stim_image_JL'], group.get_color('stim_image_JL'))
 # group.plot_brain(data_orig, sig['stim_image_LS'], group.get_color('stim_image_LS'), fig=fig) #overlay
-# group.plot_brain(data_orig, stim_sound, group.get_color('stim_image'), fig=fig)
+# group.plot_brain(data_orig, stim_image, group.get_color('stim_image'), fig=fig)
 # group.save_brain_plots(layout, fig, 'stim_image')
 
 
-stim_image = sig['stim_text_JL'] & sig['stim_text_LS']
+stim_text = sig['stim_text_JL'] & sig['stim_text_LS']
 # fig = group.plot_brain(data_orig, sig['stim_text_JL'], group.get_color('stim_text_JL'))
 # group.plot_brain(data_orig, sig['stim_text_LS'], group.get_color('stim_text_LS'), fig=fig) #overlay
-# group.plot_brain(data_orig, stim_sound, group.get_color('stim_text'), fig=fig)
+# group.plot_brain(data_orig, stim_text, group.get_color('stim_text'), fig=fig)
 # group.save_brain_plots(layout, fig, 'stim_text')
 
 all_elecs = sig['resp'] | sig['go'] | sig['stim_image_JL'] | sig['stim_image_LS'] | sig['stim_sound_JL'] | sig['stim_sound_LS'] | sig['stim_text_JL'] | sig['stim_text_LS'] 
