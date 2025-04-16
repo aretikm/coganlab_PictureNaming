@@ -11,7 +11,7 @@ import os
 from itertools import product
 # for running many conds
 plot_onsets = False
-plot_brains = False
+plot_brains = True
 debug = False
 print_lengths = True
 
@@ -27,6 +27,7 @@ conds.append("pre_resp")
 conds.append("post_aud")
 conds.append("post_image")
 conds.append("post_text")
+conds.append("post_go")
 
 layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
@@ -42,6 +43,9 @@ if not debug:
         if cond == "pre_resp": # 0.5s before resp onset
             data_orig = group.load_stats(layout, 'mask', "resp")
             data, _, chans_idx = group.sort_onsets(data_orig, time_range=(-0.5, 0))
+        elif cond == "post_go": # 0.5s before resp onset
+            data_orig = group.load_stats(layout, 'mask', "go")
+            data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 0.5))
         elif cond == "post_aud": # 0.55 second after stimulus onset - JL condition
             # shortest aud stim is 0.55 seconds and I don't want any delay condition
             data_orig = group.load_stats(layout, 'mask', 'stim_sound_JL')
@@ -81,20 +85,40 @@ if print_lengths:
 
 
 ##########CONJUNCTIONS############
-sensorimotor_aud = sig['post_aud'] & sig['pre_resp']
-fig = group.plot_brain(data_orig, sensorimotor_aud, (0, 0.5, 0.5))
-group.save_brain_plots(layout, fig, 'sensorimotor_aud')
+pre_artic = sig['post_go'] & sig['pre_resp']
+sound_SM = sig['post_aud'] & pre_artic
+col = group.get_color('sound')
+fig = group.plot_brain(data_orig, sound_SM, col)
+group.save_brain_plots(layout, fig, 'sound_SM')
 
-sensorimotor_image = sig['post_image'] & sig['pre_resp']
-fig = group.plot_brain(data_orig, sensorimotor_image, (0, 0.5, 1))
-group.save_brain_plots(layout, fig, 'sensorimotor_image')
+image_SM = sig['post_image'] & pre_artic
+col = group.get_color('image')
+fig = group.plot_brain(data_orig, image_SM, col)
+group.save_brain_plots(layout, fig, 'image_SM')
 
-sensorimotor_text = sig['post_text'] & sig['pre_resp']
-fig = group.plot_brain(data_orig, sensorimotor_text, (1, 0, 0.5))
-group.save_brain_plots(layout, fig, 'sensorimotor_text')
+text_SM = sig['post_text'] & pre_artic
+col = group.get_color('text')
+fig = group.plot_brain(data_orig, text_SM, col)
+group.save_brain_plots(layout, fig, 'text_SM')
+
+# VISUAL = both text and vis
+visual_SM = pre_artic & sig['post_image'] & sig['post_text'] 
+col = group.get_color('visual')
+fig = group.plot_brain(data_orig, visual_SM, col) #purple
+group.save_brain_plots(layout, fig, 'visual_SM')
 
 
-sensorimotor_all_conds = sig['pre_resp'] & sig['post_aud'] & sig['post_image'] & sig['post_text']
+# UNIQUES: electrodes unique to specific modality - plotting all on brain
+sound_SM_uniq = sound_SM.difference(image_SM, text_SM)
+visual_SM_uniq = visual_SM.difference(sound_SM)
+fig = group.plot_brain(data_orig, sound_SM_uniq, group.get_color('sound')) # sound, dark teal
+fig = group.plot_brain(data_orig, visual_SM_uniq, group.get_color('visual'), fig=fig) # visual, purple
+group.save_brain_plots(layout, fig, 'SM_sound_vis')
+
+
+
+sensorimotor_all_conds = pre_artic & sig['post_aud'] & sig['post_image'] & sig['post_text']
 col = group.get_color('sensorimotor')
 fig = group.plot_brain(data_orig, sensorimotor_all_conds, col)
 group.save_brain_plots(layout, fig, 'sensorimotor_all_conds')
+print("done")

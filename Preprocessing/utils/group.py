@@ -26,13 +26,30 @@ def get_color(cond):
     if 'all' in cond:
         return (0,0,0)
     if 'sensorimotor' in cond:
-        return (1, 0.659, 0) # orange
+        return (1, 0.75, 0) # orange
     if "sound" in cond or 'aud' in cond:
-        return (0, .5, 0) # green
+        if 'JL' in cond:
+            return (0, 0.6, 1) # light blue
+        elif 'LS' in cond:
+            return (0, 0.235, 0.969) # dark blue
+        else:
+            return (1, 0, 1) #magenta
     if "image" in cond:
-        return (0, 0.6, 1) # blue
+        if 'JL' in cond:
+            return (0, 1, 0) # light green
+        elif 'LS' in cond:
+            return (0, 0.639, 0.471) # dark green/teal
+        else:
+            return (1, 0, 1) #magenta
     if 'text' in cond:
-        return (0.9, 0, 0.2) # red
+        if 'JL' in cond:
+            return (1, 0.663, 0.663) # light pink
+        if 'LS' in cond:
+            return (1, 0.216, 0.216) # reddish
+        else:
+            return (1, 0, 1) #magenta
+    if 'visual' in cond:
+        return (0.761, 1, 0) # lime
     if 'resp' in cond:
         return (0.9, 0.6, 1) # purple
     if 'go' in cond:
