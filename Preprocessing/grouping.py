@@ -11,7 +11,7 @@ import os
 from itertools import product
 # for running many conds
 plot_onsets = False
-plot_brains = True
+plot_brains = False
 debug = False
 print_lengths = True
 
@@ -87,24 +87,20 @@ if print_lengths:
 ##########CONJUNCTIONS############
 pre_artic = sig['post_go'] & sig['pre_resp']
 sound_SM = sig['post_aud'] & pre_artic
-col = group.get_color('sound')
-fig = group.plot_brain(data_orig, sound_SM, col)
+fig = group.plot_brain(data_orig, sound_SM, group.get_color('sound'))
 group.save_brain_plots(layout, fig, 'sound_SM')
 
 image_SM = sig['post_image'] & pre_artic
-col = group.get_color('image')
-fig = group.plot_brain(data_orig, image_SM, col)
+fig = group.plot_brain(data_orig, image_SM, group.get_color('image'))
 group.save_brain_plots(layout, fig, 'image_SM')
 
 text_SM = sig['post_text'] & pre_artic
-col = group.get_color('text')
-fig = group.plot_brain(data_orig, text_SM, col)
+fig = group.plot_brain(data_orig, text_SM, group.get_color('text'))
 group.save_brain_plots(layout, fig, 'text_SM')
 
 # VISUAL = both text and vis
 visual_SM = pre_artic & sig['post_image'] & sig['post_text'] 
-col = group.get_color('visual')
-fig = group.plot_brain(data_orig, visual_SM, col) #purple
+fig = group.plot_brain(data_orig, visual_SM, group.get_color('visual')) #purple
 group.save_brain_plots(layout, fig, 'visual_SM')
 
 
@@ -121,4 +117,36 @@ sensorimotor_all_conds = pre_artic & sig['post_aud'] & sig['post_image'] & sig['
 col = group.get_color('sensorimotor')
 fig = group.plot_brain(data_orig, sensorimotor_all_conds, col)
 group.save_brain_plots(layout, fig, 'sensorimotor_all_conds')
+
+######## ALL STIMS
+stim_sound = sig['stim_sound_JL'] & sig['stim_sound_LS']
+fig = group.plot_brain(data_orig, sig['stim_sound_JL'], group.get_color('stim_sound_JL'))
+group.plot_brain(data_orig, sig['stim_sound_LS'], group.get_color('stim_sound_LS'), fig=fig) #overlay
+group.plot_brain(data_orig, stim_sound, group.get_color('stim_sound'), fig=fig)
+group.save_brain_plots(layout, fig, 'stim_sound')
+
+
+stim_image = sig['stim_image_JL'] & sig['stim_image_LS']
+fig = group.plot_brain(data_orig, sig['stim_image_JL'], group.get_color('stim_image_JL'))
+group.plot_brain(data_orig, sig['stim_image_LS'], group.get_color('stim_image_LS'), fig=fig) #overlay
+group.plot_brain(data_orig, stim_sound, group.get_color('stim_image'), fig=fig)
+group.save_brain_plots(layout, fig, 'stim_image')
+
+
+stim_image = sig['stim_text_JL'] & sig['stim_text_LS']
+fig = group.plot_brain(data_orig, sig['stim_text_JL'], group.get_color('stim_text_JL'))
+group.plot_brain(data_orig, sig['stim_text_LS'], group.get_color('stim_text_LS'), fig=fig) #overlay
+group.plot_brain(data_orig, stim_sound, group.get_color('stim_text'), fig=fig)
+group.save_brain_plots(layout, fig, 'stim_text')
+
+all_elecs = sig['resp'] | sig['go'] | sig['stim_image_JL'] | sig['stim_image_LS'] | sig['stim_sound_JL'] | sig['stim_sound_LS'] | sig['stim_text_JL'] | sig['stim_text_LS'] 
+fig = group.plot_brain(data_orig, all_elecs, (0,0,0))
+group.save_brain_plots(layout, fig, 'all_elecs')
+
+
+
+
+
+
+
 print("done")
