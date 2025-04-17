@@ -8,6 +8,9 @@ import utils.preproc_helpers as ph
 from ieeg.io import get_data
 import os
 
+import mne
+mne.viz.set_3d_backend('pyvistaqt')
+
 from itertools import product
 # for running many conds
 plot_onsets = False
@@ -28,6 +31,7 @@ conds.append("post_aud")
 conds.append("post_image")
 conds.append("post_text")
 conds.append("post_go")
+conds = ['post_resp']
 
 layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
@@ -43,6 +47,9 @@ if not debug:
         if cond == "pre_resp": # 0.5s before resp onset
             data_orig = group.load_stats(layout, 'mask', "resp")
             data, _, chans_idx = group.sort_onsets(data_orig, time_range=(-0.5, 0))
+        elif cond == 'post_resp': # 0 to 1.5 seconds after resp onset
+            data_orig = group.load_stats(layout, 'mask', 'resp')
+            data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 1.5))
         elif cond == "post_go": # 0.5s before resp onset
             data_orig = group.load_stats(layout, 'mask', "go")
             data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 0.5))
@@ -84,40 +91,38 @@ if print_lengths:
         print(f"# {key}: {len(sig[key])}")
 
 
-##########CONJUNCTIONS############
+#################### SENSORIMOTOR ##########################
 pre_artic = sig['post_go'] & sig['pre_resp']
 sound_SM = sig['post_aud'] & pre_artic
-fig = group.plot_brain(data_orig, sound_SM, group.get_color('sound_SM'))
-group.save_brain_plots(layout, fig, 'sound_SM')
+# fig = group.plot_brain(data_orig, sound_SM, group.get_color('sound_SM'))
+# group.save_brain_plots(layout, fig, 'sound_SM')
 
 image_SM = sig['post_image'] & pre_artic
-fig = group.plot_brain(data_orig, image_SM, group.get_color('image_SM'))
-group.save_brain_plots(layout, fig, 'image_SM')
+# fig = group.plot_brain(data_orig, image_SM, group.get_color('image_SM'))
+# group.save_brain_plots(layout, fig, 'image_SM')
 
 text_SM = sig['post_text'] & pre_artic
-fig = group.plot_brain(data_orig, text_SM, group.get_color('text_SM'))
-group.save_brain_plots(layout, fig, 'text_SM')
+# fig = group.plot_brain(data_orig, text_SM, group.get_color('text_SM'))
+# group.save_brain_plots(layout, fig, 'text_SM')
 
 # VISUAL = both text and vis
 visual_SM = pre_artic & sig['post_image'] & sig['post_text'] 
-fig = group.plot_brain(data_orig, visual_SM, group.get_color('visual_SM')) #purple
-group.save_brain_plots(layout, fig, 'visual_SM')
+# fig = group.plot_brain(data_orig, visual_SM, group.get_color('visual_SM')) #purple
+# group.save_brain_plots(layout, fig, 'visual_SM')
 
 
 # UNIQUES: electrodes unique to specific modality - plotting all on brain
 sound_SM_uniq = sound_SM.difference(image_SM, text_SM)
 image_SM_uniq = image_SM.difference(sound_SM, text_SM)
 text_SM_uniq = text_SM.difference(sound_SM, image_SM)
-fig = group.plot_brain(data_orig, sound_SM_uniq, group.get_color('SM_sound')) 
-fig = group.plot_brain(data_orig, image_SM_uniq, group.get_color('SM_image'), fig=fig) 
-fig = group.plot_brain(data_orig, text_SM_uniq, group.get_color('SM_text'), fig=fig)
-group.save_brain_plots(layout, fig, 'SM_uniqs')
-
-
+# fig = group.plot_brain(data_orig, sound_SM_uniq, group.get_color('SM_sound')) 
+# fig = group.plot_brain(data_orig, image_SM_uniq, group.get_color('SM_image'), fig=fig) 
+# fig = group.plot_brain(data_orig, text_SM_uniq, group.get_color('SM_text'), fig=fig)
+# group.save_brain_plots(layout, fig, 'SM_uniqs')
 
 sensorimotor_all_conds = sound_SM & image_SM & text_SM
-fig = group.plot_brain(data_orig, sensorimotor_all_conds, group.get_color('sensorimotor'))
-group.save_brain_plots(layout, fig, 'sensorimotor')
+# fig = group.plot_brain(data_orig, sensorimotor_all_conds, group.get_color('sensorimotor'))
+# group.save_brain_plots(layout, fig, 'sensorimotor')
 
 ######## ALL STIMS
 stim_sound = sig['stim_sound_JL'] & sig['stim_sound_LS']
@@ -144,10 +149,26 @@ all_elecs = sig['resp'] | sig['go'] | sig['stim_image_JL'] | sig['stim_image_LS'
 # fig = group.plot_brain(data_orig, all_elecs, (0,0,0))
 # group.save_brain_plots(layout, fig, 'all_elecs')
 
+sensory_sound = stim_sound - sound_SM
+sensory_image = stim_image - image_SM
+sensory_text = stim_text - text_SM
+sensory_visual = (stim_image & stim_text) - visual_SM
+
+# fig = group.plot_brain(data_orig, sensory_sound, group.get_color("sensory_sound_JL"))
+# group.save_brain_plots(layout, fig, 'sensory_sound')
+
+# fig = group.plot_brain(data_orig, sensory_image, group.get_color("sensory_image_JL"))
+# group.save_brain_plots(layout, fig, 'sensory_image')
+
+# fig = group.plot_brain(data_orig, sensory_text, group.get_color("sensory_text_JL"))
+# group.save_brain_plots(layout, fig, 'sensory_text')
+
+# fig = group.plot_brain(data_orig, sensory_visual, group.get_color("sensory_visual_JL"))
+# group.save_brain_plots(layout, fig, 'sensory_visual')
 
 
-
-
+#################### MOTOR ##########################
+motor_sound = sig['resp']
 
 
 print("done")
