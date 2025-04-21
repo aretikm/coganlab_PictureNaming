@@ -71,6 +71,8 @@ def get_color(cond):
         return (0.9, 0.6, 1) # purple
     if 'go' in cond:
         return (0.8, 1, 0.1) # yellow
+    if 'motor' in cond:
+        return(0.569, 0.561, 1)
 
 
 def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):

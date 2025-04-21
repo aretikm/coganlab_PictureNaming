@@ -31,7 +31,7 @@ conds.append("post_aud")
 conds.append("post_image")
 conds.append("post_text")
 conds.append("post_go")
-conds = ['post_resp']
+conds.append("post_resp")
 
 layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
@@ -168,7 +168,46 @@ sensory_visual = (stim_image & stim_text) - visual_SM
 
 
 #################### MOTOR ##########################
-motor_sound = sig['resp']
+motor_sound = sig['post_resp'] - sensory_sound - sound_SM
+# fig = group.plot_brain(data_orig, motor_sound, group.get_color("sound_LS"))
+# group.save_brain_plots(layout, fig, 'motor_sound')
 
+motor_image = sig['post_resp'] - sensory_image - image_SM
+# fig = group.plot_brain(data_orig, motor_image, group.get_color("image_LS"))
+# group.save_brain_plots(layout, fig, 'motor_image')
+
+motor_text = sig['post_resp'] - sensory_text - text_SM
+# fig = group.plot_brain(data_orig, motor_text, group.get_color("text_LS"))
+# group.save_brain_plots(layout, fig, 'motor_text')
+
+
+# VIS is XOR
+motor_visual_xor = (motor_image | motor_text) - sensory_sound
+# fig = group.plot_brain(data_orig, motor_visual_xor, group.get_color("visual"))
+# group.save_brain_plots(layout, fig, 'motor_visual_xor')
+
+motor_xor = motor_sound & motor_visual_xor
+# fig = group.plot_brain(data_orig, motor_xor, group.get_color('motor'))
+# group.save_brain_plots(layout, fig, 'motor_xor')
+
+motor_sound_uniq = motor_sound - motor_visual_xor
+motor_visual_uniq = motor_visual_xor - motor_sound
+# fig = group.plot_brain(data_orig, motor_sound_uniq, group.get_color('sound_LS'))
+# group.plot_brain(data_orig, motor_visual_uniq, group.get_color('visual'), fig=fig)
+# group.save_brain_plots(layout, fig, 'motor_uniqs_xor')
+
+motor_visual_AND = (motor_image & motor_text) - sensory_sound
+# fig = group.plot_brain(data_orig, motor_visual_AND, group.get_color("visual"))
+# group.save_brain_plots(layout, fig, 'motor_visual_AND')
+
+motor_and = motor_sound & motor_visual_AND
+# fig = group.plot_brain(data_orig, motor_and, group.get_color('motor'))
+# group.save_brain_plots(layout, fig, 'motor_and')
+
+motor_sound_uniq = motor_sound - motor_visual_AND
+motor_visual_uniq = motor_visual_AND - motor_sound
+# fig = group.plot_brain(data_orig, motor_sound_uniq, group.get_color('sound_LS'))
+# group.plot_brain(data_orig, motor_visual_uniq, group.get_color('visual'), fig=fig)
+# group.save_brain_plots(layout, fig, 'motor_uniqs_and')
 
 print("done")
