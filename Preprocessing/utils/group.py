@@ -498,3 +498,10 @@ def plot_wave(data_epo, sig_idx, cond, color, fig=None):
 
 def save_wave(layout, fig, cond):
     ''' save wave plot '''
+    import os
+    save_dir = os.path.join(layout.root, 'derivatives', 'grouped', 'traces')
+    if not os.path.exists(save_dir):
+        os.makedirs(save_dir)
+
+    cond_path = os.path.join(save_dir, f"{cond}_trace.png")
+    fig.savefig(cond_path, bbox_inches='tight')
