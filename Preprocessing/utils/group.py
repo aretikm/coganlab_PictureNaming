@@ -437,3 +437,64 @@ def save_brain_plots(layout, fig, cond):
     fig.save_image(os.path.join(save_dir, f'{cond}_dorsal.png'))
 
     fig.close()
+
+
+def plot_wave(data_epo, sig_idx, cond, color, fig=None):
+    ''' Function plots the mean waveform (plus SEM shading) for a specific condition using only the significant electrodes
+    
+    data_epo is already z-scored (already baseline corrected - subtracting mean of baseline period then dividing by standard deviation of baseline)
+             - so, not baseline correcting again in plotting
+             - data is z-scored relative to the -0.5 to 0 second baseline before start cue
+    
+    fig (figure): optionally plot on the same figure
+    '''
+    import numpy as np
+    import matplotlib.pyplot as plt
+    import os
+
+    if fig is None:
+        fig, ax = plt.subplots(figsize=(10,4))
+
+    times = data_epo.labels[1]
+    times = [float(i) for i in times] # forces as float
+
+    chans = data_epo.labels[0] # channel names
+    data = data_epo.__array__() # signal
+
+    # select significant channels
+    data_selected = np.full(np.shape(data), np.nan)
+    for i in sig_idx:
+        data_selected[i] = data[i]
+
+    #### compute mean and SEM ####
+    mean_wave = np.nanmean(data_selected, axis=0) # avg time trace across significant electrodes
+
+    # normalize data at each time point across electrodes
+    # normalizes trace to 0 to 1 to show waveform shape not raw amplitude
+    mins = np.nanmin(mean_wave, axis=0)
+    maxs = np.nanmax(mean_wave, axis=0)
+    ranges = maxs - mins
+    mean_wave = (mean_wave - mins) / ranges # standard min=max normalization
+
+    # SEM - standard error of the mean
+    # tells you how much the sample mean of data is likely to vary from true population mean
+    # here: shows how much variability there is between electrodes at each timepoint
+    sem_wave = np.nanstd(data_selected, axis=0) / np.sqrt(np.sum(~np.isnan(data_selected), axis=0)) # standard deviation across significant channels
+
+    tick_labels = [t for t in times if t % 0.25 == 0] # for readability
+
+    #### PLOTTING ####
+    fig.plot(times, mean_wave, label=cond, color=color)
+    fig.fill_between(times, mean_wave - sem_wave, mean_wave + sem_wave, color=color, alpha=0.3)
+
+    fig.xlabel('Time (s)')
+    fig.xticks(tick_labels)
+    fig.axvline(x=0, color='k', linestyle='--', linewidth=1)
+    fig.ylabel('Z-scored Gamma Power')
+    fig.legend()
+
+    return fig
+
+
+def save_wave(layout, fig, cond):
+    ''' save wave plot '''
