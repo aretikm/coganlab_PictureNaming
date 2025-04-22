@@ -124,7 +124,7 @@ sensorimotor_all_conds = sound_SM & image_SM & text_SM
 # fig = group.plot_brain(data_orig, sensorimotor_all_conds, group.get_color('sensorimotor'))
 # group.save_brain_plots(layout, fig, 'sensorimotor')
 
-######## ALL STIMS
+######## ALL STIMS #################### SHOULD THESE BE & OR |?
 stim_sound = sig['stim_sound_JL'] & sig['stim_sound_LS']
 # fig = group.plot_brain(data_orig, sig['stim_sound_JL'], group.get_color('stim_sound_JL'))
 # group.plot_brain(data_orig, sig['stim_sound_LS'], group.get_color('stim_sound_LS'), fig=fig) #overlay
