@@ -19,6 +19,7 @@ debug = False
 print_lengths = True
 
 sig = {} # holds the set of significant electrode indices
+epo = {} # holds the epoch data for plotting the waveform
 
 # all base epochs
 epochs = tuple(e for e in ["Response"] + ["GoCue"] + list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound'], ['JustListen', 'ListenSpeak']))))
@@ -210,4 +211,13 @@ motor_visual_uniq = motor_visual_AND - motor_sound
 # group.plot_brain(data_orig, motor_visual_uniq, group.get_color('visual'), fig=fig)
 # group.save_brain_plots(layout, fig, 'motor_uniqs_and')
 
+##############################################################################################
+##############################################################################################
+##############################################################################################
+###################################    TRACES   #############################################
+##############################################################################################
+##############################################################################################
+##############################################################################################
+
+fig = group.plot_wave(epo[''])
 print("done")
