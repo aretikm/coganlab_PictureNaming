@@ -35,6 +35,15 @@ def get_color(cond):
         return (0,0,0)
     if 'sensorimotor' in cond:
         return (1, 0.75, 0) # orange
+    if 'sensory' in cond or 'SM' in cond or 'motor' in cond:
+        if 'sound' in cond:
+            return (0, 0, 1)
+        if 'image' in cond:
+            return (0, 1, 0)
+        if 'text' in cond:
+            return (1, 0, 0)
+        if 'visual':
+            return (1, 1, 0)
     if 'SM' in cond:
         if 'sound' in cond:
             return (0,0,1) # blue?
@@ -135,7 +144,11 @@ def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):
         # format correctly depending on stat type
         match stat_type:
             case "zscore":
-                pass
+                sub_data_epo = sub_dataset._data
+                sub_data = np.mean(sub_data_epo, axis=0)
+                sub_chans = sub_dataset.ch_names
+                if i == 0:
+                    times = sub_dataset.times
             case "power":
                 pass
             case "pval":
@@ -439,13 +452,15 @@ def save_brain_plots(layout, fig, cond):
     fig.close()
 
 
-def plot_wave(data_epo, sig_idx, cond, color, fig=None):
+def plot_wave(data_epo, sig_idx, cond, color, line_style=None, fig=None):
     ''' Function plots the mean waveform (plus SEM shading) for a specific condition using only the significant electrodes
     
     data_epo is already z-scored (already baseline corrected - subtracting mean of baseline period then dividing by standard deviation of baseline)
              - so, not baseline correcting again in plotting
              - data is z-scored relative to the -0.5 to 0 second baseline before start cue
     
+    line_style (str): to plot line as dotted or dashed, optional
+
     fig (figure): optionally plot on the same figure
     '''
     import numpy as np
@@ -484,14 +499,14 @@ def plot_wave(data_epo, sig_idx, cond, color, fig=None):
     tick_labels = [t for t in times if t % 0.25 == 0] # for readability
 
     #### PLOTTING ####
-    fig.plot(times, mean_wave, label=cond, color=color)
-    fig.fill_between(times, mean_wave - sem_wave, mean_wave + sem_wave, color=color, alpha=0.3)
+    plt.plot(times, mean_wave, label=cond + " - " + str(len(sig_idx)) + " electrodes", color=color, linestyle=line_style)
+    plt.fill_between(times, mean_wave - sem_wave, mean_wave + sem_wave, color=color, alpha=0.3)
 
-    fig.xlabel('Time (s)')
-    fig.xticks(tick_labels)
-    fig.axvline(x=0, color='k', linestyle='--', linewidth=1)
-    fig.ylabel('Z-scored Gamma Power')
-    fig.legend()
+    plt.xlabel('Time (s)')
+    plt.xticks(tick_labels)
+    plt.axvline(x=0, color='k', linestyle='--', linewidth=1)
+    plt.ylabel('Z-scored Gamma Power')
+    plt.legend()
 
     return fig
 

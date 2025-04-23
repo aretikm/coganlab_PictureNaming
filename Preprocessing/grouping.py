@@ -48,29 +48,37 @@ if not debug:
         if cond == "pre_resp": # 0.5s before resp onset
             data_orig = group.load_stats(layout, 'mask', "resp")
             data, _, chans_idx = group.sort_onsets(data_orig, time_range=(-0.5, 0))
+            data_epo = group.load_stats(layout, 'zscore', 'resp')
         elif cond == 'post_resp': # 0 to 1.5 seconds after resp onset
             data_orig = group.load_stats(layout, 'mask', 'resp')
             data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 1.5))
+            data_epo = group.load_stats(layout, 'zscore', 'resp')
         elif cond == "post_go": # 0.5s before resp onset
             data_orig = group.load_stats(layout, 'mask', "go")
             data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 0.5))
+            data_epo = group.load_stats(layout, 'zscore', 'go')
         elif cond == "post_aud": # 0.55 second after stimulus onset - JL condition
             # shortest aud stim is 0.55 seconds and I don't want any delay condition
             data_orig = group.load_stats(layout, 'mask', 'stim_sound_LS')
             data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 0.55))
+            data_epo = group.load_stats(layout, 'zscore', 'stim_sound_LS')
         elif cond == "post_image": # 1 second after stimulus onset - JL condition
             # all images shown for 1 second
             data_orig = group.load_stats(layout, 'mask', 'stim_image_LS')
             data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 1))
+            data_epo = group.load_stats(layout, 'zscore', 'stim_image_LS')
         elif cond == "post_text": # 1 second after stimulus onset - JL condition
             # all text stim displayed for 1 second
             data_orig = group.load_stats(layout, 'mask', 'stim_text_LS')
             data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 1))
+            data_epo = group.load_stats(layout, 'zscore', 'stim_text_LS')
         else:
             data_orig = group.load_stats(layout, 'mask', cond)
-            data, sorted_idx, chans_idx = group.sort_onsets(data_orig) 
+            data, sorted_idx, chans_idx = group.sort_onsets(data_orig)
+            data_epo = group.load_stats(layout, 'zscore', cond)
         
         sig[cond] = chans_idx
+        epo[cond] = data_epo
 
         if plot_onsets:
             logging.info(f"Plotting sorted onsets for {cond}")
@@ -219,5 +227,29 @@ motor_visual_uniq = motor_visual_AND - motor_sound
 ##############################################################################################
 ##############################################################################################
 
-fig = group.plot_wave(epo[''])
+
+# SPLIT BY MODALITY, PLOT BY CONDITION
+
+# sensory - stim aligned
+fig = group.plot_wave(epo['stim_sound_LS'], sensory_sound, 'sensory_sound_LS', group.get_color('sensory_sound'))
+# group.plot_wave(epo['stim_sound_JL'], sensory_sound, 'sensory_sound_JL', group.get_color('sensory_sound'), line_style='--', fig=fig)
+group.plot_wave(epo['stim_image_LS'], sensory_image, 'sensory_image_LS', group.get_color('sensory_image'), fig=fig)
+# group.plot_wave(epo['stim_image_JL'], sensory_image, 'sensory_image_JL', group.get_color('sensory_image'), line_style='--', fig=fig)
+group.plot_wave(epo['stim_text_LS'], sensory_text, 'sensory_text_LS', group.get_color('sensory_text'), fig=fig)
+# group.plot_wave(epo['stim_text_JL'], sensory_text, 'sensory_text_JL', group.get_color('sensory_text'), line_style='--', fig=fig)
+group.save_wave(layout, fig, 'sensory')
+
+# sensorimotor - stim aligned
+fig = group.plot_wave(epo['stim_sound_LS'], sound_SM, 'sound SM', group.get_color('sound_SM'))
+group.plot_wave(epo['stim_image_LS'], image_SM, 'image SM', group.get_color('image_SM'), fig=fig)
+group.plot_wave(epo['stim_text_LS'], text_SM, 'text SM', group.get_color('text_SM'), fig=fig)
+group.save_wave(layout, fig, 'SM')
+
+# motor - resp aligned
+fig = group.plot_wave(epo['resp'], motor_sound, 'motor_sound', group.get_color('motor_sound'))
+group.plot_wave(epo['resp'], motor_image, 'motor_image', group.get_color('motor_image'), fig=fig)
+group.plot_wave(epo['resp'], motor_text, 'motor_text', group.get_color('motor_text'), fig=fig)
+group.save_wave(layout, fig, 'motor')
+
+
 print("done")
