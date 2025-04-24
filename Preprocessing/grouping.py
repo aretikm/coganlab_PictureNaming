@@ -37,7 +37,9 @@ conds.append("post_resp")
 layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
 
-
+first = group.get_color('sound', 1)
+second = group.get_color('sound', 0.5)
+third = group.get_color('image', .1)
 if not debug:
     for cond in conds:
         logging.info(f"Loading stats for {cond}")
@@ -137,7 +139,7 @@ sensorimotor_all_conds = sound_SM & image_SM & text_SM
 stim_sound = sig['stim_sound_JL'] & sig['stim_sound_LS']
 # fig = group.plot_brain(data_orig, sig['stim_sound_JL'], group.get_color('stim_sound_JL'))
 # group.plot_brain(data_orig, sig['stim_sound_LS'], group.get_color('stim_sound_LS'), fig=fig) #overlay
-# group.plot_brain(data_orig, stim_sound, group.get_color('stim_sound'), fig=fig)
+# group.plot_brain(data_orig, stim_sound, group.get_color('both'), fig=fig)
 # group.save_brain_plots(layout, fig, 'stim_sound')
 
 
@@ -262,11 +264,14 @@ group.save_wave(layout, fig, 'SM_resp')
 ###### MODLITY ON SAME PLOT, SPLIT BY CONDITION ###############
 fig = group.plot_wave(epo['stim_sound_LS'], sensory_sound, 'sensory', group.get_color('sensory_sound'), title='Auditory Condition')
 group.plot_wave(epo['stim_sound_LS'], sound_SM, 'SM', group.get_color('sound_JL'), fig=fig)
-group.save_wave(layout, fig, 'aud_sensory_&_SM')
+group.plot_wave(epo['stim_sound_LS'], motor_sound, 'motor', group.get_color('sound_JL'), fig=fig)
+group.save_wave(layout, fig, 'stim_aud_sensory_&_SM')
+
 
 fig = group.plot_wave(epo['stim_image_LS'], sensory_image, 'sensory', group.get_color('sensory_image'), title='Image Condition')
 group.plot_wave(epo['stim_image_LS'], image_SM, 'SM', group.get_color('image_JL'), fig=fig)
-group.save_wave(layout, fig, 'image_sensory_&_SM')
+group.plot_wave(epo['stim_image_LS'], motor_image, 'motor', group.get_color('image_JL'), fig=fig)
+group.save_wave(layout, fig, 'stim_image_sensory_&_SM')
 
 fig = group.plot_wave(epo['stim_text_LS'], sensory_text, 'sensory', group.get_color('sensory_text'), title='Text Condition')
 group.plot_wave(epo['stim_text_LS'], text_SM, 'SM', group.get_color('text_JL'), fig=fig)

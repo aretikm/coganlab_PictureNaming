@@ -30,7 +30,42 @@ def replace_value(x):
     return x
 
 
-def get_color(cond):
+def get_color(cond, value=None):
+    ''' Return the color corresponding to cond with value determining the gradient shade
+    
+    gradient from 0 to 1, 0 being lightest (white), 1 being darkest (pure shade)
+
+    Args:
+        cond (str): 'sound', 'image', 'text', etc
+        value (float): float between 0 and 1, determines gradient shade
+
+    Returns:
+        tuple: RGB color as a tuple of floats from 0 to 1
+    '''
+    if 'all' in cond:
+        return (0,0,0)
+    
+    base_colors = {
+        'sound': (0, 0, 1), # blue
+        'image': (0, 1, 0), # green
+        'text': (1, 0, 0), # red
+        'visual': (1, 1, 0), # lime
+        'both': (1, 0, 1), # magenta
+        'all': (0,0,0), # black
+        'SM': (1, 0.75, 0), # orange
+        }
+    if cond not in base_colors:
+        raise ValueError(f"Unknown Condition: {cond}")
+    
+    base = base_colors[cond]
+    white = (1, 1, 1)
+
+    # interpolate between white and base color
+    mix = tuple((1-value) * w + value * b for w, b in zip(white, base))
+    return mix
+
+
+def get_color_old(cond):
     if 'all' in cond:
         return (0,0,0)
     if 'sensorimotor' in cond:
