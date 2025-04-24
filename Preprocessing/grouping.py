@@ -245,11 +245,18 @@ group.plot_wave(epo['stim_image_LS'], image_SM, 'image SM', group.get_color('ima
 group.plot_wave(epo['stim_text_LS'], text_SM, 'text SM', group.get_color('text_SM'), fig=fig)
 group.save_wave(layout, fig, 'SM')
 
-# motor - resp aligned
+# motor - resp aligneds
 fig = group.plot_wave(epo['resp'], motor_sound, 'motor_sound', group.get_color('motor_sound'))
 group.plot_wave(epo['resp'], motor_image, 'motor_image', group.get_color('motor_image'), fig=fig)
 group.plot_wave(epo['resp'], motor_text, 'motor_text', group.get_color('motor_text'), fig=fig)
 group.save_wave(layout, fig, 'motor')
+
+
+# SM - resp aligned
+fig = group.plot_wave(epo['resp'], sound_SM, 'sound_SM_respEpoch', group.get_color('sound_SM'))
+group.plot_wave(epo['resp'], image_SM, 'image_SM_respEpoch', group.get_color('image_SM'), fig=fig)
+group.plot_wave(epo['resp'], text_SM, 'text_SM_respEpoch', group.get_color('text_SM'), fig=fig)
+
 
 
 print("done")
