@@ -452,7 +452,7 @@ def save_brain_plots(layout, fig, cond):
     fig.close()
 
 
-def plot_wave(data_epo, sig_idx, cond, color, line_style=None, fig=None):
+def plot_wave(data_epo, sig_idx, cond, color, line_style=None, fig=None, title=None):
     ''' Function plots the mean waveform (plus SEM shading) for a specific condition using only the significant electrodes
     
     data_epo is already z-scored (already baseline corrected - subtracting mean of baseline period then dividing by standard deviation of baseline)
@@ -507,6 +507,9 @@ def plot_wave(data_epo, sig_idx, cond, color, line_style=None, fig=None):
     plt.axvline(x=0, color='k', linestyle='--', linewidth=1)
     plt.ylabel('Z-scored Gamma Power')
     plt.legend()
+
+    if title:
+        plt.title(title)
 
     return fig
 
