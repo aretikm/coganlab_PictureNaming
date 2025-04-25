@@ -46,13 +46,19 @@ def get_color(cond, value=None):
         return (0,0,0)
     
     base_colors = {
+        ### for modality
         'sound': (0, 0, 1), # blue
-        'image': (0, 1, 0), # green
+        'image': (0.13, 0.55, 0.13), # green
         'text': (1, 0, 0), # red
         'visual': (1, 1, 0), # lime
+        ### for grouping
         'both': (1, 0, 1), # magenta
         'all': (0,0,0), # black
-        'SM': (1, 0.75, 0), # orange
+
+        ### when modality is same - use these
+        'SM': (1, 0, 0), # red
+        'motor': (0, 0.48, 1), # green
+        'stim': (0, 0.7, 0) # blue
         }
     if cond not in base_colors:
         raise ValueError(f"Unknown Condition: {cond}")
@@ -61,8 +67,11 @@ def get_color(cond, value=None):
     white = (1, 1, 1)
 
     # interpolate between white and base color
-    mix = tuple((1-value) * w + value * b for w, b in zip(white, base))
-    return mix
+    if value is not None:
+        mix = tuple((1-value) * w + value * b for w, b in zip(white, base))
+        return mix
+    else:
+        return base
 
 
 def get_color_old(cond):
