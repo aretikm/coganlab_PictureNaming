@@ -49,6 +49,7 @@ else:
     epochs = tuple(e for e in ["StartCue"] + ["Response"] + ["GoCue"] + list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound'], ['JustListen', 'ListenSpeak']))))
     # epochs = tuple(e for e in list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound'], ['JustListen', 'ListenSpeak']))))
     # epochs = ["Response"]
+    epochs = "Stimulus/image/text"
     print(epochs)
     ep = ph.zip_epochs(epochs)
     for e, t, name in ep:
