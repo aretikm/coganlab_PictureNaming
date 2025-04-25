@@ -265,38 +265,38 @@ group.save_wave(layout, fig, 'SM_resp')
 
 ###### MODLITY ON SAME PLOT, SPLIT BY CONDITION ###############
 ### AUD
-fig = group.plot_wave(epo['stim_sound_LS'], sensory_sound, 'sensory', group.get_color('sound'), title='Auditory Condition')
-group.plot_wave(epo['stim_sound_LS'], sound_SM, 'SM', group.get_color('sound', sm_color), fig=fig)
-group.plot_wave(epo['stim_sound_LS'], motor_sound, 'motor', group.get_color('sound', m_color), fig=fig)
+fig = group.plot_wave(epo['stim_sound_LS'], sensory_sound, 'sensory', group.get_color('stim'), title='Auditory Condition')
+group.plot_wave(epo['stim_sound_LS'], sound_SM, 'SM', group.get_color('SM'), fig=fig)
+group.plot_wave(epo['stim_sound_LS'], motor_sound, 'motor', group.get_color('motor'), fig=fig)
 group.save_wave(layout, fig, 'stim_aud')
 
-fig = group.plot_wave(epo['resp'], sensory_sound, 'sensory', group.get_color('sound'), title='Auditory Condition')
-group.plot_wave(epo['resp'], sound_SM, 'SM', group.get_color('sound', sm_color), fig=fig)
-group.plot_wave(epo['resp'], motor_sound, 'motor', group.get_color('sound', m_color), fig=fig)
+fig = group.plot_wave(epo['resp'], sensory_sound, 'sensory', group.get_color('stim'), title='Auditory Condition')
+group.plot_wave(epo['resp'], sound_SM, 'SM', group.get_color('SM'), fig=fig)
+group.plot_wave(epo['resp'], motor_sound, 'motor', group.get_color('motor'), fig=fig)
 group.save_wave(layout, fig, 'resp_aud')
 
 
 ### IMAGE
-fig = group.plot_wave(epo['stim_image_LS'], sensory_image, 'sensory', group.get_color('image'), title='Image Condition')
-group.plot_wave(epo['stim_image_LS'], image_SM, 'SM', group.get_color('image', sm_color), fig=fig)
-#group.plot_wave(epo['stim_image_LS'], motor_image, 'motor', group.get_color('image', m_color), fig=fig)
+fig = group.plot_wave(epo['stim_image_LS'], sensory_image, 'sensory', group.get_color('stim'), title='Image Condition')
+group.plot_wave(epo['stim_image_LS'], image_SM, 'SM', group.get_color('SM'), fig=fig)
+group.plot_wave(epo['stim_image_LS'], motor_image, 'motor', group.get_color('motor'), fig=fig)
 group.save_wave(layout, fig, 'stim_image')
 
-#fig = group.plot_wave(epo['resp'], sensory_image, 'sensory', group.get_color('image'), title='Image Condition')
-fig = group.plot_wave(epo['resp'], image_SM, 'SM', group.get_color('image', sm_color), title="Image Condition")
-group.plot_wave(epo['resp'], motor_image, 'motor', group.get_color('image', m_color), fig=fig)
+fig = group.plot_wave(epo['resp'], sensory_image, 'sensory', group.get_color('stim'), title='Image Condition')
+group.plot_wave(epo['resp'], image_SM, 'SM', group.get_color('SM'), fig=fig)
+group.plot_wave(epo['resp'], motor_image, 'motor', group.get_color('motor'), fig=fig)
 group.save_wave(layout, fig, 'resp_image')
 
 
 ### TEXT
-fig = group.plot_wave(epo['stim_text_LS'], sensory_text, 'sensory', group.get_color('text'), title='Text Condition')
-group.plot_wave(epo['stim_text_LS'], text_SM, 'SM', group.get_color('text', sm_color), fig=fig)
-#group.plot_wave(epo['stim_text_LS'], motor_text, 'motor', group.get_color('text', m_color), fig=fig)
+fig = group.plot_wave(epo['stim_text_LS'], sensory_text, 'sensory', group.get_color('stim'), title='Text Condition')
+group.plot_wave(epo['stim_text_LS'], text_SM, 'SM', group.get_color('SM'), fig=fig)
+group.plot_wave(epo['stim_text_LS'], motor_text, 'motor', group.get_color('motor'), fig=fig)
 group.save_wave(layout, fig, 'stim_text')
 
-#fig = group.plot_wave(epo['resp'], sensory_text, 'sensory', group.get_color('text'), title='Text Condition')
-fig = group.plot_wave(epo['resp'], text_SM, 'SM', group.get_color('text', sm_color), title='Text Condition')
-group.plot_wave(epo['resp'], motor_text, 'motor', group.get_color('text', m_color), fig=fig)
+fig = group.plot_wave(epo['resp'], sensory_text, 'sensory', group.get_color('stim'), title='Text Condition')
+group.plot_wave(epo['resp'], text_SM, 'SM', group.get_color('SM'), fig=fig)
+group.plot_wave(epo['resp'], motor_text, 'motor', group.get_color('motor'), fig=fig)
 group.save_wave(layout, fig, 'resp_text')
 
 

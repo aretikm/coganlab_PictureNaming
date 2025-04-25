@@ -530,10 +530,10 @@ def plot_wave(data_epo, sig_idx, cond, color, line_style=None, fig=None, title=N
 
     # normalize data at each time point across electrodes
     # normalizes trace to 0 to 1 to show waveform shape not raw amplitude
-    mins = np.nanmin(mean_wave, axis=0)
-    maxs = np.nanmax(mean_wave, axis=0)
-    ranges = maxs - mins
-    mean_wave = (mean_wave - mins) / ranges # standard min=max normalization
+    # mins = np.nanmin(mean_wave, axis=0)
+    # maxs = np.nanmax(mean_wave, axis=0)
+    # ranges = maxs - mins
+    # mean_wave = (mean_wave - mins) / ranges # standard min=max normalization
 
     # SEM - standard error of the mean
     # tells you how much the sample mean of data is likely to vary from true population mean
