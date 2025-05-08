@@ -567,3 +567,4 @@ def save_wave(layout, fig, cond):
 
     cond_path = os.path.join(save_dir, f"{cond}_trace.png")
     fig.savefig(cond_path, bbox_inches='tight')
+

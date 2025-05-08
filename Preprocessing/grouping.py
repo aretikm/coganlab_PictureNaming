@@ -14,8 +14,9 @@ mne.viz.set_3d_backend('pyvistaqt')
 from itertools import product
 # for running many conds
 plot_onsets = False
-plot_brains = False
+plot_brains = True
 plot_traces = False
+check_half_subs = True
 debug = False
 print_lengths = True
 
@@ -34,6 +35,7 @@ conds.append("post_image")
 conds.append("post_text")
 conds.append("post_go")
 conds.append("post_resp")
+conds.append("post_resp2")
 
 layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
@@ -52,6 +54,10 @@ if not debug:
         elif cond == 'post_resp': # 0 to 1.5 seconds after resp onset
             data_orig = group.load_stats(layout, 'mask', 'resp')
             data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 1.5))
+            data_epo = group.load_stats(layout, 'zscore', 'resp')
+        elif cond == 'post_resp2': # 0 to 0.5 s
+            data_orig = group.load_stats(layout, 'mask', 'resp')
+            data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 0.5))
             data_epo = group.load_stats(layout, 'zscore', 'resp')
         elif cond == "post_go": # 0.5s before resp onset
             data_orig = group.load_stats(layout, 'mask', "go")
@@ -146,6 +152,13 @@ motor_image = sig['post_resp'] - stim_image - stim_sound
 motor_text = sig['post_resp'] - stim_text - stim_sound
 motor_visual = sig['post_resp'] - sensory_visual - visual_SM - stim_sound
 
+
+# TRYING OUT SMALLER TIME WINDOW
+motor_sound_short = sig['post_resp2'] - stim_sound
+motor_image_short = sig['post_resp2'] - stim_image - stim_sound
+motor_text_short = sig['post_resp2'] - stim_text - stim_sound
+motor_short = motor_sound & motor_image & motor_text
+
 # messing around with visual motor, using OR vs AND
 motor_visual_xor = (motor_image | motor_text) - sensory_sound
 motor_xor = motor_sound & motor_visual_xor
@@ -157,134 +170,147 @@ motor_and = motor_sound & motor_visual_AND
 motor_sound_uniq = motor_sound - motor_visual_AND
 motor_visual_uniq = motor_visual_AND - motor_sound
 
+
+##############################################################################################
+###################################    BRAINS   #############################################
+##############################################################################################
 if plot_brains:
     #################### SENSORIMOTOR ##########################
-    fig = group.plot_brain(data_orig, sound_SM, group.get_color('sound'))
-    group.save_brain_plots(layout, fig, 'sound_SM')
+    # fig = group.plot_brain(data_orig, sound_SM, group.get_color('sound'))
+    # group.save_brain_plots(layout, fig, 'sound_SM')
 
-    fig = group.plot_brain(data_orig, image_SM, group.get_color('image'))
-    group.save_brain_plots(layout, fig, 'image_SM')
+    # fig = group.plot_brain(data_orig, image_SM, group.get_color('image'))
+    # group.save_brain_plots(layout, fig, 'image_SM')
 
-    fig = group.plot_brain(data_orig, text_SM, group.get_color('text'))
-    group.save_brain_plots(layout, fig, 'text_SM')
+    # fig = group.plot_brain(data_orig, text_SM, group.get_color('text'))
+    # group.save_brain_plots(layout, fig, 'text_SM')
 
-    fig = group.plot_brain(data_orig, visual_SM, group.get_color('visual')) # visual_SM is text OR image
-    group.save_brain_plots(layout, fig, 'visual_SM')
+    # fig = group.plot_brain(data_orig, visual_SM, group.get_color('visual')) # visual_SM is text OR image
+    # group.save_brain_plots(layout, fig, 'visual_SM')
 
-    # UNIQUES: electrodes unique to specific modality - plotting all on brain
-    fig = group.plot_brain(data_orig, sound_SM_uniq, group.get_color('sound')) 
-    fig = group.plot_brain(data_orig, image_SM_uniq, group.get_color('image'), fig=fig) 
-    fig = group.plot_brain(data_orig, text_SM_uniq, group.get_color('text'), fig=fig)
-    group.save_brain_plots(layout, fig, 'SM_uniqs')
+    # # UNIQUES: electrodes unique to specific modality - plotting all on brain
+    # fig = group.plot_brain(data_orig, sound_SM_uniq, group.get_color('sound')) 
+    # fig = group.plot_brain(data_orig, image_SM_uniq, group.get_color('image'), fig=fig) 
+    # fig = group.plot_brain(data_orig, text_SM_uniq, group.get_color('text'), fig=fig)
+    # group.save_brain_plots(layout, fig, 'SM_uniqs')
 
-    fig = group.plot_brain(data_orig, sensorimotor_all_conds, group.get_color('SM'))
-    group.save_brain_plots(layout, fig, 'sensorimotor')
+    # fig = group.plot_brain(data_orig, sensorimotor_all_conds, group.get_color('SM'))
+    # group.save_brain_plots(layout, fig, 'sensorimotor')
 
-    ######## ALL STIMS #################### changed all to OR but changing back to AND
-    fig = group.plot_brain(data_orig, sig['stim_sound_JL'], group.get_color('sound', 0.2))
-    group.plot_brain(data_orig, sig['stim_sound_LS'], group.get_color('stim_sound', 1), fig=fig) #overlay
-    group.plot_brain(data_orig, stim_sound, group.get_color('both'), fig=fig)
-    group.save_brain_plots(layout, fig, 'stim_sound')
+    # ######## ALL STIMS #################### changed all to OR but changing back to AND
+    # fig = group.plot_brain(data_orig, sig['stim_sound_JL'], group.get_color('sound', 0.2))
+    # group.plot_brain(data_orig, sig['stim_sound_LS'], group.get_color('stim_sound', 1), fig=fig) #overlay
+    # group.plot_brain(data_orig, stim_sound, group.get_color('both'), fig=fig)
+    # group.save_brain_plots(layout, fig, 'stim_sound')
 
-    fig = group.plot_brain(data_orig, sig['stim_image_JL'], group.get_color('image', 0.2))
-    group.plot_brain(data_orig, sig['stim_image_LS'], group.get_color('image', 1), fig=fig) #overlay
-    group.plot_brain(data_orig, stim_image, group.get_color('both'), fig=fig)
-    group.save_brain_plots(layout, fig, 'stim_image')
+    # fig = group.plot_brain(data_orig, sig['stim_image_JL'], group.get_color('image', 0.2))
+    # group.plot_brain(data_orig, sig['stim_image_LS'], group.get_color('image', 1), fig=fig) #overlay
+    # group.plot_brain(data_orig, stim_image, group.get_color('both'), fig=fig)
+    # group.save_brain_plots(layout, fig, 'stim_image')
 
-    fig = group.plot_brain(data_orig, sig['stim_text_JL'], group.get_color('text', 0.2))
-    group.plot_brain(data_orig, sig['stim_text_LS'], group.get_color('text', 1), fig=fig) #overlay
-    group.plot_brain(data_orig, stim_text, group.get_color('both'), fig=fig)
-    group.save_brain_plots(layout, fig, 'stim_text')
+    # fig = group.plot_brain(data_orig, sig['stim_text_JL'], group.get_color('text', 0.2))
+    # group.plot_brain(data_orig, sig['stim_text_LS'], group.get_color('text', 1), fig=fig) #overlay
+    # group.plot_brain(data_orig, stim_text, group.get_color('both'), fig=fig)
+    # group.save_brain_plots(layout, fig, 'stim_text')
 
-    fig = group.plot_brain(data_orig, all_elecs, group.get_color('all'))
-    group.save_brain_plots(layout, fig, 'all_elecs')
+    # fig = group.plot_brain(data_orig, all_elecs, group.get_color('all'))
+    # group.save_brain_plots(layout, fig, 'all_elecs')
 
-    #################### SENSORY ##########################
-    fig = group.plot_brain(data_orig, sensory_sound, group.get_color("sound"))
-    group.save_brain_plots(layout, fig, 'sensory_sound')
+    # #################### SENSORY ##########################
+    # fig = group.plot_brain(data_orig, sensory_sound, group.get_color("sound"))
+    # group.save_brain_plots(layout, fig, 'sensory_sound')
 
-    fig = group.plot_brain(data_orig, sensory_image, group.get_color("image"))
-    group.save_brain_plots(layout, fig, 'sensory_image')
+    # fig = group.plot_brain(data_orig, sensory_image, group.get_color("image"))
+    # group.save_brain_plots(layout, fig, 'sensory_image')
 
-    fig = group.plot_brain(data_orig, sensory_text, group.get_color("text"))
-    group.save_brain_plots(layout, fig, 'sensory_text')
+    # fig = group.plot_brain(data_orig, sensory_text, group.get_color("text"))
+    # group.save_brain_plots(layout, fig, 'sensory_text')
 
-    fig = group.plot_brain(data_orig, sensory_visual, group.get_color("visual"))
-    group.save_brain_plots(layout, fig, 'sensory_visual')
+    # fig = group.plot_brain(data_orig, sensory_visual, group.get_color("visual"))
+    # group.save_brain_plots(layout, fig, 'sensory_visual')
 
-    #################### MOTOR ##########################
-    fig = group.plot_brain(data_orig, motor_sound, group.get_color("sound"))
-    group.save_brain_plots(layout, fig, 'motor_sound')
+    # #################### MOTOR ##########################
+    # fig = group.plot_brain(data_orig, motor_sound, group.get_color("sound"))
+    # group.save_brain_plots(layout, fig, 'motor_sound')
 
-    fig = group.plot_brain(data_orig, motor_image, group.get_color("image"))
-    group.save_brain_plots(layout, fig, 'motor_image')
+    # fig = group.plot_brain(data_orig, motor_image, group.get_color("image"))
+    # group.save_brain_plots(layout, fig, 'motor_image')
 
-    fig = group.plot_brain(data_orig, motor_text, group.get_color("text"))
-    group.save_brain_plots(layout, fig, 'motor_text')
+    # fig = group.plot_brain(data_orig, motor_text, group.get_color("text"))
+    # group.save_brain_plots(layout, fig, 'motor_text')
 
-    # VIS is XOR
-    fig = group.plot_brain(data_orig, motor_visual_xor, group.get_color("visual"))
-    group.save_brain_plots(layout, fig, 'motor_visual_xor')
+    # shorter time windows
+    # fig = group.plot_brain(data_orig, motor_sound_short, group.get_color("sound"))
+    # group.save_brain_plots(layout, fig, 'motor_sound_short')
 
-    fig = group.plot_brain(data_orig, motor_xor, group.get_color('motor'))
-    group.save_brain_plots(layout, fig, 'motor_xor')
+    # fig = group.plot_brain(data_orig, motor_image_short, group.get_color("image"))
+    # group.save_brain_plots(layout, fig, 'motor_image_short')
 
-    # VIS is AND
-    fig = group.plot_brain(data_orig, motor_sound_uniq_xor, group.get_color('sound'))
-    group.plot_brain(data_orig, motor_visual_uniq_xor, group.get_color('visual'), fig=fig)
-    group.save_brain_plots(layout, fig, 'motor_uniqs_xor')
+    # fig = group.plot_brain(data_orig, motor_text_short, group.get_color("text"))
+    # group.save_brain_plots(layout, fig, 'motor_text_short')
 
-    fig = group.plot_brain(data_orig, motor_visual_AND, group.get_color("visual"))
-    group.save_brain_plots(layout, fig, 'motor_visual_AND')
+    # fig = group.plot_brain(data_orig, motor_short, group.get_color('motor'))
+    # group.save_brain_plots(layout, fig, 'motor_short')
 
-    fig = group.plot_brain(data_orig, motor_and, group.get_color('motor'))
-    group.save_brain_plots(layout, fig, 'motor_and')
+    # # VIS is XOR
+    # fig = group.plot_brain(data_orig, motor_visual_xor, group.get_color("visual"))
+    # group.save_brain_plots(layout, fig, 'motor_visual_xor')
 
-    fig = group.plot_brain(data_orig, motor_sound_uniq, group.get_color('sound'))
-    group.plot_brain(data_orig, motor_visual_uniq, group.get_color('visual'), fig=fig)
-    group.save_brain_plots(layout, fig, 'motor_uniqs_and')
+    # fig = group.plot_brain(data_orig, motor_xor, group.get_color('motor'))
+    # group.save_brain_plots(layout, fig, 'motor_xor')
 
-##############################################################################################
-##############################################################################################
+    # # VIS is AND
+    # fig = group.plot_brain(data_orig, motor_sound_uniq_xor, group.get_color('sound'))
+    # group.plot_brain(data_orig, motor_visual_uniq_xor, group.get_color('visual'), fig=fig)
+    # group.save_brain_plots(layout, fig, 'motor_uniqs_xor')
+
+    # fig = group.plot_brain(data_orig, motor_visual_AND, group.get_color("visual"))
+    # group.save_brain_plots(layout, fig, 'motor_visual_AND')
+
+    # fig = group.plot_brain(data_orig, motor_and, group.get_color('motor'))
+    # group.save_brain_plots(layout, fig, 'motor_and')
+
+    # fig = group.plot_brain(data_orig, motor_sound_uniq, group.get_color('sound'))
+    # group.plot_brain(data_orig, motor_visual_uniq, group.get_color('visual'), fig=fig)
+    # group.save_brain_plots(layout, fig, 'motor_uniqs_and')
+    pass
+
+
 ##############################################################################################
 ###################################    TRACES   #############################################
 ##############################################################################################
-##############################################################################################
-##############################################################################################
-
 if plot_traces:
-
-    # SPLIT BY MODALITY, PLOT BY CONDITION
-    m_color = 0.3
-    sm_color = 0.6
-    s_color = 1
-
     # sensory - stim aligned
-    fig = group.plot_wave(epo['stim_sound_LS'], sensory_sound, 'sensory_sound_LS', group.get_color('sound', s_color), title='Sensory electrodes')
+    fig = group.plot_wave(epo['stim_sound_LS'], sensory_sound, 'sensory_sound_LS', group.get_color('sound'), title='Sensory electrodes')
     # group.plot_wave(epo['stim_sound_JL'], sensory_sound, 'sensory_sound_JL', group.get_color('sound'), line_style='--', fig=fig)
-    group.plot_wave(epo['stim_image_LS'], sensory_image, 'sensory_image_LS', group.get_color('image', s_color), fig=fig)
+    group.plot_wave(epo['stim_image_LS'], sensory_image, 'sensory_image_LS', group.get_color('image'), fig=fig)
     # group.plot_wave(epo['stim_image_JL'], sensory_image, 'sensory_image_JL', group.get_color('image'), line_style='--', fig=fig)
-    group.plot_wave(epo['stim_text_LS'], sensory_text, 'sensory_text_LS', group.get_color('text', s_color), fig=fig)
+    group.plot_wave(epo['stim_text_LS'], sensory_text, 'sensory_text_LS', group.get_color('text'), fig=fig)
     # group.plot_wave(epo['stim_text_JL'], sensory_text, 'sensory_text_JL', group.get_color('text'), line_style='--', fig=fig)
     group.save_wave(layout, fig, 'sensory_stim_AIT')
 
     # sensorimotor - stim aligned
-    fig = group.plot_wave(epo['stim_sound_LS'], sound_SM, 'sound SM', group.get_color('sound', s_color), title='SM electrodes')
-    group.plot_wave(epo['stim_image_LS'], image_SM, 'image SM', group.get_color('image', s_color), fig=fig)
-    group.plot_wave(epo['stim_text_LS'], text_SM, 'text SM', group.get_color('text', s_color), fig=fig)
+    fig = group.plot_wave(epo['stim_sound_LS'], sound_SM, 'sound SM', group.get_color('sound'), title='SM electrodes')
+    group.plot_wave(epo['stim_image_LS'], image_SM, 'image SM', group.get_color('image'), fig=fig)
+    group.plot_wave(epo['stim_text_LS'], text_SM, 'text SM', group.get_color('text'), fig=fig)
     group.save_wave(layout, fig, 'SM_stim_AIT')
 
     # motor - resp aligneds
-    fig = group.plot_wave(epo['resp'], motor_sound, 'motor_sound', group.get_color('sound', s_color), title='Motor Electrodes')
-    group.plot_wave(epo['resp'], motor_image, 'motor_image', group.get_color('image', s_color), fig=fig)
-    group.plot_wave(epo['resp'], motor_text, 'motor_text', group.get_color('text', s_color), fig=fig)
+    fig = group.plot_wave(epo['resp'], motor_sound, 'motor_sound', group.get_color('sound'), title='Motor Electrodes')
+    group.plot_wave(epo['resp'], motor_image, 'motor_image', group.get_color('image'), fig=fig)
+    group.plot_wave(epo['resp'], motor_text, 'motor_text', group.get_color('text'), fig=fig)
     group.save_wave(layout, fig, 'motor_resp_AIT')
 
+    # MOTOR SHORT
+    fig = group.plot_wave(epo['resp'], motor_sound_short, 'motor_sound', group.get_color('sound'), title='Motor Electrodes')
+    group.plot_wave(epo['resp'], motor_image_short, 'motor_image', group.get_color('image'), fig=fig)
+    group.plot_wave(epo['resp'], motor_text_short, 'motor_text', group.get_color('text'), fig=fig)
+    group.save_wave(layout, fig, 'motor_resp_AIT_shortwindow')
 
     # SM - resp aligned
-    fig = group.plot_wave(epo['resp'], sound_SM, 'sound_SM_respEpoch', group.get_color('sound', s_color), title="SM electrodes")
-    group.plot_wave(epo['resp'], image_SM, 'image_SM_respEpoch', group.get_color('image', s_color), fig=fig)
-    group.plot_wave(epo['resp'], text_SM, 'text_SM_respEpoch', group.get_color('text', s_color), fig=fig)
+    fig = group.plot_wave(epo['resp'], sound_SM, 'sound_SM_respEpoch', group.get_color('sound'), title="SM electrodes")
+    group.plot_wave(epo['resp'], image_SM, 'image_SM_respEpoch', group.get_color('image'), fig=fig)
+    group.plot_wave(epo['resp'], text_SM, 'text_SM_respEpoch', group.get_color('text'), fig=fig)
     group.save_wave(layout, fig, 'SM_resp_AIT')
 
 
@@ -322,7 +348,7 @@ if plot_traces:
     fig = group.plot_wave(epo['resp'], sensory_text, 'sensory', group.get_color('stim'), title='Text Condition')
     group.plot_wave(epo['resp'], text_SM, 'SM', group.get_color('SM'), fig=fig)
     group.plot_wave(epo['resp'], motor_text, 'motor', group.get_color('motor'), fig=fig)
-    group.save_wave(layout, fig, 'resp_text')
+    group.save_wave(layout, fig, 'resp_text')    
 
     ### VISUAL
     ######### NEED TO FIGURE OUT WHAT EPO TO PLOT. MAYBE COMBINE EPOS FROM VIS? OR MAYBE DO RUN THE TIMEPERM STUFF ON VISUAL AS A CONDITION
@@ -337,15 +363,18 @@ if plot_traces:
     # group.save_wave(layout, fig, 'resp_visual')
 
 
+##############################################################################################
+#####################    Split subs in half to check subs   ##################################
+##############################################################################################
+if check_half_subs:
+    half = int(len(subs) / 2)
+    print(f"Going to Half: {half}")
+    subjects = list(subs)
+    first_subs = subjects[0:half]
+    last_subs = subjects[half:]
 
-##############################################################################################
-##############################################################################################
-##############################################################################################
-###############    Split subs in half to check subs   ########################################
-##############################################################################################
-##############################################################################################
-##############################################################################################
-
-
+    # for just the resp epoch rn, getting motor
+    data_orig = group.load_stats(layout, 'mask', 'resp')
+    data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 0.5))
 
 print("done")
