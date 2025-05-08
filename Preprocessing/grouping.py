@@ -14,9 +14,9 @@ mne.viz.set_3d_backend('pyvistaqt')
 from itertools import product
 # for running many conds
 plot_onsets = False
-plot_brains = True
-plot_traces = False
-check_half_subs = True
+plot_brains = False
+plot_traces = True
+check_half_subs = False
 debug = False
 print_lengths = True
 
@@ -35,7 +35,6 @@ conds.append("post_image")
 conds.append("post_text")
 conds.append("post_go")
 conds.append("post_resp")
-conds.append("post_resp2")
 
 layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
@@ -51,9 +50,9 @@ if not debug:
             data_orig = group.load_stats(layout, 'mask', "resp")
             data, _, chans_idx = group.sort_onsets(data_orig, time_range=(-0.5, 0))
             data_epo = group.load_stats(layout, 'zscore', 'resp')
-        elif cond == 'post_resp': # 0 to 1.5 seconds after resp onset
+        elif cond == 'post_resp': # 0 to 1.5 seconds after resp onset - CHANGING TO 0.5
             data_orig = group.load_stats(layout, 'mask', 'resp')
-            data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 1.5))
+            data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 0.5))
             data_epo = group.load_stats(layout, 'zscore', 'resp')
         elif cond == 'post_resp2': # 0 to 0.5 s
             data_orig = group.load_stats(layout, 'mask', 'resp')
@@ -153,11 +152,11 @@ motor_text = sig['post_resp'] - stim_text - stim_sound
 motor_visual = sig['post_resp'] - sensory_visual - visual_SM - stim_sound
 
 
-# TRYING OUT SMALLER TIME WINDOW
-motor_sound_short = sig['post_resp2'] - stim_sound
-motor_image_short = sig['post_resp2'] - stim_image - stim_sound
-motor_text_short = sig['post_resp2'] - stim_text - stim_sound
-motor_short = motor_sound & motor_image & motor_text
+# # TRYING OUT SMALLER TIME WINDOW
+# motor_sound_short = sig['post_resp2'] - stim_sound
+# motor_image_short = sig['post_resp2'] - stim_image - stim_sound
+# motor_text_short = sig['post_resp2'] - stim_text - stim_sound
+# motor_short = motor_sound & motor_image & motor_text
 
 # messing around with visual motor, using OR vs AND
 motor_visual_xor = (motor_image | motor_text) - sensory_sound
@@ -301,11 +300,11 @@ if plot_traces:
     group.plot_wave(epo['resp'], motor_text, 'motor_text', group.get_color('text'), fig=fig)
     group.save_wave(layout, fig, 'motor_resp_AIT')
 
-    # MOTOR SHORT
-    fig = group.plot_wave(epo['resp'], motor_sound_short, 'motor_sound', group.get_color('sound'), title='Motor Electrodes')
-    group.plot_wave(epo['resp'], motor_image_short, 'motor_image', group.get_color('image'), fig=fig)
-    group.plot_wave(epo['resp'], motor_text_short, 'motor_text', group.get_color('text'), fig=fig)
-    group.save_wave(layout, fig, 'motor_resp_AIT_shortwindow')
+    # # MOTOR SHORT
+    # fig = group.plot_wave(epo['resp'], motor_sound_short, 'motor_sound', group.get_color('sound'), title='Motor Electrodes')
+    # group.plot_wave(epo['resp'], motor_image_short, 'motor_image', group.get_color('image'), fig=fig)
+    # group.plot_wave(epo['resp'], motor_text_short, 'motor_text', group.get_color('text'), fig=fig)
+    # group.save_wave(layout, fig, 'motor_resp_AIT_shortwindow')
 
     # SM - resp aligned
     fig = group.plot_wave(epo['resp'], sound_SM, 'sound_SM_respEpoch', group.get_color('sound'), title="SM electrodes")
