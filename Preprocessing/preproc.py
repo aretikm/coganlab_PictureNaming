@@ -32,13 +32,13 @@ subjects = [s for s in subjects if s not in config.BAD_PATIENTS]
 # option to do all subjects or just one subject
 # option for type of processing to do
 opt = {}
-opt["Subjects"] = {}
+opt["Subjects"] = {'D0081', 'D0090', 'D0119', 'D0121', 'D0122', 'D0123', 'D0125'}
 for sub in subjects:
-    opt["Subjects"][sub] = ['gamma']
+    opt["Subjects"][sub] = ['line', 'wavelet', 'multitaper']
 
 
-opt["Debug"] = 1 # debug = 1 will run script without try and except blocks to diagnose errors
-opt["General"] = 0 # General = 1 will not split epochs by modality. General = 0 will split epochs by modality (vis, aud, text)
+opt["Debug"] = 0 # debug = 1 will run script without try and except blocks to diagnose errors
+opt["General"] = 1 # General = 1 will not split epochs by modality. General = 0 will split epochs by modality (vis, aud, text)
 
 ############# MAKE THIS WORK BETTER, MAYBE CMD LINE OPT? ####################
 if opt["General"]:
