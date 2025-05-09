@@ -82,7 +82,7 @@ def load_data_wrapper(layout, sub, deriv, car, mark_chans):
     '''
     from ieeg.io import raw_from_layout
     from ieeg.navigate import crop_empty_data, channel_outlier_marker
-    logging.info("Loading raw data for subject {}".format(sub))
+    logging.debug("Loading raw data for subject {}".format(sub))
     raw = raw_from_layout(layout.derivatives[("derivatives/" + deriv)],
                           subject=sub, desc=deriv,
                           extension='.edf', preload=False)
@@ -101,7 +101,7 @@ def load_data_wrapper(layout, sub, deriv, car, mark_chans):
     if car:
         ch_type = raw.get_channel_types(only_data_chs=True)[0]
         good.set_eeg_reference(ref_channels="average", ch_type=ch_type)
-        logging.info(f"{sub}: Common Average Referencing")
+        logging.debug(f"{sub}: Common Average Referencing")
     
     logging.info(f"{sub} data loaded")
     return good
@@ -142,6 +142,7 @@ def zip_epochs(epochs):
             except IndexError:
                 cond = "resp"
             names.append(cond)
+    logging.debug(f"Epochs: {epochs}, Times: {times}, Conds: {names}")
     out = zip(epochs, t_s, names)
     return out
 
@@ -199,8 +200,7 @@ def run_wavelet_spec(layout, sub, good, ep, plot, njobs: int = -1):
     from ieeg.calc.scaling import rescale
     import numpy as np
     import mne
-    
-    # maybe can get layout.root and sub from data (good)?
+    logging.info(f"{sub}: Running Wavelet")
     save_dir = os.path.join(layout.root, 'derivatives', 'spec', 'wavelet', sub)
     if not os.path.exists(save_dir):
         os.makedirs(save_dir)
@@ -251,6 +251,7 @@ def run_multitaper_spec(layout, sub, good, ep, plot, njobs: int = -1):
     from ieeg.calc.scaling import rescale
     import numpy as np
     import mne
+    logging.info(f"{sub}: Running Multitaper")
     save_dir = os.path.join(layout.root, 'derivatives', 'spec', 'multitaper', sub)
     if not os.path.exists(save_dir):
         os.makedirs(save_dir)
@@ -296,6 +297,7 @@ def run_gamma_perm(layout, sub, good, ep, plot: bool = False, njobs: int = -1):
     from ieeg.calc import stats, scaling
     import mne
     import numpy as np
+    logging.info(f"{sub}: Running Gamma")
     epochs = zip_epochs(ep)
     out = extract_gamma(good, epochs, sub)
 
@@ -315,22 +317,22 @@ def run_gamma_perm(layout, sub, good, ep, plot: bool = False, njobs: int = -1):
     sig2 = sig2.astype(np.float16)
     epochs = zip_epochs(ep)
     count = 0
-    logging.info("{}: Starting Permutation testing".format(sub))
+    logging.debug("{}: Starting Permutation testing".format(sub))
     for ep, t, name in epochs:
         print(name)
         epoch = out[count]
         times = [None, None]
         times[0] = t[0] - 0.5
         times[1] = t[1] + 0.5
-        logging.info(f"{sub}: cond: {name}, times: {times}, nperm: {nperm}, n_jobs: {njobs}, arrays converted to dtype16, plot: {plot}")
+        logging.debug(f"{sub}: cond: {name}, times: {times}, nperm: {nperm}, n_jobs: {njobs}, arrays converted to dtype16, plot: {plot}")
         sig1 = epoch.get_data(tmin=times[0], tmax=times[1], copy=True)
         sig1 = sig1.astype(np.float16)
-        logging.info(f"{sub}: Starting time perm")
+        logging.debug(f"{sub}: Starting time perm")
         # time-perm: test whether signal is greater than baseline, one-tailed t-test
         mask[name], p_act = stats.time_perm_cluster(
             sig1, sig2, p_thresh=0.05, axis=0, n_perm=nperm, n_jobs=njobs, ignore_adjacency=1
         )
-        logging.info(f"{sub}: Creating Epoch Mask")
+        logging.debug(f"{sub}: Creating Epoch Mask")
         # epoch_mask holds significance mask over time
         #       - stores which time points have significant differences between conditions
         #       - plotting mask - visualize sig time windows in gamma band
@@ -338,7 +340,7 @@ def run_gamma_perm(layout, sub, good, ep, plot: bool = False, njobs: int = -1):
         epoch_mask = mne.EvokedArray(mask[name], epoch.average().info, tmin=t[0])
 
         if plot:
-            logging.info(f"{sub}: plotting gamma mask")
+            logging.debug(f"{sub}: plotting gamma mask")
             plot_gamma_mask(mask[name], epoch_mask, gamma_dir, f'{name}.jpg')
 
         power = scaling.rescale(epoch, base, 'mean', copy=True).crop(*t)
@@ -349,7 +351,7 @@ def run_gamma_perm(layout, sub, good, ep, plot: bool = False, njobs: int = -1):
 
         data.append((name, epoch_mask.copy(), power.copy(), z_score.copy(), p_vals.copy()))
         count += 1
-    logging.info(f"{sub}: Saving stats")
+    logging.debug(f"{sub}: Saving stats")
     for tag, epoch_mask, power, z_score, p_vals in data:
         power.save(save_dir + f"/{tag}_power-epo.fif", overwrite=True,fmt='double')
         z_score.save(save_dir + f"/{tag}_zscore-epo.fif", overwrite=True,fmt='double')
@@ -366,10 +368,9 @@ def extract_gamma(good, epochs, sub, njobs: int = -1):
     from ieeg.navigate import trial_ieeg, outliers_to_nan
     from ieeg.timefreq import gamma, utils
     out = []
-    logging.info(f"{sub}: Extracting Gamma for all epochs")
     # High Gamma filter and epoching
     for epoch, t, name in epochs:
-        logging.info(f"{sub}: Extracting Gamma for {name}")
+        logging.debug(f"{sub}: Extracting Gamma for {name}")
         times = [None, None]
         times[0] = t[0] - 0.5
         times[1] = t[1] + 0.5
@@ -383,7 +384,7 @@ def extract_gamma(good, epochs, sub, njobs: int = -1):
         trials.filenames = good.filenames
         out.append(trials)
         del trials
-        logging.info(f"{sub}: Extracting Gamma for {name} Done")
+        logging.debug(f"{sub}: Extracting Gamma for {name} Done")
     logging.info(f"{sub}: Gamma extraction done")
     return out
 

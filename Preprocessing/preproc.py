@@ -1,147 +1,124 @@
-import logging # FIGURE OUT LOGGING
-logging.basicConfig(filename="preproc.log", level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
-# Preprocessing Pipeline
-# Preprocessing handler
+import logging
 
-# imports
+import os
+import argparse
+from itertools import product
 
 import utils.preproc_helpers as ph
 import utils.config as config
-import os
-from itertools import product
 from ieeg.io import get_data
+import traceback
+
+def parse_args():
+    parser = argparse.ArgumentParser(description="Preprocessing pipeline for PictureNaming")
+    parser.add_argument('--subjects', nargs='+', help='List of subjects to run (e.g., D0080 D0081)', default=None)
+    parser.add_argument('--tasks', type=str, help='Comma-separated list of tasks (options: line, wavelet, multitaper, gamma)')
+    parser.add_argument('--debug', type=int, choices=[0, 1], default=0)
+    parser.add_argument('--general', type=int, choices=[0, 1], default=0)
+    return parser.parse_args()
 
 
-
-# get layout
-layout = get_data("PictureNaming", root=config.LAB_root)
-print(layout)
-
-# logging.info("Removing patients from analysis: {}".format(BAD_PATIENTS))
-
-
-#DONE_PATIENTS = ['D0077', 'D0079']
-# logging.info("Done Individually: {}".format(DONE_PATIENTS))
-subjects = layout.get(return_type="id", target="subject")
-subjects = [s for s in subjects if s not in config.BAD_PATIENTS]
-#subjects = [s for s in subjects if s not in DONE_PATIENTS]
-
-# IF ONLY RUNNING SINGLE PATIENT
-#subjects = ['D0080']
-################ ITEMS TO RUN ##################
-# option to do all subjects or just one subject
-# option for type of processing to do
-opt = {}
-opt["Subjects"] = {'D0081', 'D0090', 'D0119', 'D0121', 'D0122', 'D0123', 'D0125'}
-for sub in subjects:
-    opt["Subjects"][sub] = ['line', 'wavelet', 'multitaper']
+def setup_logging(debug):
+    lev = logging.DEBUG if debug else logging.INFO
+    logging.basicConfig(
+        filename="preproc.log",
+        level=lev,
+        format='%(asctime)s - %(levelname)s - %(message)s'
+    )
 
 
-opt["Debug"] = 0 # debug = 1 will run script without try and except blocks to diagnose errors
-opt["General"] = 1 # General = 1 will not split epochs by modality. General = 0 will split epochs by modality (vis, aud, text)
-
-############# MAKE THIS WORK BETTER, MAYBE CMD LINE OPT? ####################
-if opt["General"]:
-    epochs = ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
-
-else:
-    #Potentially don't need to map gocue to all
-    epochs = tuple(e for e in ["StartCue"] + ["Response"] + ["GoCue"] + list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound'], ['JustListen', 'ListenSpeak']))))
-    # epochs = tuple(e for e in list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound'], ['JustListen', 'ListenSpeak']))))
-    # epochs = ["Response"]
-    epochs = "Stimulus/image/text"
-    print(epochs)
-    ep = ph.zip_epochs(epochs)
-    for e, t, name in ep:
-        print("E: {}, t: {}, name: {}".format(e, t, name))
+def get_subject_list(layout, allowed_subjects=None):
+    all_subjects = layout.get(return_type="id", target="subject")
+    subjects = [s for s in all_subjects if s not in config.BAD_PATIENTS]
+    if allowed_subjects:
+        subjects = [s for s in subjects if s in allowed_subjects]
+    return subjects
 
 
-if config.env_var is None:
-    logging.info("Running Preprocessing with options: {}".format(opt))
+def get_epoch_config(general_mode):
+    if general_mode:
+        return ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
+    else:
+        epochs = tuple(
+            ["StartCue", "Response", "GoCue"] +
+            list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound'],
+                                       ['JustListen', 'ListenSpeak'])))
+        )
+        # Overriding for a simplified case (can be removed later)
+        # epochs = "Stimulus/image/text"
+        # ep = ph.zip_epochs(epochs)
+        # for e, t, name in ep:
+        #     print(f"E: {e}, t: {t}, name: {name}")
+        return epochs
 
 
-for sub, task_list in opt["Subjects"].items():
-    if config.env_var is not None:
-        if int(sub[1:]) != int(config.env_var):
-            continue
-        
-    logging.info("RUNNING PATIENT {}".format(sub))
-    for sub_task in task_list:
-        if sub == 'Test':
-            ph.test_logger()
+def run_preprocessing(layout, subjects, task_list, epochs, debug):
+    for sub in subjects:
+        if config.env_var is not None and int(sub[1:]) != int(config.env_var):
             continue
 
-        logging.info("RUNNING TASK {}".format(sub_task))
-        # if linefilt
-            # load raw data
-            # do linefiltering
-            # currently doing 60hz AND setting freqs = None
-        if sub_task == 'line':
-            try:
-                ph.line_filter_wrapper(layout, sub)
-            except Exception as e:
-                if opt["Debug"]:
-                    raise e
-                else:
-                    logging.error(f"\n\n\nSub: {sub}, Task: {sub_task}\n\tError: {e}")
-                    continue
-    
+        logging.info(f"RUNNING PATIENT {sub}")
 
-        ## Load clean data if anything more than linefilt in options
-        # good is RawEDF - loaded
-        print(f"{sub}: Loading Data")
-        try:
-            good = ph.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=False)
-        except Exception as e:
-            if opt["Debug"]:
-                raise e
-            else:
-                logging.error(f"\n\n\nSub: {sub}, Task: {sub_task}\n\tError: {e}")
+        for sub_task in task_list:
+            logging.info(f"RUNNING TASK {sub_task}")
+
+            if sub == 'Test':
+                ph.test_logger()
                 continue
-        print(f"{sub}: Data Loaded")
 
-        # if wavelet
-            # run wavelet spectrograms
-            # options: epoch, t, name stuff
-            # output - tfr
-                # option - plot
-        if sub_task == 'wavelet':
-            print("Running Wavelet")
             try:
-                ph.run_wavelet_spec(layout, sub, good, epochs, plot=True)
-                
-            except Exception as e:
-                if opt["Debug"]:
-                    raise e
-                else:
-                    logging.error(f"\n\n\nSub: {sub}, Task: {sub_task}\n\tError: {e}")
+                if sub_task == 'line':
+                    ph.line_filter_wrapper(layout, sub)
                     continue
 
-        # if multitaper
-            # run multitaper spectrogram
-            # options: epoch, t, name stuff
-            # output - tfr
-                # option - plot
-        if sub_task == 'multitaper':
-            print("Running multitaper")
-            try:
-                ph.run_multitaper_spec(layout, sub, good, epochs, plot=True)
+                good = ph.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=False)
+
+                if sub_task == 'wavelet':
+                    ph.run_wavelet_spec(layout, sub, good, epochs, plot=True)
+
+                elif sub_task == 'multitaper':
+                    ph.run_multitaper_spec(layout, sub, good, epochs, plot=True)
+
+                elif sub_task == 'gamma':
+                    ph.run_gamma_perm(layout, sub, good, epochs)
+
+                else:
+                    msg = f"Unknown task specified: {sub_task}"
+                    logging.warning(msg)
+                    if debug:
+                        raise ValueError(msg)
+
             except Exception as e:
-                if opt["Debug"]:
+                tb = traceback.format_exc()
+                logging.error(f"\n\n\nSub: {sub}, Task: {sub_task}\n\tError: {e}\n\tTraceback:\n{tb}")
+                if debug:
                     raise e
                 else:
-                    logging.error(f"\n\n\nSub: {sub}, Task: {sub_task}\n\tError: {e}")
                     continue
 
-        # gamma perm
-        if sub_task == 'gamma':
-            print("Running Gamma")
-            try:
-                ph.run_gamma_perm(layout, sub, good, epochs)
-            except Exception as e:
-                if opt["Debug"]:
-                    raise e
-                else:
-                    logging.error(f"\n\n\nSub: {sub}, Task: {sub_task}\n\tError: {e}")
-                    continue
 
+def main():
+    args = parse_args()
+    setup_logging(args.debug)
+
+    layout = get_data("PictureNaming", root=config.LAB_root)
+
+    subjects = get_subject_list(layout, args.subjects)
+    task_list = args.tasks.split(',')
+
+    opt = {
+        "Debug": args.debug,
+        "General": args.general,
+        "Subjects": {sub: task_list for sub in subjects}
+    }
+
+    if config.env_var is None:
+        logging.info(f"Running Preprocessing with options: {opt}")
+
+    epochs = get_epoch_config(opt["General"])
+
+    run_preprocessing(layout, subjects, task_list, epochs, opt["Debug"])
+
+
+if __name__ == "__main__":
+    main()
