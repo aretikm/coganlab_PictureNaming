@@ -142,7 +142,7 @@ def zip_epochs(epochs):
             except IndexError:
                 cond = "resp"
             names.append(cond)
-    logging.debug(f"Epochs: {epochs}, Times: {times}, Conds: {names}")
+    logging.debug(f"Epochs: {epochs}, Times: {t_s}, Conds: {names}")
     out = zip(epochs, t_s, names)
     return out
 
