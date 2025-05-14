@@ -24,11 +24,16 @@ def setup_logging(debug):
     os.makedirs(logs_dir, exist_ok=True)
     log_path = os.path.join(logs_dir, "preproc.log")
     lev = logging.DEBUG if debug else logging.INFO
-    logging.basicConfig(
-        filename=log_path,
-        level=lev,
-        format='%(asctime)s - %(levelname)s - %(message)s'
-    )
+    # Remove all handlers associated with the root logger object
+    for handler in logging.root.handlers[:]:
+        logging.root.removeHandler(handler)
+
+    file_handler = logging.FileHandler(log_path)
+    file_handler.setLevel(lev)
+    formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
+    file_handler.setFormatter(formatter)
+    logging.getLogger().addHandler(file_handler)
+    logging.getLogger().setLevel(lev)
 
 
 def get_subject_list(layout, allowed_subjects=None):
