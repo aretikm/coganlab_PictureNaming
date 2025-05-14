@@ -15,16 +15,25 @@ def parse_args():
     parser.add_argument('--tasks', type=str, help='Comma-separated list of tasks (options: line, wavelet, multitaper, gamma)')
     parser.add_argument('--debug', type=int, choices=[0, 1], default=0)
     parser.add_argument('--general', type=int, choices=[0, 1], default=0)
+    parser.add_argument('--plot', type=int, choices=[0, 1], default=0)
     return parser.parse_args()
 
 
 def setup_logging(debug):
+    logs_dir = os.path.join(os.path.dirname(__file__), "logs")
+    os.makedirs(logs_dir, exist_ok=True)
+    log_path = os.path.join(logs_dir, "preproc.log")
     lev = logging.DEBUG if debug else logging.INFO
-    logging.basicConfig(
-        filename="preproc.log",
-        level=lev,
-        format='%(asctime)s - %(levelname)s - %(message)s'
-    )
+    # Remove all handlers associated with the root logger object
+    for handler in logging.root.handlers[:]:
+        logging.root.removeHandler(handler)
+
+    file_handler = logging.FileHandler(log_path)
+    file_handler.setLevel(lev)
+    formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
+    file_handler.setFormatter(formatter)
+    logging.getLogger().addHandler(file_handler)
+    logging.getLogger().setLevel(lev)
 
 
 def get_subject_list(layout, allowed_subjects=None):
@@ -52,7 +61,7 @@ def get_epoch_config(general_mode):
         return epochs
 
 
-def run_preprocessing(layout, subjects, task_list, epochs, debug):
+def run_preprocessing(layout, subjects, task_list, epochs, debug, plot_in):
     for sub in subjects:
         if config.env_var is not None and int(sub[1:]) != int(config.env_var):
             continue
@@ -74,10 +83,10 @@ def run_preprocessing(layout, subjects, task_list, epochs, debug):
                 good = ph.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=False)
 
                 if sub_task == 'wavelet':
-                    ph.run_wavelet_spec(layout, sub, good, epochs, plot=True)
+                    ph.run_wavelet_spec(layout, sub, good, epochs, plot=plot_in)
 
                 elif sub_task == 'multitaper':
-                    ph.run_multitaper_spec(layout, sub, good, epochs, plot=True)
+                    ph.run_multitaper_spec(layout, sub, good, epochs, plot=plot_in)
 
                 elif sub_task == 'gamma':
                     ph.run_gamma_perm(layout, sub, good, epochs)
@@ -109,6 +118,7 @@ def main():
     opt = {
         "Debug": args.debug,
         "General": args.general,
+        "Plot": args.plot,
         "Subjects": {sub: task_list for sub in subjects}
     }
 
@@ -117,7 +127,7 @@ def main():
 
     epochs = get_epoch_config(opt["General"])
 
-    run_preprocessing(layout, subjects, task_list, epochs, opt["Debug"])
+    run_preprocessing(layout, subjects, task_list, epochs, opt["Debug"], opt["Plot"])
 
 
 if __name__ == "__main__":
