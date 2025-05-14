@@ -53,7 +53,6 @@ def get_epoch_config(general_mode):
             list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound'],
                                        ['JustListen', 'ListenSpeak'])))
         )
-        # Overriding for a simplified case (can be removed later)
         # epochs = "Stimulus/image/text"
         # ep = ph.zip_epochs(epochs)
         # for e, t, name in ep:
