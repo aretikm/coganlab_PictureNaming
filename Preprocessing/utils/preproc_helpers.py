@@ -145,6 +145,17 @@ def zip_epochs(epochs):
     return zip(out_epochs, t_s, names)
 
 
+def plot_specs(layout, sub, ep):
+    '''Wrapper function to plot spectrograms without rerunning multitaper and wavelet.
+    Can add param to plot only one or the other later.
+    '''
+    epochs = zip_epochs(ep)
+    epoch, t, names = zip(*epochs) #unzips into epoch, t, and name
+    plot_chans(layout, sub, conds=names, spec_type='wavelet')
+    plot_chans(layout, sub, conds=names, spec_type='multitaper')
+
+
+
 def plot_chans(layout, sub, conds, spec_type, njobs: int = -1):
     '''Plots channel grids
 
@@ -229,6 +240,7 @@ def run_wavelet_spec(layout, sub, good, ep, plot, njobs: int = -1):
         mne.time_frequency.write_tfrs(filename, spec_a, overwrite=True)
 
     if plot:
+        epochs = zip_epochs(ep)
         epoch, t, names = zip(*epochs) #unzips into epoch, t, and name
         check = plot_chans(layout, sub, conds=names, spec_type='wavelet')
 
@@ -285,6 +297,7 @@ def run_multitaper_spec(layout, sub, good, ep, plot, njobs: int = -1):
         mne.time_frequency.write_tfrs(filename, spectra, overwrite=True)
     
     if plot:
+        epochs = zip_epochs(ep)
         epoch, t, names = zip(*epochs) #unzips into epoch, t, and name
         check = plot_chans(layout, sub, conds=names, spec_type='multitaper')
 

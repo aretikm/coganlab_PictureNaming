@@ -91,6 +91,9 @@ def run_preprocessing(layout, subjects, task_list, epochs, debug, plot_in):
                 elif sub_task == 'gamma':
                     ph.run_gamma_perm(layout, sub, good, epochs)
 
+                elif sub_task == 'plot_spec':
+                    ph.plot_specs(layout, sub, epochs)
+
                 else:
                     msg = f"Unknown task specified: {sub_task}"
                     logging.warning(msg)
