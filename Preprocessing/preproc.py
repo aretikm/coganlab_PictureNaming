@@ -45,9 +45,9 @@ def get_subject_list(layout, allowed_subjects=None):
 
 
 def get_epoch_config(general_mode):
-    if general_mode:
+    if general_mode == 0:
         return ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
-    else:
+    elif general_mode == 1:
         epochs = tuple(
             ["StartCue", "Response", "GoCue"] +
             list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound'],
@@ -58,7 +58,8 @@ def get_epoch_config(general_mode):
         # for e, t, name in ep:
         #     print(f"E: {e}, t: {t}, name: {name}")
         return epochs
-
+    elif general_mode == 2: # VISUAL - COMBINING IMAGE AND TEXT
+        return ('StartCue', 'visual')
 
 def run_preprocessing(layout, subjects, task_list, epochs, debug, plot_in):
     for sub in subjects:
