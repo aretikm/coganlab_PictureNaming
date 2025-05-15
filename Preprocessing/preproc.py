@@ -99,6 +99,7 @@ def run_preprocessing(layout, subjects, task_list, epochs, debug, plot_in):
                     logging.warning(msg)
                     if debug:
                         raise ValueError(msg)
+                logging.info(f"SUB {sub} TASK {sub_task} DONE")
 
             except Exception as e:
                 tb = traceback.format_exc()
