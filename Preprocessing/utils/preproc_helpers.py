@@ -244,8 +244,6 @@ def run_wavelet_spec(layout, sub, good, ep, plot, njobs: int = -1):
         epoch, t, names = zip(*epochs) #unzips into epoch, t, and name
         check = plot_chans(layout, sub, conds=names, spec_type='wavelet')
 
-    logging.info(f"Sub {sub} wavelets done")
-
 
 def run_multitaper_spec(layout, sub, good, ep, plot, njobs: int = -1):
     '''Creates multitaper spectrogram trf files and plots (optional)
@@ -300,8 +298,6 @@ def run_multitaper_spec(layout, sub, good, ep, plot, njobs: int = -1):
         epochs = zip_epochs(ep)
         epoch, t, names = zip(*epochs) #unzips into epoch, t, and name
         check = plot_chans(layout, sub, conds=names, spec_type='multitaper')
-
-    logging.info(f"Sub {sub} multitaper done")
 
 
 def run_gamma_perm(layout, sub, good, ep, plot: bool = False, njobs: int = -1):
@@ -371,7 +367,6 @@ def run_gamma_perm(layout, sub, good, ep, plot: bool = False, njobs: int = -1):
     
     base.save(save_dir + f"/base-epo.fif", overwrite=True)
 
-    logging.info(f"Sub {sub} gamma perm done")
     del data
 
 
