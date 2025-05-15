@@ -23,7 +23,11 @@ layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
 
 sub = ['D0076']
+## LOAD DATA AND DO CHANNEL OUTLIER REMOVAL
+good = ph.load_data_wrapper(layout, sub, 'clean', 0, 1)
+update(good, layout, "channel outlier removal marked")
 
+print("pause")
 filename = os.path.join(layout.root, 'derivatives', 'spec', 'wavelet', sub, f'{"resp"}-tfr.h5')
 spec = mne.time_frequency.read_tfrs(filename)
 info_file = os.path.join(layout.root, spec.info['subject_info']['files'][0])
