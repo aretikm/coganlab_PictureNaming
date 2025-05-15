@@ -152,7 +152,7 @@ def plot_specs(layout, sub, ep):
     epochs = zip_epochs(ep)
     epoch, t, names = zip(*epochs) #unzips into epoch, t, and name
     plot_chans(layout, sub, conds=names, spec_type='wavelet')
-    plot_chans(layout, sub, conds=names, spec_type='multitaper')
+    #plot_chans(layout, sub, conds=names, spec_type='multitaper')
 
 
 
