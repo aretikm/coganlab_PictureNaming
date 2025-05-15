@@ -177,7 +177,7 @@ def plot_chans(layout, sub, conds, spec_type, njobs: int = -1):
         spec.info.update(bads=[b for b in all_bad if b in spec.ch_names])
 
         if spec_type == 'wavelet':
-            figs = chan_grid(spec, size=(20,1),
+            figs = chan_grid(spec, size=(20,10),
                              vlim=(-2, 2), cmap=parula_map,
                              show=False, yscale="log")
         elif spec_type == 'multitaper':
