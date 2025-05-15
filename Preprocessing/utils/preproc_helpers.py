@@ -128,7 +128,10 @@ def zip_epochs(epochs):
             # Maybe split later
             cond = f"stim_{epoch}"
             cond += "_JL" if "JustListen" in epoch else "_LS"
-            out_epochs.append(list(['Stimulus/image', 'Stimulus/text'])) # FIX LATER TO BE LS OR JL IF WORKS
+            if "JustListen" in epoch:
+                out_epochs.append(list(['Stimulus/image/JustListen', 'Stimulus/text/JustListen']))
+            else:
+                out_epochs.append(list(['Stimulus/image/ListenSpeak', 'Stimulus/text/ListenSpeak']))            
             t_s.append((0, 1))
             names.append(cond)
         elif "Stimulus" in epoch:
