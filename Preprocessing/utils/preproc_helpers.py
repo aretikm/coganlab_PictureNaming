@@ -108,43 +108,38 @@ def load_data_wrapper(layout, sub, deriv, car, mark_chans):
 
 
 def zip_epochs(epochs):
-    '''Creates a zip object (iterator of tuples) in the format
-    of epoch, times, and names
-    '''
-    t_s = []
-    names = []
+    """
+    Returns a zip object of (epoch, times, name) tuples.
+    'visual' is split into 'Stimulus/image' and 'Stimulus/text' with appropriate names.
+    """
+    special_cases = {
+        'StartCue': {'times': (-1, 0.5), 'name': 'start'},
+        'GoCue':       {'times': (-1, 2), 'name': 'go'},
+        'Response':     {'times': (-1, 2), 'name': 'resp'},
+    }
+    out_epochs, t_s, names = [], [], []
     for epoch in epochs:
-        if "Start" in epoch:
-            t_s.append((-1, 0.5))
-            names.append("start")
+        if epoch in special_cases:
+            case = special_cases[epoch]
+            out_epochs.append(epoch)
+            t_s.append(case['times'])
+            names.append(case['name'])
+        elif epoch == 'visual':
+            # Maybe split later
+            cond = f"stim_{epoch}"
+            cond += "_JL" if "JustListen" in epoch else "_LS"
+            out_epochs.append(list(['Stimulus/image', 'Stimulus/text'])) # FIX LATER TO BE LS OR JL IF WORKS
+            t_s.append((0, 1))
+            names.append(cond)
         elif "Stimulus" in epoch:
             n = epoch.split('/')[1]
-            cond = "stim_" + n
-            if "JustListen" in epoch:
-                cond += "_JL"
-            else:
-                cond += "_LS"
-            t_s.append((-0.5, 1.5)) # Stim is 1 second long
+            cond = f"stim_{n}"
+            cond += "_JL" if "JustListen" in epoch else "_LS"
+            out_epochs.append(epoch)
+            t_s.append((-0.5, 1.5))
             names.append(cond)
-        elif "Go" in epoch:
-            t_s.append((-1, 2))
-            try:
-                n = epoch.split('/')[2]
-                cond = "go_" + n
-            except IndexError:
-                cond = "go"
-            names.append(cond)
-        elif "Response" in epoch:
-            t_s.append((-1, 2))
-            try:
-                n = epoch.split('/')[1]
-                cond = "resp_" + n
-            except IndexError:
-                cond = "resp"
-            names.append(cond)
-    logging.debug(f"Epochs: {epochs}, Times: {t_s}, Conds: {names}")
-    out = zip(epochs, t_s, names)
-    return out
+    print(f"Epochs: {out_epochs}, Times: {t_s}, Conds: {names}")
+    return zip(out_epochs, t_s, names)
 
 
 def plot_chans(layout, sub, conds, spec_type, njobs: int = -1):
