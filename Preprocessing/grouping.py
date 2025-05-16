@@ -50,9 +50,9 @@ if not debug:
             data_orig = group.load_stats(layout, 'mask', "resp")
             data, _, chans_idx = group.sort_onsets(data_orig, time_range=(-0.5, 0))
             data_epo = group.load_stats(layout, 'zscore', 'resp')
-        elif cond == 'post_resp': # 0 to 1.5 seconds after resp onset - CHANGING TO 0.5
+        elif cond == 'post_resp': # 0 to 1.5 seconds after resp onset - CHANGING TO 0.5 # CHANGING TO -0.5 to 0.5
             data_orig = group.load_stats(layout, 'mask', 'resp')
-            data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 0.5))
+            data, _, chans_idx = group.sort_onsets(data_orig, time_range=(-0.5, 0.5))
             data_epo = group.load_stats(layout, 'zscore', 'resp')
         elif cond == 'post_resp2': # 0 to 0.5 s
             data_orig = group.load_stats(layout, 'mask', 'resp')

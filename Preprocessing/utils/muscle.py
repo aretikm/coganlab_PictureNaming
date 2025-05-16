@@ -6,9 +6,9 @@ import os
 import matplotlib.pyplot as plt
 from bids import BIDSLayout 
 
-import utils.group as group
-import utils.config as config
-import utils.preproc_helpers as ph
+import group as group
+import config as config
+import preproc_helpers as ph
 
 from ieeg.io import get_data
 
@@ -22,13 +22,12 @@ print(PN_path)
 layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
 
-sub = ['D0076']
+sub = 'D0125'
 ## LOAD DATA AND DO CHANNEL OUTLIER REMOVAL
 good = ph.load_data_wrapper(layout, sub, 'clean', 0, 1)
-update(good, layout, "channel outlier removal marked")
+update(good, layout, "outlier_removal")
 
-print("pause")
-filename = os.path.join(layout.root, 'derivatives', 'spec', 'wavelet', sub, f'{"resp"}-tfr.h5')
+filename = os.path.join(layout.root, 'derivatives', 'spec', 'wavelet', sub, f'resp-tfr.h5')
 spec = mne.time_frequency.read_tfrs(filename)
 info_file = os.path.join(layout.root, spec.info['subject_info']['files'][0])
 all_bad = get_bad_chans(info_file)
@@ -38,9 +37,9 @@ figs = chan_grid(spec, size=(20, 10),
                     vlim=(-2, 2),
                     cmap=parula_map, show=True, yscale="log")
 
-fig_path = os.path.join(layout.root, 'derivatives', 'spec', 'wavelet', sub, 'figs')
-if not os.path.exists(fig_path):
-    os.makedirs(fig_path)
+# fig_path = os.path.join(layout.root, 'derivatives', 'spec', 'wavelet', sub, 'figs')
+# if not os.path.exists(fig_path):
+#     os.makedirs(fig_path)
 
 
 update(spec, layout, "muscle")
