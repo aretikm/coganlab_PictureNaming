@@ -14,8 +14,8 @@ mne.viz.set_3d_backend('pyvistaqt')
 from itertools import product
 # for running many conds
 plot_onsets = False
-plot_brains = False
-plot_traces = True
+plot_brains = True
+plot_traces = False
 check_half_subs = False
 debug = False
 print_lengths = True
@@ -50,7 +50,7 @@ if not debug:
             data_orig = group.load_stats(layout, 'mask', "resp")
             data, _, chans_idx = group.sort_onsets(data_orig, time_range=(-0.5, 0))
             data_epo = group.load_stats(layout, 'zscore', 'resp')
-        elif cond == 'post_resp': # 0 to 1.5 seconds after resp onset - CHANGING TO 0.5 # CHANGING TO -0.5 to 0.5
+        elif cond == 'post_resp': # 0 to 1.5 seconds after resp onset - CHANGING TO 0.5
             data_orig = group.load_stats(layout, 'mask', 'resp')
             data, _, chans_idx = group.sort_onsets(data_orig, time_range=(-0.5, 0.5))
             data_epo = group.load_stats(layout, 'zscore', 'resp')
@@ -70,12 +70,12 @@ if not debug:
         elif cond == "post_image": # 1 second after stimulus onset - JL condition
             # all images shown for 1 second
             data_orig = group.load_stats(layout, 'mask', 'stim_image_LS')
-            data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 1))
+            data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0,0.55)) # changing to match timing for sound
             data_epo = group.load_stats(layout, 'zscore', 'stim_image_LS')
         elif cond == "post_text": # 1 second after stimulus onset - JL condition
             # all text stim displayed for 1 second
-            data_orig = group.load_stats(layout, 'mask', 'stim_text_LS')
-            data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 1))
+            data_orig = group.load_stats(layout, 'mask', 'stim_text_LS') 
+            data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 0.55)) # changing to match timing for sound
             data_epo = group.load_stats(layout, 'zscore', 'stim_text_LS')
         else:
             data_orig = group.load_stats(layout, 'mask', cond)
@@ -229,14 +229,14 @@ if plot_brains:
     # group.save_brain_plots(layout, fig, 'sensory_visual')
 
     # #################### MOTOR ##########################
-    # fig = group.plot_brain(data_orig, motor_sound, group.get_color("sound"))
-    # group.save_brain_plots(layout, fig, 'motor_sound')
+    fig = group.plot_brain(data_orig, motor_sound, group.get_color("sound"))
+    group.save_brain_plots(layout, fig, 'motor_sound')
 
-    # fig = group.plot_brain(data_orig, motor_image, group.get_color("image"))
-    # group.save_brain_plots(layout, fig, 'motor_image')
+    fig = group.plot_brain(data_orig, motor_image, group.get_color("image"))
+    group.save_brain_plots(layout, fig, 'motor_image')
 
-    # fig = group.plot_brain(data_orig, motor_text, group.get_color("text"))
-    # group.save_brain_plots(layout, fig, 'motor_text')
+    fig = group.plot_brain(data_orig, motor_text, group.get_color("text"))
+    group.save_brain_plots(layout, fig, 'motor_text')
 
     # shorter time windows
     # fig = group.plot_brain(data_orig, motor_sound_short, group.get_color("sound"))
@@ -266,8 +266,8 @@ if plot_brains:
     # fig = group.plot_brain(data_orig, motor_visual_AND, group.get_color("visual"))
     # group.save_brain_plots(layout, fig, 'motor_visual_AND')
 
-    # fig = group.plot_brain(data_orig, motor_and, group.get_color('motor'))
-    # group.save_brain_plots(layout, fig, 'motor_and')
+    fig = group.plot_brain(data_orig, motor_and, group.get_color('motor'))
+    group.save_brain_plots(layout, fig, 'motor_and')
 
     # fig = group.plot_brain(data_orig, motor_sound_uniq, group.get_color('sound'))
     # group.plot_brain(data_orig, motor_visual_uniq, group.get_color('visual'), fig=fig)

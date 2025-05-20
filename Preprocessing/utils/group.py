@@ -568,3 +568,39 @@ def save_wave(layout, fig, cond):
     cond_path = os.path.join(save_dir, f"{cond}_trace.png")
     fig.savefig(cond_path, bbox_inches='tight')
 
+
+def chs2atlas(chans_all):
+    ''' Convert channel names to atlas names (Adapted from Baishen)
+    Args:
+        chans_all (list?): list of channel names
+    '''
+    import pandas as pd
+    from ieeg.viz.mri import subject_to_info, gen_labels
+    import os
+
+    subjs_s, chans = format_chans(chans_all)
+    print(subjs_s, chans)
+    ch_labels = dict()
+    for sub in subjs_s:
+        info_i = subject_to_info(sub)
+        ch_labels_k = gen_labels(info_i, sub, atlas='.BN_atlas') # not all my patients have this
+        for key, value in ch_labels_k.items():
+            ch_labels[f'{sub}-{key}'] = value
+
+    df = pd.read_csv('C:\\Users\\akm87.DHE\\Documents\\github\\coganlab_PictureNaming\\Preprocessing\\utils\\atlas.csv')
+    mapping_dict = {}
+    for index, row in df.iterrows():
+        key = str(row['Anatomical and modified Cyto-architectonic descriptions']).split(',')[0]
+        value = str(row['Left and Right Hemisphere']).split('_')[0]
+        mapping_dict[key] = value
+    mapping_dict['TE1.0/TE1.2'] = 'STG'
+    ch_labels_roi = dict()
+    ch_labels_clean = dict()
+    for key, value in ch_labels.items():
+        if key in chans_all:
+            ch_labels_clean[key]=value
+            try:
+                ch_labels_roi[key] = mapping_dict[value.split("_")[0]]
+            except KeyError as e:
+                ch_labels_roi[key] = 'unknown'
+    return ch_labels_roi,ch_labels_clean
