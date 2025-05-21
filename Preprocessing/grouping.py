@@ -30,9 +30,10 @@ e, t, names = zip(*ep)
 
 conds = list(names)
 conds.append("pre_resp")
-conds.append("post_aud")
-conds.append("post_image")
-conds.append("post_text")
+# by default, aud, image, and text are all calculated from 0 to 0.5s, so removing these below for now.
+# conds.append("post_aud")
+# conds.append("post_image")
+# conds.append("post_text")
 conds.append("post_go")
 conds.append("post_resp")
 
@@ -52,7 +53,7 @@ if not debug:
             data_epo = group.load_stats(layout, 'zscore', 'resp')
         elif cond == 'post_resp': # 0 to 1.5 seconds after resp onset - CHANGING TO 0.5
             data_orig = group.load_stats(layout, 'mask', 'resp')
-            data, _, chans_idx = group.sort_onsets(data_orig, time_range=(-0.5, 0.5))
+            data, _, chans_idx = group.sort_onsets(data_orig, time_range=(-0.5, 0.5)) # LEYAO'S PAPER USED 0-0.5s
             data_epo = group.load_stats(layout, 'zscore', 'resp')
         elif cond == 'post_resp2': # 0 to 0.5 s
             data_orig = group.load_stats(layout, 'mask', 'resp')
@@ -136,7 +137,7 @@ print(f"difference in number of electrodes:\nstim_image: &: {len(stim_image)} |:
 print(f"difference in number of electrodes:\nstim_text: &: {len(stim_text)} |: {len(sig['stim_text_JL'] | sig['stim_text_LS'])}")
 
 ######## ALL ELECS ####################
-all_elecs = sig['resp'] | sig['go'] | sig['stim_image_JL'] | sig['stim_image_LS'] | sig['stim_sound_JL'] | sig['stim_sound_LS'] | sig['stim_text_JL'] | sig['stim_text_LS'] 
+#all_elecs = sig['resp'] | sig['go'] | sig['stim_image_JL'] | sig['stim_image_LS'] | sig['stim_sound_JL'] | sig['stim_sound_LS'] | sig['stim_text_JL'] | sig['stim_text_LS'] 
 
 #################### SENSORY ##########################
 sensory_sound = stim_sound - sound_SM
@@ -363,8 +364,15 @@ if plot_traces:
 
 
 ##############################################################################################
+###########################    AVG HG plotted on brain   #####################################
+##############################################################################################
+
+
+
+##############################################################################################
 #####################    Split subs in half to check subs   ##################################
 ##############################################################################################
+
 if check_half_subs:
     half = int(len(subs) / 2)
     print(f"Going to Half: {half}")
