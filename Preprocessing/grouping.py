@@ -14,11 +14,12 @@ mne.viz.set_3d_backend('pyvistaqt')
 from itertools import product
 # for running many conds
 plot_onsets = False
-plot_brains = True
+plot_brains = False
 plot_traces = False
 check_half_subs = False
 debug = False
 print_lengths = True
+plot_avg_HG_on_brain = True
 
 sig = {} # holds the set of significant electrode indices
 epo = {} # holds the epoch data for plotting the waveform
@@ -114,12 +115,20 @@ if print_lengths:
 ##############################################################################################
 ##############################################################################################
 
+######## ALL STIMS #################### SHOULD THESE BE & OR |? changed all to OR but changing back to AND
+stim_sound = sig['stim_sound_JL'] & sig['stim_sound_LS']
+stim_image = sig['stim_image_JL'] & sig['stim_image_LS'
+stim_text = sig['stim_text_JL'] & sig['stim_text_LS']
+print(f"difference in number of electrodes:\nstim_sound: &: {len(stim_sound)} |: {len(sig['stim_sound_JL'] | sig['stim_sound_LS'])}")
+print(f"difference in number of electrodes:\nstim_image: &: {len(stim_image)} |: {len(sig['stim_image_JL'] | sig['stim_image_LS'])}")
+print(f"difference in number of electrodes:\nstim_text: &: {len(stim_text)} |: {len(sig['stim_text_JL'] | sig['stim_text_LS'])}")
+
 #################### SENSORIMOTOR ##########################
 pre_artic = sig['post_go'] & sig['pre_resp'] # pre articulation. period after go cue and before response onset
-sound_SM = sig['post_aud'] & pre_artic # sound sensorimotor
-image_SM = sig['post_image'] & pre_artic # image sensorimotor
-text_SM = sig['post_text'] & pre_artic # text sensorimotor
-visual_SM = pre_artic & (sig['post_image'] | sig['post_text'] ) # visual SM where visual is text OR image
+sound_SM = stim_sound & pre_artic # sound sensorimotor
+image_SM = stim_image & pre_artic # image sensorimotor
+text_SM = stim_text & pre_artic # text sensorimotor
+visual_SM = pre_artic & (stim_image | stim_text) # visual SM where visual is text OR image
 
 # UNIQUES: electrodes unique to specific modality
 sound_SM_uniq = sound_SM.difference(image_SM, text_SM)
@@ -127,14 +136,6 @@ image_SM_uniq = image_SM.difference(sound_SM, text_SM)
 text_SM_uniq = text_SM.difference(sound_SM, image_SM)
 
 sensorimotor_all_conds = sound_SM & image_SM & text_SM
-
-######## ALL STIMS #################### SHOULD THESE BE & OR |? changed all to OR but changing back to AND
-stim_sound = sig['stim_sound_JL'] & sig['stim_sound_LS']
-stim_image = sig['stim_image_JL'] & sig['stim_image_LS']
-stim_text = sig['stim_text_JL'] & sig['stim_text_LS']
-print(f"difference in number of electrodes:\nstim_sound: &: {len(stim_sound)} |: {len(sig['stim_sound_JL'] | sig['stim_sound_LS'])}")
-print(f"difference in number of electrodes:\nstim_image: &: {len(stim_image)} |: {len(sig['stim_image_JL'] | sig['stim_image_LS'])}")
-print(f"difference in number of electrodes:\nstim_text: &: {len(stim_text)} |: {len(sig['stim_text_JL'] | sig['stim_text_LS'])}")
 
 ######## ALL ELECS ####################
 #all_elecs = sig['resp'] | sig['go'] | sig['stim_image_JL'] | sig['stim_image_LS'] | sig['stim_sound_JL'] | sig['stim_sound_LS'] | sig['stim_text_JL'] | sig['stim_text_LS'] 
@@ -366,7 +367,10 @@ if plot_traces:
 ##############################################################################################
 ###########################    AVG HG plotted on brain   #####################################
 ##############################################################################################
+if plot_avg_HG_on_brain:
+    all_z_score = [] # global min/max for z-score across all relevant electrodes/tasks
 
+    
 
 
 ##############################################################################################
