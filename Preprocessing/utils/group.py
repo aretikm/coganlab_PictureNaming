@@ -190,6 +190,9 @@ def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):
             case "zscore":
                 sub_data_epo = sub_dataset._data
                 sub_data = np.mean(sub_data_epo, axis=0)
+                for dat in sub_data:
+                    if np.isnan(dat).any():
+                        logging.info(f"NaN in data for {sub} {cond}")
                 sub_chans = sub_dataset.ch_names
                 if i == 0:
                     times = sub_dataset.times
@@ -604,3 +607,80 @@ def chs2atlas(chans_all):
             except KeyError as e:
                 ch_labels_roi[key] = 'unknown'
     return ch_labels_roi,ch_labels_clean
+
+
+def spatial_dynamics(layout, sig, epo, sig_conds, epo_conds, pre_artic_window):
+    '''Get spatial dynamics for conditions in conds, then plot on brains
+
+    Args:
+        layout (BIDSLayout): BIDSLayout object
+        sig (LabeledArray): significant channels
+        epo (LabeledArray): z-scored data
+        conds (list): list of conditions to plot
+        pre_artic_window (tuple): time window to use for plotting
+    '''
+    import numpy as np
+    from ieeg.viz.mri import plot_on_average
+    for i in range(0, len(sig_conds)):
+        zscore_epo = epo[epo_conds[i]]
+        sig_idx = sig[sig_conds[i]]
+        times = np.array([float(t) for t in zscore_epo.labels[1]])
+        wind = np.where((times >= pre_artic_window[0]) & (times <= pre_artic_window[1]))[0]
+
+
+        all_z_scores = []
+        zscore_mapping = {}
+        electrode_colors = []
+        # extract z-scores for significant channels
+        for idx in sig_idx:
+            z_val = np.mean(zscore_epo.__array__()[idx, wind])
+            if not np.isnan(z_val):
+                all_z_scores.append(z_val)
+            else:
+                #logging.append("NaN zscore for channel {}, idx: {}".format(zscore_epo.labels[0][idx], idx))
+                print("NaN zscore for channel {}, idx: {}".format(zscore_epo.labels[0][idx], idx))
+        
+        min_z = np.min(all_z_scores)
+        max_z = np.max(all_z_scores)
+
+        import matplotlib.pyplot as plt # Import for colormaps
+        import matplotlib.colors as mcolors # Import for normalization
+        colors = [(0.7, 0.7, 0.7), (0.5, 0.2, 0.7), (0.2, 0.1, 0.3)] # Light Grey -> Medium Purple -> Dark Purple
+        cmap_name = 'CustomPurpleGradient'
+        custom_cmap = mcolors.LinearSegmentedColormap.from_list(cmap_name, colors)
+        
+        norm = mcolors.Normalize(vmin=min_z, vmax=max_z)
+        #scalar_map = plt.cm.ScalarMappable(norm=norm, cmap=custom_cmap)
+        scalar_map = plt.cm.ScalarMappable(norm=norm, cmap=plt.cm.Blues)
+
+        for idx in sig_idx:
+            lab = zscore_epo.labels[0][idx]
+            z_val = np.mean(zscore_epo.__array__()[idx, wind])
+            if not np.isnan(z_val):
+                zscore_mapping[lab] = z_val
+                electrode_colors.append(scalar_map.to_rgba(z_val)[0:3])
+            else:
+                #logging.append("NaN zscore for channel {}, idx: {}".format(zscore_epo.labels[0][idx], idx))
+                print("NaN zscore for channel {}, idx: {}".format(zscore_epo.labels[0][idx], idx))
+
+        # Get the list of all electrode IDs from the significant set (original labels)
+        og_labels = [zscore_epo.labels[0][idx] for idx in sig_idx]
+        
+        # Format these labels for plot_on_average using your `format_chans`
+        #    This also reorders and filters based on your `replace_value` and 'D00107' exclusion
+        subs, chans = format_chans(og_labels)
+
+        brain_fig = plot_on_average(subs, picks=chans, hemi='both', color=electrode_colors,
+                                          size=0.25, transparency=0.3)
+        name = sig_conds[i] + "_avg_HG"
+        save_brain_plots(layout, brain_fig, name)
+        
+
+        
+
+
+
+        
+
+
+

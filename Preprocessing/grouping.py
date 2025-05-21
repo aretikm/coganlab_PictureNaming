@@ -85,7 +85,7 @@ if not debug:
             data_epo = group.load_stats(layout, 'zscore', cond)
         
         sig[cond] = chans_idx
-        epo[cond] = data_epo
+        epo[cond] = data_epo # some epoch data has NaNs??
 
         if plot_onsets:
             logging.info(f"Plotting sorted onsets for {cond}")
@@ -117,8 +117,11 @@ if print_lengths:
 
 ######## ALL STIMS #################### SHOULD THESE BE & OR |? changed all to OR but changing back to AND
 stim_sound = sig['stim_sound_JL'] & sig['stim_sound_LS']
-stim_image = sig['stim_image_JL'] & sig['stim_image_LS'
+stim_image = sig['stim_image_JL'] & sig['stim_image_LS']
 stim_text = sig['stim_text_JL'] & sig['stim_text_LS']
+sig['stim_sound'] = stim_sound
+sig['stim_image'] = stim_image
+sig['stim_text'] = stim_text
 print(f"difference in number of electrodes:\nstim_sound: &: {len(stim_sound)} |: {len(sig['stim_sound_JL'] | sig['stim_sound_LS'])}")
 print(f"difference in number of electrodes:\nstim_image: &: {len(stim_image)} |: {len(sig['stim_image_JL'] | sig['stim_image_LS'])}")
 print(f"difference in number of electrodes:\nstim_text: &: {len(stim_text)} |: {len(sig['stim_text_JL'] | sig['stim_text_LS'])}")
@@ -128,6 +131,9 @@ pre_artic = sig['post_go'] & sig['pre_resp'] # pre articulation. period after go
 sound_SM = stim_sound & pre_artic # sound sensorimotor
 image_SM = stim_image & pre_artic # image sensorimotor
 text_SM = stim_text & pre_artic # text sensorimotor
+sig['sound_SM'] = sound_SM
+sig['image_SM'] = image_SM
+sig['text_SM'] = text_SM
 visual_SM = pre_artic & (stim_image | stim_text) # visual SM where visual is text OR image
 
 # UNIQUES: electrodes unique to specific modality
@@ -368,9 +374,8 @@ if plot_traces:
 ###########################    AVG HG plotted on brain   #####################################
 ##############################################################################################
 if plot_avg_HG_on_brain:
-    all_z_score = [] # global min/max for z-score across all relevant electrodes/tasks
-
-    
+    # group.spatial_dynamics(layout,sig,epo,sig_conds=['sound_SM', 'image_SM', 'text_SM'],epo_conds=['stim_sound_LS', 'stim_image_LS', 'stim_text_LS'],pre_artic_window=(-0.5,0))
+    group.spatial_dynamics(layout,sig,epo,sig_conds=['sound_SM', 'image_SM', 'text_SM'],epo_conds=['resp', 'resp', 'resp'],pre_artic_window=(-0.5,0))
 
 
 ##############################################################################################
