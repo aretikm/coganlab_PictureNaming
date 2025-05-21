@@ -352,11 +352,12 @@ def run_gamma_perm(layout, sub, good, ep, plot: bool = False, njobs: int = -1):
 
         power = scaling.rescale(epoch, base, 'mean', copy=True).crop(*t)
         z_score = scaling.rescale(epoch, base, 'zscore', copy=True).crop(*t) 
+        percent = scaling.rescale(epoch, base, 'percent', copy=True).crop(*t)
 
         # calculate the p-value
         p_vals = mne.EvokedArray(p_act, epoch_mask.info, tmin=t[0])
 
-        data.append((name, epoch_mask.copy(), power.copy(), z_score.copy(), p_vals.copy()))
+        data.append((name, epoch_mask.copy(), power.copy(), z_score.copy(), percent.copy(), p_vals.copy()))
         count += 1
     logging.debug(f"{sub}: Saving stats")
     for tag, epoch_mask, power, z_score, p_vals in data:
@@ -364,6 +365,7 @@ def run_gamma_perm(layout, sub, good, ep, plot: bool = False, njobs: int = -1):
         z_score.save(save_dir + f"/{tag}_zscore-epo.fif", overwrite=True,fmt='double')
         epoch_mask.save(save_dir + f"/{tag}_mask-ave.fif", overwrite=True)
         p_vals.save(save_dir + f"/{tag}_pval-ave.fif", overwrite=True)
+        percent.save(save_dir + f"/{tag}_percent-epo.fif", overwrite=True, fmt='double')
     
     base.save(save_dir + f"/base-epo.fif", overwrite=True)
 
