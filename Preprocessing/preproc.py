@@ -49,9 +49,9 @@ def get_epoch_config(general_mode):
         return ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
     elif general_mode == 1:
         epochs = tuple(
-            ["StartCue", "Response", "GoCue"] +
+            ["StartCue", "Response"] +
             list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound'],
-                                       ['JustListen', 'ListenSpeak'])))
+                                       ['ListenSpeak'])))
         )
         # epochs = "Stimulus/image/text"
         # ep = ph.zip_epochs(epochs)
