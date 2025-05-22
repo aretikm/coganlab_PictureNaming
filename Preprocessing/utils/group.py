@@ -252,6 +252,7 @@ def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):
                 sub_data = np.mean(sub_data_epo, axis=0)
                 for dat in sub_data:
                     if np.isnan(dat).any():
+                        pass
                         logging.info(f"NaN in data for {sub} {cond}")
                 sub_chans = sub_dataset.ch_names
                 if i == 0:
@@ -506,7 +507,6 @@ def format_chans(labels):
     for lab in labels:
         id, ch = lab.split()
         if '107' in id:
-            logging.info("Removing sub D00107 before plotting")
             continue
         sub = 'D' + id[1:].lstrip('0') # fixing formatting in subid
         chan = replace_value(ch) # Sometimes channels not named correctly
@@ -715,6 +715,7 @@ def spatial_dynamics(layout, sig, epo, sig_conds, epo_conds, pre_artic_window, s
         
         min_z = np.min(all_z_scores)
         max_z = np.max(all_z_scores)
+        logging.info(f"stat_type: {stat_type} cond: {sig_conds[i]} min z: {min_z}, max z: {max_z}")
 
         import matplotlib.pyplot as plt # Import for colormaps
         import matplotlib.colors as mcolors # Import for normalization

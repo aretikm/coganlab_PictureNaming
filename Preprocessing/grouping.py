@@ -246,6 +246,10 @@ if plot_brains:
 ###################################    TRACES   #############################################
 ##############################################################################################
 if plot_traces:
+    conds = list(names)
+    for cond in conds:
+        epo[cond] = group.load_stats(layout, 'zscore', cond)
+
     # sensory - stim aligned
     fig = group.plot_wave(epo['stim_sound_LS'], sensory_sound, 'sensory_sound_LS', group.get_color('sound'), title='Sensory electrodes')
     # group.plot_wave(epo['stim_sound_JL'], sensory_sound, 'sensory_sound_JL', group.get_color('sound'), line_style='--', fig=fig)
@@ -340,10 +344,12 @@ if plot_avg_HG_on_brain:
     epo_percent = {}
     epo_percent['resp'] = group.load_stats(layout, 'percent', 'resp')
     group.spatial_dynamics(layout,sig,epo_percent,sig_conds=['sound_SM', 'image_SM', 'text_SM'],epo_conds=['resp', 'resp', 'resp'],pre_artic_window=(-0.5,0), stat_type='percent')
+
+
+
 ##############################################################################################
 #####################    Split subs in half to check subs   ##################################
 ##############################################################################################
-
 if check_half_subs:
     half = int(len(subs) / 2)
     print(f"Going to Half: {half}")
