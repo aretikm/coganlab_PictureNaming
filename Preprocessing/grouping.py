@@ -87,9 +87,9 @@ print(f"difference in number of electrodes:\nstim_text: &: {len(stim_text)} |: {
 
 #################### SENSORIMOTOR ##########################
 pre_artic = sig['post_go'] & sig['pre_resp'] # pre articulation. period after go cue and before response onset
-sound_SM = stim_sound & pre_artic # sound sensorimotor
-image_SM = stim_image & pre_artic # image sensorimotor
-text_SM = stim_text & pre_artic # text sensorimotor
+sound_SM = sig['stim_sound_LS'] & pre_artic # sound sensorimotor
+image_SM = sig['stim_image_LS'] & pre_artic # image sensorimotor
+text_SM = sig['stim_text_LS'] & pre_artic # text sensorimotor
 sig['sound_SM'] = sound_SM
 sig['image_SM'] = image_SM
 sig['text_SM'] = text_SM
@@ -334,6 +334,8 @@ if plot_traces:
 ##############################################################################################
 if plot_avg_HG_on_brain:
     # group.spatial_dynamics(layout,sig,epo,sig_conds=['sound_SM', 'image_SM', 'text_SM'],epo_conds=['stim_sound_LS', 'stim_image_LS', 'stim_text_LS'],pre_artic_window=(-0.5,0))
+    epo = {}
+    epo['resp'] = group.load_stats(layout, 'zscore', 'resp')
     group.spatial_dynamics(layout,sig,epo,sig_conds=['sound_SM', 'image_SM', 'text_SM'],epo_conds=['resp', 'resp', 'resp'],pre_artic_window=(-0.5,0), stat_type='zscore')
     epo_percent = {}
     epo_percent['resp'] = group.load_stats(layout, 'percent', 'resp')

@@ -11,7 +11,6 @@ except ModuleNotFoundError:
     import config as config
     
 
-
 def replace_value(x):
     ''' Replaces channel names
     
