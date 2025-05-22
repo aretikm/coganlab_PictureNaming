@@ -1,6 +1,18 @@
 import logging # FIGURE OUT LOGGING
-logging.basicConfig(filename="grouping.log", level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+logs_dir = os.path.join(os.path.dirname(__file__), "logs")
+os.makedirs(logs_dir, exist_ok=True)
+log_path = os.path.join(logs_dir, "grouping.log")
+lev = logging.INFO
+# Remove all handlers associated with the root logger object
+for handler in logging.root.handlers[:]:
+    logging.root.removeHandler(handler)
 
+file_handler = logging.FileHandler(log_path)
+file_handler.setLevel(lev)
+formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
+file_handler.setFormatter(formatter)
+logging.getLogger().addHandler(file_handler)
+logging.getLogger().setLevel(lev)
 import utils.group as group
 import utils.config as config
 import utils.preproc_helpers as ph
@@ -41,63 +53,6 @@ conds.append("post_resp")
 layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
 
-if not debug:
-    for cond in conds:
-        logging.info(f"Loading stats for {cond}")
-
-        # data_sig is len significant,
-        # sorted_idx is indices in data,
-        # chans_idx is indices in LARGE dataset
-        if cond == "pre_resp": # 0.5s before resp onset
-            data_orig = group.load_stats(layout, 'mask', "resp")
-            data, _, chans_idx = group.sort_onsets(data_orig, time_range=(-0.5, 0))
-            data_epo = group.load_stats(layout, 'zscore', 'resp')
-        elif cond == 'post_resp': # 0 to 1.5 seconds after resp onset - CHANGING TO 0.5
-            data_orig = group.load_stats(layout, 'mask', 'resp')
-            data, _, chans_idx = group.sort_onsets(data_orig, time_range=(-0.5, 0.5)) # LEYAO'S PAPER USED 0-0.5s
-            data_epo = group.load_stats(layout, 'zscore', 'resp')
-        elif cond == 'post_resp2': # 0 to 0.5 s
-            data_orig = group.load_stats(layout, 'mask', 'resp')
-            data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 0.5))
-            data_epo = group.load_stats(layout, 'zscore', 'resp')
-        elif cond == "post_go": # 0.5s before resp onset
-            data_orig = group.load_stats(layout, 'mask', "go")
-            data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 0.5))
-            data_epo = group.load_stats(layout, 'zscore', 'go')
-        elif cond == "post_aud": # 0.55 second after stimulus onset - JL condition
-            # shortest aud stim is 0.55 seconds and I don't want any delay condition
-            data_orig = group.load_stats(layout, 'mask', 'stim_sound_LS')
-            data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 0.55))
-            data_epo = group.load_stats(layout, 'zscore', 'stim_sound_LS')
-        elif cond == "post_image": # 1 second after stimulus onset - JL condition
-            # all images shown for 1 second
-            data_orig = group.load_stats(layout, 'mask', 'stim_image_LS')
-            data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0,0.55)) # changing to match timing for sound
-            data_epo = group.load_stats(layout, 'zscore', 'stim_image_LS')
-        elif cond == "post_text": # 1 second after stimulus onset - JL condition
-            # all text stim displayed for 1 second
-            data_orig = group.load_stats(layout, 'mask', 'stim_text_LS') 
-            data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 0.55)) # changing to match timing for sound
-            data_epo = group.load_stats(layout, 'zscore', 'stim_text_LS')
-        else:
-            data_orig = group.load_stats(layout, 'mask', cond)
-            data, sorted_idx, chans_idx = group.sort_onsets(data_orig)
-            data_epo = group.load_stats(layout, 'zscore', cond)
-        
-        sig[cond] = chans_idx
-        epo[cond] = data_epo # some epoch data has NaNs??
-
-        if plot_onsets:
-            logging.info(f"Plotting sorted onsets for {cond}")
-            group.plot_onsets(layout, data, cond)
-        if plot_brains:
-            col = group.get_color_old(cond)
-            fig = group.plot_brain(data_orig, chans_idx, cond_col=col)
-            group.save_brain_plots(layout, fig, cond)
-else:
-    cond = ''
-    data = group.load_stats(layout, 'mask', cond)
-    data, sorted_idx, chans_idx = group.sort_onsets(data)
 
 
 subs = group.get_unique_subs(data.labels[0])
