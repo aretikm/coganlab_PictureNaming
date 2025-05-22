@@ -90,6 +90,15 @@ def run_preprocessing(layout, subjects, task_list, epochs, debug, plot_in):
 
                 elif sub_task == 'gamma':
                     ph.run_gamma_perm(layout, sub, good, epochs)
+                
+                elif sub_task == 'gamma_sound':
+                    ph.run_gamma_perm(layout, sub, good, epochs, base_epoch='stim_sound_LS', base_time=(0, 0.5))
+                
+                elif sub_task == 'gamma_image':
+                    ph.run_gamma_perm(layout, sub, good, epochs, base_epoch='stim_image_LS', base_time=(0, 0.5))
+                    
+                elif sub_task == 'gamma_text':    
+                    ph.run_gamma_perm(layout, sub, good, epochs, base_epoch='stim_text_LS', base_time=(0, 0.5))
 
                 elif sub_task == 'plot_spec':
                     ph.plot_specs(layout, sub, epochs)

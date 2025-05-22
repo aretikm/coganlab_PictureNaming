@@ -300,7 +300,7 @@ def run_multitaper_spec(layout, sub, good, ep, plot, njobs: int = -1):
         check = plot_chans(layout, sub, conds=names, spec_type='multitaper')
 
 
-def run_gamma_perm(layout, sub, good, ep, plot: bool = False, njobs: int = -1):
+def run_gamma_perm(layout, sub, good, ep, base_epoch: str = 'start', base_time: tuple = (-0.5, 0), plot: bool = False, njobs: int = -1):
     from ieeg.calc import stats, scaling
     import mne
     import numpy as np
@@ -308,7 +308,8 @@ def run_gamma_perm(layout, sub, good, ep, plot: bool = False, njobs: int = -1):
     epochs = zip_epochs(ep)
     out = extract_gamma(good, epochs, sub)
 
-    base = out[0].copy().crop(-0.5, 0)
+    # base = out[0].copy().crop(-0.5, 0)
+    base = out[base_epoch].copy().crop(base_time[0], base_time[1])
     # run time cluster stats
     save_dir = os.path.join(layout.root, 'derivatives', 'stats', sub)
     gamma_dir = os.path.join(layout.root, 'derivatives', 'gamma', sub)
@@ -326,8 +327,9 @@ def run_gamma_perm(layout, sub, good, ep, plot: bool = False, njobs: int = -1):
     count = 0
     logging.debug("{}: Starting Permutation testing".format(sub))
     for ep, t, name in epochs:
-        print(name)
-        epoch = out[count]
+        if name == base_epoch:
+            continue
+        epoch = out[name]
         times = [None, None]
         times[0] = t[0] - 0.5
         times[1] = t[1] + 0.5
@@ -361,13 +363,13 @@ def run_gamma_perm(layout, sub, good, ep, plot: bool = False, njobs: int = -1):
         count += 1
     logging.debug(f"{sub}: Saving stats")
     for tag, epoch_mask, power, z_score, percent, p_vals in data:
-        power.save(save_dir + f"/{tag}_power-epo.fif", overwrite=True,fmt='double')
-        z_score.save(save_dir + f"/{tag}_zscore-epo.fif", overwrite=True,fmt='double')
-        epoch_mask.save(save_dir + f"/{tag}_mask-ave.fif", overwrite=True)
-        p_vals.save(save_dir + f"/{tag}_pval-ave.fif", overwrite=True)
-        percent.save(save_dir + f"/{tag}_percent-epo.fif", overwrite=True, fmt='double')
+        power.save(save_dir + f"/{tag}_v_{base_epoch}_power-epo.fif", overwrite=True,fmt='double')
+        z_score.save(save_dir + f"/{tag}_v_{base_epoch}_zscore-epo.fif", overwrite=True,fmt='double')
+        epoch_mask.save(save_dir + f"/{tag}_v_{base_epoch}_mask-ave.fif", overwrite=True)
+        p_vals.save(save_dir + f"/{tag}_v_{base_epoch}_pval-ave.fif", overwrite=True)
+        percent.save(save_dir + f"/{tag}_v_{base_epoch}_percent-epo.fif", overwrite=True, fmt='double')
     
-    base.save(save_dir + f"/base-epo.fif", overwrite=True)
+    base.save(save_dir + f"/{base_epoch}-epo.fif", overwrite=True)
 
     del data
 
@@ -375,7 +377,8 @@ def run_gamma_perm(layout, sub, good, ep, plot: bool = False, njobs: int = -1):
 def extract_gamma(good, epochs, sub, njobs: int = -1):
     from ieeg.navigate import trial_ieeg, outliers_to_nan
     from ieeg.timefreq import gamma, utils
-    out = []
+    # out = []
+    out = {}
     # High Gamma filter and epoching
     for epoch, t, name in epochs:
         logging.debug(f"{sub}: Extracting Gamma for {name}")
@@ -390,9 +393,9 @@ def extract_gamma(good, epochs, sub, njobs: int = -1):
         utils.crop_pad(trials, "0.5s")
         trials.resample(100)
         trials.filenames = good.filenames
-        out.append(trials)
+        #out.append(trials)
+        out[name] = trials
         del trials
-        logging.debug(f"{sub}: Extracting Gamma for {name} Done")
     logging.info(f"{sub}: Gamma extraction done")
     return out
 
