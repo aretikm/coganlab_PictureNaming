@@ -1,4 +1,5 @@
 import logging # FIGURE OUT LOGGING
+import os
 logs_dir = os.path.join(os.path.dirname(__file__), "logs")
 os.makedirs(logs_dir, exist_ok=True)
 log_path = os.path.join(logs_dir, "grouping.log")
@@ -16,6 +17,7 @@ logging.getLogger().setLevel(lev)
 import utils.group as group
 import utils.config as config
 import utils.preproc_helpers as ph
+import pickle
 
 from ieeg.io import get_data
 import os
@@ -32,6 +34,7 @@ check_half_subs = False
 debug = False
 print_lengths = True
 plot_avg_HG_on_brain = True
+reload_data = False
 
 sig = {} # holds the set of significant electrode indices
 epo = {} # holds the epoch data for plotting the waveform
@@ -43,19 +46,20 @@ e, t, names = zip(*ep)
 
 conds = list(names)
 conds.append("pre_resp")
-# by default, aud, image, and text are all calculated from 0 to 0.5s, so removing these below for now.
-# conds.append("post_aud")
-# conds.append("post_image")
-# conds.append("post_text")
 conds.append("post_go")
 conds.append("post_resp")
 
 layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
 
+stat_path = os.path.join(layout.root, 'derivatives', 'stats', 'group')
+save_path = os.path.join(stat_path, "sig_indices.pkl")
+if reload_data:
+    group.stat_loader_wrapper(layout, conds, save_path, append=False)
 
+with open(save_path, 'rb') as f:
+    sig = pickle.load(f)
 
-subs = group.get_unique_subs(data.labels[0])
 
 if print_lengths:
     for key in sig.keys():

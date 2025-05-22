@@ -137,6 +137,7 @@ def stat_loader_wrapper(layout, conds, save_path, append=False):
         save_path (str): path to save the loaded data
     '''
     import pickle 
+    import os
     all_sig = {} # To store {cond_name: set_of_indices}
     for cond in conds:
         logging.info(f"Loading stats for {cond}")
@@ -172,7 +173,9 @@ def stat_loader_wrapper(layout, conds, save_path, append=False):
             _, _, chans_idx = sort_onsets(data_orig)
         
         all_sig[cond] = chans_idx
-
+    
+    directory = os.path.dirname(save_path)
+    os.makedirs(directory, exist_ok=True)
     if not append:
         with open(save_path, 'wb') as f:
             pickle.dump(all_sig, f)
