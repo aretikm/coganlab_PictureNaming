@@ -360,7 +360,7 @@ def run_gamma_perm(layout, sub, good, ep, plot: bool = False, njobs: int = -1):
         data.append((name, epoch_mask.copy(), power.copy(), z_score.copy(), percent.copy(), p_vals.copy()))
         count += 1
     logging.debug(f"{sub}: Saving stats")
-    for tag, epoch_mask, power, z_score, p_vals in data:
+    for tag, epoch_mask, power, z_score, percent, p_vals in data:
         power.save(save_dir + f"/{tag}_power-epo.fif", overwrite=True,fmt='double')
         z_score.save(save_dir + f"/{tag}_zscore-epo.fif", overwrite=True,fmt='double')
         epoch_mask.save(save_dir + f"/{tag}_mask-ave.fif", overwrite=True)
