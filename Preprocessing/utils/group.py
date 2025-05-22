@@ -152,7 +152,7 @@ def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):
     
     # get naming convention
     suffix = stat_type
-    if stat_type == "power" or stat_type == "zscore":
+    if stat_type == "power" or stat_type == "zscore" or stat_type == "percent":
         suffix += "-epo.fif"
     else:
         suffix += "-ave.fif"
@@ -162,6 +162,8 @@ def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):
         case "zscore":
             fif_read = lambda f: mne.read_epochs(f, False, preload=True)
         case "power":
+            fif_read = lambda f: mne.read_epochs(f, False, preload=True)
+        case 'percent':
             fif_read = lambda f: mne.read_epochs(f, False, preload=True)
         case "significance":
             fif_read = mne.read_evokeds
@@ -200,6 +202,15 @@ def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):
                 pass
             case "pval":
                 pass
+            case 'percent':
+                sub_data_epo = sub_dataset._data
+                sub_data = np.mean(sub_data_epo, axis=0)
+                for dat in sub_data:
+                    if np.isnan(dat).any():
+                        logging.info(f"NaN in data for {sub} {cond}")
+                sub_chans = sub_dataset.ch_names
+                if i == 0:
+                    times = sub_dataset.times
             case "mask":
                 # data should already have bad channels removed
                 sub_data = sub_dataset[0].data # mask data (0s and 1s depending on if cluster is significant)
