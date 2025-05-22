@@ -14,7 +14,7 @@ def parse_args():
     parser.add_argument('--subjects', nargs='+', help='List of subjects to run (e.g., D0080 D0081)', default=None)
     parser.add_argument('--tasks', type=str, help='Comma-separated list of tasks (options: line, wavelet, multitaper, gamma)')
     parser.add_argument('--debug', type=int, choices=[0, 1], default=0)
-    parser.add_argument('--general', type=int, choices=[0, 1], default=0)
+    parser.add_argument('--general', type=int, default=0)
     parser.add_argument('--plot', type=int, choices=[0, 1], default=0)
     return parser.parse_args()
 
@@ -53,12 +53,11 @@ def get_epoch_config(general_mode):
             list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound'],
                                        ['ListenSpeak'])))
         )
-        # epochs = "Stimulus/image/text"
-        # ep = ph.zip_epochs(epochs)
-        # for e, t, name in ep:
-        #     print(f"E: {e}, t: {t}, name: {name}")
         return epochs
-    elif general_mode == 2: # VISUAL - COMBINING IMAGE AND TEXT
+    elif general_mode == 2: # SPLIT RESPONSE
+        epochs = tuple(["StartCue", 'Response/image/ListenSpeak', 'Response/text/ListenSpeak', 'Response/sound/ListenSpeak'])
+        return epochs
+    elif general_mode == 3: # VISUAL - COMBINING IMAGE AND TEXT
         return ('StartCue', 'visual')
 
 def run_preprocessing(layout, subjects, task_list, epochs, debug, plot_in):
