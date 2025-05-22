@@ -128,6 +128,62 @@ def get_color_old(cond):
         return(0.569, 0.561, 1)
 
 
+def stat_loader_wrapper(layout, conds, save_path, append=False):
+    '''Loads mask data for all specified conditions, determines significant electrodes,
+    and saves these significant index sets to a file.
+    Args:
+        layout (BIDSLayout): BIDSLayout object
+        conds (list): list of conditions to load
+        save_path (str): path to save the loaded data
+    '''
+    import pickle 
+    all_sig = {} # To store {cond_name: set_of_indices}
+    for cond in conds:
+        logging.info(f"Loading stats for {cond}")
+        # data_sig is len significant,
+        # sorted_idx is indices in data,
+        # chans_idx is indices in LARGE dataset
+        if cond == "pre_resp": # 0.5s before resp onset
+            data_orig = load_stats(layout, 'mask', "resp")
+            _, _, chans_idx = sort_onsets(data_orig, time_range=(-0.5, 0))
+        elif cond == 'post_resp': # 0 to 1.5 seconds after resp onset - CHANGING TO 0.5
+            data_orig = load_stats(layout, 'mask', 'resp')
+            _, _, chans_idx = sort_onsets(data_orig, time_range=(-0.5, 0.5)) # LEYAO'S PAPER USED 0-0.5s
+        elif cond == 'post_resp2': # 0 to 0.5 s
+            data_orig = load_stats(layout, 'mask', 'resp')
+            _, _, chans_idx = sort_onsets(data_orig, time_range=(0, 0.5))
+        elif cond == "post_go": # 0.5s before resp onset
+            data_orig = load_stats(layout, 'mask', "go")
+            _, _, chans_idx = sort_onsets(data_orig, time_range=(0, 0.5))
+        elif cond == "post_aud": # 0.55 second after stimulus onset - JL condition
+            # shortest aud stim is 0.55 seconds and I don't want any delay condition
+            data_orig = load_stats(layout, 'mask', 'stim_sound_LS')
+            _, _, chans_idx = sort_onsets(data_orig, time_range=(0, 0.55))
+        elif cond == "post_image": # 1 second after stimulus onset - JL condition
+            # all images shown for 1 second
+            data_orig = load_stats(layout, 'mask', 'stim_image_LS')
+            _, _, chans_idx = sort_onsets(data_orig, time_range=(0,0.55)) # changing to match timing for sound
+        elif cond == "post_text": # 1 second after stimulus onset - JL condition
+            # all text stim displayed for 1 second
+            data_orig = load_stats(layout, 'mask', 'stim_text_LS') 
+            _, _, chans_idx = sort_onsets(data_orig, time_range=(0, 0.55)) # changing to match timing for sound
+        else:
+            data_orig = load_stats(layout, 'mask', cond)
+            _, _, chans_idx = sort_onsets(data_orig)
+        
+        all_sig[cond] = chans_idx
+
+    if not append:
+        with open(save_path, 'wb') as f:
+            pickle.dump(all_sig, f)
+    else:
+        with open(save_path, 'rb') as f:
+            existing_dict = pickle.load(f)
+        existing_dict.update(all_sig)
+        with open(save_path, 'wb') as f:
+            pickle.dump(existing_dict, f)
+
+
 def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):
     '''Loads ALL patient stats files into a Labeled Array to be used for data analysis
     
@@ -491,11 +547,15 @@ def plot_brain(data, idx_set, cond_col, fig=None):
     return fig
 
 
-def save_brain_plots(layout, fig, cond):
+def save_brain_plots(layout, fig, cond, directory=None):
     ''' Save 3 views of brain plot
     '''
     import os
-    save_dir = os.path.join(layout.root, 'derivatives', 'grouped', 'brain')
+    save_dir = os.path.join(layout.root, 'derivatives', 'grouped')
+    if directory is not None:
+        save_dir = os.path.join(save_dir, directory)
+    else:
+        save_dir = os.path.join(save_dir, 'brain')
     if not os.path.exists(save_dir):
         os.makedirs(save_dir)
     fig.show_view("lateral", hemi='lh')
@@ -620,7 +680,7 @@ def chs2atlas(chans_all):
     return ch_labels_roi,ch_labels_clean
 
 
-def spatial_dynamics(layout, sig, epo, sig_conds, epo_conds, pre_artic_window):
+def spatial_dynamics(layout, sig, epo, sig_conds, epo_conds, pre_artic_window, stat_type):
     '''Get spatial dynamics for conditions in conds, then plot on brains
 
     Args:
@@ -683,8 +743,11 @@ def spatial_dynamics(layout, sig, epo, sig_conds, epo_conds, pre_artic_window):
 
         brain_fig = plot_on_average(subs, picks=chans, hemi='both', color=electrode_colors,
                                           size=0.25, transparency=0.3)
-        name = sig_conds[i] + "_avg_HG"
-        save_brain_plots(layout, brain_fig, name)
+        if stat_type == 'zscore':
+            name = sig_conds[i] + "_avg_HG_zscore"
+        elif stat_type == 'percent':
+            name = sig_conds[i] + "_avg_HG_percent"
+        save_brain_plots(layout, brain_fig, name, directory='spatial_dynamics')
         
 
         
