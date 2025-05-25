@@ -151,9 +151,6 @@ def stat_loader_wrapper(layout, conds, directory, append=False):
         elif cond == 'post_resp': # 0 to 1.5 seconds after resp onset - CHANGING TO 0.5
             data_orig = load_stats(layout, 'mask', 'resp')
             _, _, chans_idx = sort_onsets(data_orig, time_range=(-0.5, 0.5)) # LEYAO'S PAPER USED 0-0.5s
-        elif cond == 'post_resp2': # 0 to 0.5 s
-            data_orig = load_stats(layout, 'mask', 'resp')
-            _, _, chans_idx = sort_onsets(data_orig, time_range=(0, 0.5))
         elif cond == "post_go": # 0.5s before resp onset
             data_orig = load_stats(layout, 'mask', "go")
             _, _, chans_idx = sort_onsets(data_orig, time_range=(0, 0.5))
@@ -170,8 +167,12 @@ def stat_loader_wrapper(layout, conds, directory, append=False):
             data_orig = load_stats(layout, 'mask', 'stim_text_LS') 
             _, _, chans_idx = sort_onsets(data_orig, time_range=(0, 0.55)) # changing to match timing for sound
         else:
+            if 'resp' in cond:
+                time_range = (-0.5, 0.5)
+            else:
+                time_range = False
             data_orig = load_stats(layout, 'mask', cond)
-            _, _, chans_idx = sort_onsets(data_orig)
+            _, _, chans_idx = sort_onsets(data_orig, time_range=time_range)
         
         all_sig[cond] = chans_idx
         logging.debug(f"Cond: {cond}, Data_orig Length:{len(data_orig)}, Chans_idx Length: {len(chans_idx)}")
