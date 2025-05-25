@@ -18,7 +18,7 @@ import utils.group as group
 import utils.config as config
 import utils.preproc_helpers as ph
 import pickle
-
+from ieeg.calc.mat import LabeledArray
 from ieeg.io import get_data
 import os
 
@@ -33,8 +33,8 @@ plot_traces = False
 check_half_subs = False
 debug = False
 print_lengths = True
-plot_avg_HG_on_brain = True
-reload_data = False
+plot_avg_HG_on_brain = False
+reload_data = True
 
 sig = {} # holds the set of significant electrode indices
 epo = {} # holds the epoch data for plotting the waveform
@@ -53,13 +53,17 @@ layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
 
 stat_path = os.path.join(layout.root, 'derivatives', 'stats', 'group')
-save_path = os.path.join(stat_path, "sig_indices.pkl")
 if reload_data:
-    group.stat_loader_wrapper(layout, conds, save_path, append=False)
+    group.stat_loader_wrapper(layout, conds, stat_path, append=False)
 
-with open(save_path, 'rb') as f:
+sig_path = os.path.join(stat_path, 'sig_indices.pkl')
+with open(sig_path, 'rb') as f:
     sig = pickle.load(f)
 
+data_path = os.path.join(stat_path, 'data_orig.pkl')
+with open(data_path, 'rb') as f:
+    data_dict = pickle.load(f)
+data_orig = LabeledArray.from_dict(data_dict)
 
 if print_lengths:
     for key in sig.keys():
@@ -74,7 +78,7 @@ if print_lengths:
 ##############################################################################################
 ##############################################################################################
 
-######## ALL STIMS #################### SHOULD THESE BE & OR |? changed all to OR but changing back to AND
+######## ALL STIMS #################### SHOULD THESE BE & OR |? changed all to OR but changing back to AND - or is not correct
 stim_sound = sig['stim_sound_JL'] & sig['stim_sound_LS']
 stim_image = sig['stim_image_JL'] & sig['stim_image_LS']
 stim_text = sig['stim_text_JL'] & sig['stim_text_LS']

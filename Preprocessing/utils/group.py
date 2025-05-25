@@ -127,13 +127,13 @@ def get_color_old(cond):
         return(0.569, 0.561, 1)
 
 
-def stat_loader_wrapper(layout, conds, save_path, append=False):
+def stat_loader_wrapper(layout, conds, directory, append=False):
     '''Loads mask data for all specified conditions, determines significant electrodes,
     and saves these significant index sets to a file.
     Args:
         layout (BIDSLayout): BIDSLayout object
         conds (list): list of conditions to load
-        save_path (str): path to save the loaded data
+        directory (str): path to save the loaded data
     '''
     import pickle 
     import os
@@ -173,8 +173,9 @@ def stat_loader_wrapper(layout, conds, save_path, append=False):
         
         all_sig[cond] = chans_idx
     
-    directory = os.path.dirname(save_path)
     os.makedirs(directory, exist_ok=True)
+    #Save sig indices
+    save_path = os.path.join(directory, 'sig_indices.pkl')
     if not append:
         with open(save_path, 'wb') as f:
             pickle.dump(all_sig, f)
@@ -184,9 +185,16 @@ def stat_loader_wrapper(layout, conds, save_path, append=False):
         existing_dict.update(all_sig)
         with open(save_path, 'wb') as f:
             pickle.dump(existing_dict, f)
+    
+    # save data_orig
+    data_path = os.path.join(directory, 'data_orig.pkl')
+    data_dict = data_orig.to_dict()
+    with open(data_path, 'wb') as f:
+        pickle.dump(data_dict, f)
 
+    
 
-def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):
+def load_stats(layout, stat_type, cond, contrast: str = 'start', exclude: list=[]):
     '''Loads ALL patient stats files into a Labeled Array to be used for data analysis
     
     Args:
@@ -241,9 +249,14 @@ def load_stats(layout, stat_type, cond, contrast: str = '', exclude: list=[]):
     stats_dir = os.path.join(layout.root, "derivatives", "stats")
     for i, sub in enumerate(subjects):
         # read in .fif stats file
-        sub_stats_dir = os.path.join(stats_dir, sub, f'{cond}_{suffix}')
+        sub_stats_dir = os.path.join(stats_dir, sub, f'{cond}_v_{contrast}_{suffix}')
         valid_subs.append(sub)
-        sub_dataset = fif_read(sub_stats_dir)
+        try:
+            sub_dataset = fif_read(sub_stats_dir)
+        except FileNotFoundError:
+            sub_stats_dir = os.path.join(stats_dir, sub, f'{cond}_{suffix}')
+            sub_dataset = fif_read(sub_stats_dir)
+        
 
         # format correctly depending on stat type
         match stat_type:
