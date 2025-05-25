@@ -139,6 +139,8 @@ def stat_loader_wrapper(layout, conds, directory, append=False):
     import os
     all_sig = {} # To store {cond_name: set_of_indices}
     for cond in conds:
+        if 'resp' in cond and 'JL' in cond:
+            continue
         logging.info(f"Loading stats for {cond}")
         # data_sig is len significant,
         # sorted_idx is indices in data,

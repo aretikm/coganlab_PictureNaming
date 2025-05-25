@@ -38,13 +38,13 @@ check_half_subs = False
 debug = False
 print_lengths = True
 plot_avg_HG_on_brain = False
-reload_data = True
+reload_data = False
 
 sig = {} # holds the set of significant electrode indices
 epo = {} # holds the epoch data for plotting the waveform
 
-# all base epochs
-epochs = tuple(e for e in ["Response"] + ["GoCue"] + list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound'], ['JustListen', 'ListenSpeak']))))
+# all base epochs - splitting both stim and resp epochs by condition
+epochs = tuple(e for e in ["Response"] + ["GoCue"] + list(map("/".join, product(['Stimulus', 'Response'], ['image', 'text', 'sound'], ['JustListen', 'ListenSpeak']))))
 ep = ph.zip_epochs(epochs)
 e, t, names = zip(*ep)
 
