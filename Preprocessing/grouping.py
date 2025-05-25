@@ -1,19 +1,23 @@
-import logging # FIGURE OUT LOGGING
+import logging  # FIGURE OUT LOGGING
 import os
+
 logs_dir = os.path.join(os.path.dirname(__file__), "logs")
 os.makedirs(logs_dir, exist_ok=True)
 log_path = os.path.join(logs_dir, "grouping.log")
 lev = logging.INFO
+
 # Remove all handlers associated with the root logger object
 for handler in logging.root.handlers[:]:
     logging.root.removeHandler(handler)
 
-file_handler = logging.FileHandler(log_path)
+# Set mode='w' to overwrite the log file each time (reset)
+file_handler = logging.FileHandler(log_path, mode='w')
 file_handler.setLevel(lev)
 formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
 file_handler.setFormatter(formatter)
 logging.getLogger().addHandler(file_handler)
 logging.getLogger().setLevel(lev)
+
 import utils.group as group
 import utils.config as config
 import utils.preproc_helpers as ph

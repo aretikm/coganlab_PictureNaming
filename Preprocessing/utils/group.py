@@ -172,7 +172,7 @@ def stat_loader_wrapper(layout, conds, directory, append=False):
             _, _, chans_idx = sort_onsets(data_orig)
         
         all_sig[cond] = chans_idx
-    
+        logging.debug(f"Cond: {cond}, Data_orig Length:{len(data_orig)}, Chans_idx Length: {len(chans_idx)}")
     os.makedirs(directory, exist_ok=True)
     #Save sig indices
     save_path = os.path.join(directory, 'sig_indices.pkl')
