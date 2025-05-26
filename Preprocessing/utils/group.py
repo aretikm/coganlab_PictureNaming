@@ -197,7 +197,7 @@ def stat_loader_wrapper(layout, conds, directory, append=False):
 
     
 
-def load_stats(layout, stat_type, cond, contrast: str = 'start', exclude: list=[]):
+def load_stats(layout, stat_type, cond, contrast: str = 'start', exclude: list=[], include=None):
     '''Loads ALL patient stats files into a Labeled Array to be used for data analysis
     
     Args:
@@ -217,6 +217,8 @@ def load_stats(layout, stat_type, cond, contrast: str = 'start', exclude: list=[
     import numpy as np
     import mne
     from ieeg.calc.mat import LabeledArray
+    if 'resp' in cond and 'JL' in cond:
+        return
     logging.info(f"Loading {stat_type} for {cond} || contrast: {contrast}, exclude: {exclude}")
     
     # get naming convention
@@ -242,8 +244,11 @@ def load_stats(layout, stat_type, cond, contrast: str = 'start', exclude: list=[
             fif_read = mne.read_evokeds
 
     # get list of subjects to pull data from excluding bad patients (in config file)
-    subjects = layout.get(return_type='id', target="subject")
-    subjects = [s for s in subjects if s not in config.BAD_PATIENTS and s not in exclude]
+    if include is not None:
+        subjects = include
+    else:
+        subjects = layout.get(return_type='id', target="subject")
+        subjects = [s for s in subjects if s not in config.BAD_PATIENTS and s not in exclude]
     
     chans = []
     data_lst = []

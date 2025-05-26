@@ -32,13 +32,14 @@ mne.viz.set_3d_backend('pyvistaqt')
 from itertools import product
 # for running many conds
 plot_onsets = False
-plot_brains = True
-plot_traces = True
+plot_brains = False
+plot_traces = False
 check_half_subs = False
 debug = False
 print_lengths = True
 plot_avg_HG_on_brain = False
 reload_data = False
+exclude = ['D0107']
 
 sig = {} # holds the set of significant electrode indices
 epo = {} # holds the epoch data for plotting the waveform
@@ -52,13 +53,13 @@ conds = list(names)
 conds.append("pre_resp")
 conds.append("post_go")
 conds.append("post_resp")
-
+conds.append('stim_visual_LS')  # visual stim condition - combines text and image
 layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
 
 stat_path = os.path.join(layout.root, 'derivatives', 'stats', 'group')
 if reload_data:
-    group.stat_loader_wrapper(layout, conds, stat_path, append=False)
+    group.stat_loader_wrapper(layout, conds, stat_path, append=True)
 
 sig_path = os.path.join(stat_path, 'sig_indices.pkl')
 with open(sig_path, 'rb') as f:
@@ -167,7 +168,7 @@ if plot_brains:
     fig = group.plot_brain(data_orig, text_SM_uniq, group.get_color('text'), fig=fig)
     group.save_brain_plots(layout, fig, 'SM_uniqs')
 
-    fig = group.plot_brain(data_orig, sensorimotor_all_conds, group.get_color('SM'))
+    fig = group.plot_brain(data_orig, sensorimotor_all_conds, group.get_color_old('SM'))
     group.save_brain_plots(layout, fig, 'sensorimotor')
 
     # ######## ALL STIMS #################### changed all to OR but changing back to AND
@@ -247,7 +248,7 @@ if plot_brains:
 if plot_traces:
     conds = list(names)
     for cond in conds:
-        epo[cond] = group.load_stats(layout, 'zscore', cond)
+        epo[cond] = group.load_stats(layout, 'zscore', cond, exclude=exclude)
 
     # sensory - stim aligned
     fig = group.plot_wave(epo['stim_sound_LS'], sensory_sound, 'sensory_sound_LS', group.get_color('sound'), title='Sensory electrodes')
@@ -344,14 +345,34 @@ if plot_avg_HG_on_brain:
 #####################    Split subs in half to check subs   ##################################
 ##############################################################################################
 if check_half_subs:
+    for cond in ['resp_sound_LS', 'resp_image_LS']:
+        epo[cond] = group.load_stats(layout, 'zscore', cond)
+    chans = data_orig.labels[0] # all channels
+    subs = group.get_unique_subs(chans)
     half = int(len(subs) / 2)
     print(f"Going to Half: {half}")
     subjects = list(subs)
-    first_subs = subjects[0:half]
-    last_subs = subjects[half:]
 
-    # for just the resp epoch rn, getting motor
-    data_orig = group.load_stats(layout, 'mask', 'resp')
-    data, _, chans_idx = group.sort_onsets(data_orig, time_range=(0, 0.5))
+    for sub in subjects:
+        data_include = group.load_stats(layout, 'mask', 'resp_text_LS', include=[sub])
+        data_exclude = group.load_stats(layout, 'mask', 'resp_text_LS', exclude=sub)
+        epo_include = group.load_stats(layout, 'zscore', 'resp_text_LS', include=[sub])
+        epo_exclude = group.load_stats(layout, 'zscore', 'resp_text_LS', exclude=sub)
+        _, _, chans_include = group.sort_onsets(data_include, time_range=(-0.5, 0.5))
+        _, _, chans_exclude = group.sort_onsets(data_exclude, time_range=(-0.5, 0.5))
+
+        fig = group.plot_wave(epo['resp_sound_LS'], motor_sound, 'motor_sound', group.get_color('sound'), title='Motor Electrodes')
+        group.plot_wave(epo['resp_image_LS'], motor_image, 'motor_image', group.get_color('image'), fig=fig)
+        group.plot_wave(epo_include, (chans_include - stim_text - stim_sound), f'sub{sub}-only', group.get_color('text'), fig=fig)
+        group.save_wave(layout, fig, f'individual')
+
+        fig = group.plot_wave(epo['resp_sound_LS'], motor_sound, 'motor_sound', group.get_color('sound'), title='Motor Electrodes')
+        group.plot_wave(epo['resp_image_LS'], motor_image, 'motor_image', group.get_color('image'), fig=fig)
+        group.plot_wave(epo_exclude, (chans_exclude - stim_text - stim_sound), f'sub{sub}-not', group.get_color('text'), fig=fig)
+        group.save_wave(layout, fig, f'excluded')
+
+        print(sub)
+        print('check')
+
 
 print("done")
