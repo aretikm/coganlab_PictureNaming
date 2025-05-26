@@ -28,7 +28,7 @@ def setup_logging(debug):
     for handler in logging.root.handlers[:]:
         logging.root.removeHandler(handler)
 
-    file_handler = logging.FileHandler(log_path, mode='w')
+    file_handler = logging.FileHandler(log_path)
     file_handler.setLevel(lev)
     formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
     file_handler.setFormatter(formatter)
