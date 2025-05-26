@@ -90,6 +90,8 @@ stim_text = sig['stim_text_JL'] & sig['stim_text_LS']
 sig['stim_sound'] = stim_sound
 sig['stim_image'] = stim_image
 sig['stim_text'] = stim_text
+stim_visual = sig['stim_visual_LS']
+sig['stim_visual'] = stim_visual
 print(f"difference in number of electrodes:\nstim_sound: &: {len(stim_sound)} |: {len(sig['stim_sound_JL'] | sig['stim_sound_LS'])}")
 print(f"difference in number of electrodes:\nstim_image: &: {len(stim_image)} |: {len(sig['stim_image_JL'] | sig['stim_image_LS'])}")
 print(f"difference in number of electrodes:\nstim_text: &: {len(stim_text)} |: {len(sig['stim_text_JL'] | sig['stim_text_LS'])}")
@@ -99,16 +101,19 @@ pre_artic = sig['post_go'] & sig['pre_resp'] # pre articulation. period after go
 sound_SM = sig['stim_sound_LS'] & pre_artic # sound sensorimotor
 image_SM = sig['stim_image_LS'] & pre_artic # image sensorimotor
 text_SM = sig['stim_text_LS'] & pre_artic # text sensorimotor
+visual_SM = sig['stim_visual_LS'] & pre_artic # visual sensorimotor, where visual is text and image
 sig['sound_SM'] = sound_SM
 sig['image_SM'] = image_SM
 sig['text_SM'] = text_SM
-visual_SM = pre_artic & (stim_image | stim_text) # visual SM where visual is text OR image
+sig['visual_SM'] = visual_SM
+# visual_SM = pre_artic & (stim_image | stim_text) # visual SM where visual is text OR image
 
 # UNIQUES: electrodes unique to specific modality
 sound_SM_uniq = sound_SM.difference(image_SM, text_SM)
 image_SM_uniq = image_SM.difference(sound_SM, text_SM)
 text_SM_uniq = text_SM.difference(sound_SM, image_SM)
-
+visual_v_sound_SM = visual_SM.difference(sound_SM)
+sound_v_visual_SM = sound_SM.difference(visual_SM)
 sensorimotor_all_conds = sound_SM & image_SM & text_SM
 
 ######## ALL ELECS ####################
@@ -118,13 +123,14 @@ sensorimotor_all_conds = sound_SM & image_SM & text_SM
 sensory_sound = stim_sound - sound_SM
 sensory_image = stim_image - image_SM
 sensory_text = stim_text - text_SM
-sensory_visual = (stim_image | stim_text) - visual_SM
+sensory_visual = stim_visual - visual_SM 
 
 #################### MOTOR ########################## - remove sound from these?
 #motor_sound = sig['post_resp'] - sensory_sound - sound_SM
 motor_sound = sig['resp_sound_LS'] - stim_sound
 motor_image = sig['resp_image_LS'] - stim_image - stim_sound
 motor_text = sig['resp_text_LS'] - stim_text - stim_sound
+# motor_visual = sig['']
 # motor_visual = sig['post_resp'] - sensory_visual - visual_SM - stim_sound DO LATER WITH VIS
 
 motor = motor_sound & motor_image & motor_text
