@@ -133,7 +133,7 @@ def zip_epochs(epochs):
                 out_epochs.append(list(['Stimulus/image/JustListen', 'Stimulus/text/JustListen']))
             else:
                 out_epochs.append(list(['Stimulus/image/ListenSpeak', 'Stimulus/text/ListenSpeak']))            
-            t_s.append((0, 1))
+            t_s.append((-0.5, 1.5))
             names.append(cond)
         elif 'visual' in epoch and 'Response' in epoch:
             # Maybe split later
