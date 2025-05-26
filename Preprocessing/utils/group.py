@@ -49,7 +49,7 @@ def get_color(cond, value=None):
         'sound': (0, 0, 1), # blue
         'image': (0.13, 0.55, 0.13), # green
         'text': (1, 0, 0), # red
-        'visual': (1, 1, 0), # lime
+        'visual': (0.792, 0.451, 0.878), # purple
         ### for grouping
         'both': (1, 0, 1), # magenta
         'all': (0,0,0), # black
@@ -195,7 +195,6 @@ def stat_loader_wrapper(layout, conds, directory, append=False):
     with open(data_path, 'wb') as f:
         pickle.dump(data_dict, f)
 
-    
 
 def load_stats(layout, stat_type, cond, contrast: str = 'start', exclude: list=[], include=None):
     '''Loads ALL patient stats files into a Labeled Array to be used for data analysis
