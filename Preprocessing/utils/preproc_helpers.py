@@ -124,15 +124,27 @@ def zip_epochs(epochs):
             out_epochs.append(epoch)
             t_s.append(case['times'])
             names.append(case['name'])
-        elif epoch == 'visual':
+        elif 'visual' in epoch and 'Stimulus' in epoch:
             # Maybe split later
-            cond = f"stim_{epoch}"
+            n = epoch.split('/')[1]
+            cond = f"stim_{n}"
             cond += "_JL" if "JustListen" in epoch else "_LS"
             if "JustListen" in epoch:
                 out_epochs.append(list(['Stimulus/image/JustListen', 'Stimulus/text/JustListen']))
             else:
                 out_epochs.append(list(['Stimulus/image/ListenSpeak', 'Stimulus/text/ListenSpeak']))            
             t_s.append((0, 1))
+            names.append(cond)
+        elif 'visual' in epoch and 'Response' in epoch:
+            # Maybe split later
+            n = epoch.split('/')[1]
+            cond = f"resp_{n}"
+            cond += "_JL" if "JustListen" in epoch else "_LS"
+            if "JustListen" in epoch:
+                out_epochs.append(list(['Response/image/JustListen', 'Response/text/JustListen']))
+            else:
+                out_epochs.append(list(['Response/image/ListenSpeak', 'Response/text/ListenSpeak']))            
+            t_s.append((-1, 2))
             names.append(cond)
         elif "Stimulus" in epoch:
             n = epoch.split('/')[1]
