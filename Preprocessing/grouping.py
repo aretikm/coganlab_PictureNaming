@@ -168,16 +168,24 @@ if plot_brains:
     fig = group.plot_brain(data_orig, text_SM, group.get_color('text'))
     group.save_brain_plots(layout, fig, 'text_SM')
 
-    # fig = group.plot_brain(data_orig, visual_SM, group.get_color('visual')) # visual_SM is text OR image
-    # group.save_brain_plots(layout, fig, 'visual_SM')
+    fig = group.plot_brain(data_orig, visual_SM, group.get_color('visual'))
+    group.save_brain_plots(layout, fig, 'visual_SM')
+
 
     # # UNIQUES: electrodes unique to specific modality - plotting all on brain
     fig = group.plot_brain(data_orig, sound_SM_uniq, group.get_color('sound')) 
-    fig = group.plot_brain(data_orig, image_SM_uniq, group.get_color('image'), fig=fig) 
-    fig = group.plot_brain(data_orig, text_SM_uniq, group.get_color('text'), fig=fig)
-    group.save_brain_plots(layout, fig, 'SM_uniqs')
+    group.plot_brain(data_orig, image_SM_uniq, group.get_color('image'), fig=fig) 
+    group.plot_brain(data_orig, text_SM_uniq, group.get_color('text'), fig=fig)
+    group.save_brain_plots(layout, fig, 'SM_uniqs_AIT')
 
-    fig = group.plot_brain(data_orig, sensorimotor_all_conds, group.get_color_old('SM'))
+    # # UNIQUES: plotting sound vs visual
+    fig = group.plot_brain(data_orig, sound_v_visual_SM, group.get_color('sound'))
+    group.plot_brain(data_orig, visual_v_sound_SM, group.get_color('visual'), fig=fig)
+    group.save_brain_plots(layout, fig, 'SM_uniqs_AV')
+
+
+    # # Common to all sensorimotor conditions
+    fig = group.plot_brain(data_orig, sensorimotor_all_conds, group.get_color_old('sensorimotor'))
     group.save_brain_plots(layout, fig, 'sensorimotor')
 
     # ######## ALL STIMS #################### changed all to OR but changing back to AND
@@ -209,8 +217,8 @@ if plot_brains:
     # fig = group.plot_brain(data_orig, sensory_text, group.get_color("text"))
     # group.save_brain_plots(layout, fig, 'sensory_text')
 
-    # fig = group.plot_brain(data_orig, sensory_visual, group.get_color("visual"))
-    # group.save_brain_plots(layout, fig, 'sensory_visual')
+    fig = group.plot_brain(data_orig, sensory_visual, group.get_color("visual"))
+    group.save_brain_plots(layout, fig, 'sensory_visual')
 
     # #################### MOTOR ##########################
     fig = group.plot_brain(data_orig, motor_sound, group.get_color("sound"))
@@ -222,32 +230,23 @@ if plot_brains:
     fig = group.plot_brain(data_orig, motor_text, group.get_color("text"))
     group.save_brain_plots(layout, fig, 'motor_text')
 
+    fig = group.plot_brain(data_orig, motor_visual, group.get_color("visual"))
+    group.save_brain_plots(layout, fig, 'motor_visual')
+
     fig = group.plot_brain(data_orig, motor, group.get_color('motor'))
     group.save_brain_plots(layout, fig, 'motor_and')
 
     fig = group.plot_brain(data_orig, motor_sound_uniq, group.get_color('sound')) 
     fig = group.plot_brain(data_orig, motor_image_uniq, group.get_color('image'), fig=fig) 
     fig = group.plot_brain(data_orig, motor_text_uniq, group.get_color('text'), fig=fig)
-    group.save_brain_plots(layout, fig, 'motor_uniqs')
+    group.save_brain_plots(layout, fig, 'motor_uniqs_AIT')
 
-    # # VIS is XOR
-    # fig = group.plot_brain(data_orig, motor_visual_xor, group.get_color("visual"))
-    # group.save_brain_plots(layout, fig, 'motor_visual_xor')
+    # # UNIQUES: plotting sound vs visual
+    # fig = group.plot_brain(data_orig, sound_v_visual_motor, group.get_color('sound'))
+    # group.plot_brain(data_orig, visual_v_sound_motor, group.get_color('visual'), fig=fig)
+    # group.save_brain_plots(layout, fig, 'motor_uniqs_AV')
 
-    # fig = group.plot_brain(data_orig, motor_xor, group.get_color('motor'))
-    # group.save_brain_plots(layout, fig, 'motor_xor')
 
-    # # VIS is AND
-    # fig = group.plot_brain(data_orig, motor_sound_uniq_xor, group.get_color('sound'))
-    # group.plot_brain(data_orig, motor_visual_uniq_xor, group.get_color('visual'), fig=fig)
-    # group.save_brain_plots(layout, fig, 'motor_uniqs_xor')
-
-    # fig = group.plot_brain(data_orig, motor_visual_AND, group.get_color("visual"))
-    # group.save_brain_plots(layout, fig, 'motor_visual_AND')
-
-    # fig = group.plot_brain(data_orig, motor_sound_uniq, group.get_color('sound'))
-    # group.plot_brain(data_orig, motor_visual_uniq, group.get_color('visual'), fig=fig)
-    # group.save_brain_plots(layout, fig, 'motor_uniqs_and')
     pass
 
 
@@ -294,7 +293,7 @@ if plot_traces:
     group.plot_wave(epo['resp_image_LS'], image_SM, 'image_SM_respEpoch', group.get_color('image'), fig=fig)
     group.plot_wave(epo['resp_text_LS'], text_SM, 'text_SM_respEpoch', group.get_color('text'), fig=fig)
     group.save_wave(layout, fig, 'SM_resp_AIT')
-    
+
     fig = group.plot_wave(epo['resp_sound_LS'], sound_SM, 'sound_SM_respEpoch', group.get_color('sound'), title="SM electrodes")
     group.plot_wave(epo['resp_visual_LS'], visual_SM, 'visual_SM_respEpoch', group.get_color('visual'), fig=fig)
     group.save_wave(layout, fig, 'SM_resp_AV')
