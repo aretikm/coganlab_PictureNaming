@@ -130,7 +130,7 @@ sensory_visual = stim_visual - visual_SM
 motor_sound = sig['resp_sound_LS'] - stim_sound
 motor_image = sig['resp_image_LS'] - stim_image - stim_sound
 motor_text = sig['resp_text_LS'] - stim_text - stim_sound
-# motor_visual = sig['']
+# motor_visual = sig['resp_visual_LS'] - stim_visual - stim_sound
 # motor_visual = sig['post_resp'] - sensory_visual - visual_SM - stim_sound DO LATER WITH VIS
 
 motor = motor_sound & motor_image & motor_text
@@ -138,6 +138,9 @@ motor = motor_sound & motor_image & motor_text
 motor_sound_uniq = motor_sound.difference(motor_image, motor_text)
 motor_image_uniq = motor_image.difference(motor_sound, motor_text)
 motor_text_uniq = motor_text.difference(motor_sound, motor_image)
+
+# visual_v_sound_motor = motor_visual.difference(motor_sound)
+# sound_v_visual_motor = motor_sound.difference(motor_visual)
 
 # messing around with visual motor, using OR vs AND
 # motor_visual_xor = (motor_image | motor_text) - sensory_sound
@@ -258,12 +261,13 @@ if plot_traces:
 
     # sensory - stim aligned
     fig = group.plot_wave(epo['stim_sound_LS'], sensory_sound, 'sensory_sound_LS', group.get_color('sound'), title='Sensory electrodes')
-    # group.plot_wave(epo['stim_sound_JL'], sensory_sound, 'sensory_sound_JL', group.get_color('sound'), line_style='--', fig=fig)
     group.plot_wave(epo['stim_image_LS'], sensory_image, 'sensory_image_LS', group.get_color('image'), fig=fig)
-    # group.plot_wave(epo['stim_image_JL'], sensory_image, 'sensory_image_JL', group.get_color('image'), line_style='--', fig=fig)
     group.plot_wave(epo['stim_text_LS'], sensory_text, 'sensory_text_LS', group.get_color('text'), fig=fig)
-    # group.plot_wave(epo['stim_text_JL'], sensory_text, 'sensory_text_JL', group.get_color('text'), line_style='--', fig=fig)
     group.save_wave(layout, fig, 'sensory_stim_AIT')
+
+    fig = group.plot_wave(epo['stim_sound_LS'], sensory_sound, 'sensory_sound_LS', group.get_color('sound'), title='Sensory electrodes')
+    group.plot_wave(epo['stim_visual_LS'], sensory_visual, 'sensory_visual_LS', group.get_color('visual'), fig=fig)
+    group.save_wave(layout, fig, 'sensory_stim_AV')
 
     # sensorimotor - stim aligned
     fig = group.plot_wave(epo['stim_sound_LS'], sound_SM, 'sound SM', group.get_color('sound'), title='SM electrodes')
@@ -271,17 +275,29 @@ if plot_traces:
     group.plot_wave(epo['stim_text_LS'], text_SM, 'text SM', group.get_color('text'), fig=fig)
     group.save_wave(layout, fig, 'SM_stim_AIT')
 
+    fig = group.plot_wave(epo['stim_sound_LS'], sound_SM, 'sound SM', group.get_color('sound'), title='SM electrodes')
+    group.plot_wave(epo['stim_visual_LS'], visual_SM, 'visual SM', group.get_color('visual'), fig=fig)
+    group.save_wave(layout, fig, 'SM_stim_AV')
+
     # motor - resp aligneds
     fig = group.plot_wave(epo['resp_sound_LS'], motor_sound, 'motor_sound', group.get_color('sound'), title='Motor Electrodes')
     group.plot_wave(epo['resp_image_LS'], motor_image, 'motor_image', group.get_color('image'), fig=fig)
     group.plot_wave(epo['resp_text_LS'], motor_text, 'motor_text', group.get_color('text'), fig=fig)
     group.save_wave(layout, fig, 'motor_resp_AIT')
 
+    fig = group.plot_wave(epo['resp_sound_LS'], motor_sound, 'motor_sound', group.get_color('sound'), title='Motor Electrodes')
+    group.plot_wave(epo['resp_visual_LS'], motor_visual, 'motor_visual', group.get_color('visual'), fig=fig)
+    group.save_wave(layout, fig, 'motor_resp_AV')
+
     # SM - resp aligned
     fig = group.plot_wave(epo['resp_sound_LS'], sound_SM, 'sound_SM_respEpoch', group.get_color('sound'), title="SM electrodes")
     group.plot_wave(epo['resp_image_LS'], image_SM, 'image_SM_respEpoch', group.get_color('image'), fig=fig)
     group.plot_wave(epo['resp_text_LS'], text_SM, 'text_SM_respEpoch', group.get_color('text'), fig=fig)
     group.save_wave(layout, fig, 'SM_resp_AIT')
+    
+    fig = group.plot_wave(epo['resp_sound_LS'], sound_SM, 'sound_SM_respEpoch', group.get_color('sound'), title="SM electrodes")
+    group.plot_wave(epo['resp_visual_LS'], visual_SM, 'visual_SM_respEpoch', group.get_color('visual'), fig=fig)
+    group.save_wave(layout, fig, 'SM_resp_AV')
 
 
     ###### MODLITY ON SAME PLOT, SPLIT BY CONDITION ###############
@@ -321,16 +337,15 @@ if plot_traces:
     group.save_wave(layout, fig, 'resp_text')    
 
     ### VISUAL
-    ######### NEED TO FIGURE OUT WHAT EPO TO PLOT. MAYBE COMBINE EPOS FROM VIS? OR MAYBE DO RUN THE TIMEPERM STUFF ON VISUAL AS A CONDITION
-    # fig = group.plot_wave(epo[''], sensory_visual, 'sensory', group.get_color('stim'), title='Text Condition')
-    # group.plot_wave(epo[''], visual_SM, 'SM', group.get_color('SM'), fig=fig)
-    # group.plot_wave(epo[''], motor_visual, 'motor', group.get_color('motor'), fig=fig)
-    # group.save_wave(layout, fig, 'stim_visual')
+    fig = group.plot_wave(epo['stim_visual_LS'], sensory_visual, 'sensory', group.get_color('stim'), title='Visual Condition')
+    group.plot_wave(epo['stim_visual_LS'], visual_SM, 'SM', group.get_color('SM'), fig=fig)
+    group.plot_wave(epo['stim_visual_LS'], motor_visual, 'motor', group.get_color('motor'), fig=fig)
+    group.save_wave(layout, fig, 'stim_visual')
 
-    # fig = group.plot_wave(epo['resp'], sensory_visual, 'sensory', group.get_color('stim'), title='Text Condition')
-    # group.plot_wave(epo['resp'], visual_SM, 'SM', group.get_color('SM'), fig=fig)
-    # group.plot_wave(epo['resp'], motor_visual, 'motor', group.get_color('motor'), fig=fig)
-    # group.save_wave(layout, fig, 'resp_visual')
+    fig = group.plot_wave(epo['resp_visual_LS'], sensory_visual, 'sensory', group.get_color('stim'), title='Visual Condition')
+    group.plot_wave(epo['resp_visual_LS'], visual_SM, 'SM', group.get_color('SM'), fig=fig)
+    group.plot_wave(epo['resp_visual_LS'], motor_visual, 'motor', group.get_color('motor'), fig=fig)
+    group.save_wave(layout, fig, 'resp_visual')
 
 
 ##############################################################################################
