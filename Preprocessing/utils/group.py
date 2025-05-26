@@ -49,15 +49,15 @@ def get_color(cond, value=None):
         'sound': (0, 0, 1), # blue
         'image': (0.13, 0.55, 0.13), # green
         'text': (1, 0, 0), # red
-        'visual': (0.792, 0.451, 0.878), # purple
+        'visual': (0, 0.82, 0), # green
         ### for grouping
         'both': (1, 0, 1), # magenta
         'all': (0,0,0), # black
 
         ### when modality is same - use these
         'SM': (1, 0, 0), # red
-        'motor': (0, 0.48, 1), # green
-        'stim': (0, 0.7, 0) # blue
+        'motor': (0, 0.48, 1), # blue
+        'stim': (0, 0.7, 0) # green
         }
     if cond not in base_colors:
         raise ValueError(f"Unknown Condition: {cond}")
