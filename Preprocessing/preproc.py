@@ -28,7 +28,7 @@ def setup_logging(debug):
     for handler in logging.root.handlers[:]:
         logging.root.removeHandler(handler)
 
-    file_handler = logging.FileHandler(log_path, mode='w')
+    file_handler = logging.FileHandler(log_path)
     file_handler.setLevel(lev)
     formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
     file_handler.setFormatter(formatter)
@@ -58,7 +58,7 @@ def get_epoch_config(general_mode):
         epochs = tuple(["StartCue", 'Response/image/ListenSpeak', 'Response/text/ListenSpeak', 'Response/sound/ListenSpeak'])
         return epochs
     elif general_mode == 3: # VISUAL - COMBINING IMAGE AND TEXT
-        return ('StartCue', 'visual')
+        return ('StartCue', 'Response/visual')
 
 def run_preprocessing(layout, subjects, task_list, epochs, debug, plot_in):
     for sub in subjects:
