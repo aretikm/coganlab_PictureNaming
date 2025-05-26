@@ -33,13 +33,12 @@ from itertools import product
 # for running many conds
 plot_onsets = False
 plot_brains = False
-plot_traces = False
+plot_traces = True
 check_half_subs = False
 debug = False
 print_lengths = True
 plot_avg_HG_on_brain = False
 reload_data = False
-exclude = ['D0107']
 
 sig = {} # holds the set of significant electrode indices
 epo = {} # holds the epoch data for plotting the waveform
@@ -48,12 +47,15 @@ epo = {} # holds the epoch data for plotting the waveform
 epochs = tuple(e for e in ["Response"] + ["GoCue"] + list(map("/".join, product(['Stimulus', 'Response'], ['image', 'text', 'sound'], ['JustListen', 'ListenSpeak']))))
 ep = ph.zip_epochs(epochs)
 e, t, names = zip(*ep)
+names = list(names)
+names.append('stim_visual_LS')  # visual stim condition - combines text and image
+names.append('resp_visual_LS')  # visual resp condition - combines text and image
 
-conds = list(names)
+conds = names.copy()
 conds.append("pre_resp")
 conds.append("post_go")
 conds.append("post_resp")
-conds.append('stim_visual_LS')  # visual stim condition - combines text and image
+
 layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
 
@@ -130,7 +132,7 @@ sensory_visual = stim_visual - visual_SM
 motor_sound = sig['resp_sound_LS'] - stim_sound
 motor_image = sig['resp_image_LS'] - stim_image - stim_sound
 motor_text = sig['resp_text_LS'] - stim_text - stim_sound
-# motor_visual = sig['resp_visual_LS'] - stim_visual - stim_sound
+motor_visual = sig['resp_visual_LS'] - stim_visual - stim_sound
 # motor_visual = sig['post_resp'] - sensory_visual - visual_SM - stim_sound DO LATER WITH VIS
 
 motor = motor_sound & motor_image & motor_text
@@ -139,8 +141,8 @@ motor_sound_uniq = motor_sound.difference(motor_image, motor_text)
 motor_image_uniq = motor_image.difference(motor_sound, motor_text)
 motor_text_uniq = motor_text.difference(motor_sound, motor_image)
 
-# visual_v_sound_motor = motor_visual.difference(motor_sound)
-# sound_v_visual_motor = motor_sound.difference(motor_visual)
+visual_v_sound_motor = motor_visual.difference(motor_sound)
+sound_v_visual_motor = motor_sound.difference(motor_visual)
 
 # messing around with visual motor, using OR vs AND
 # motor_visual_xor = (motor_image | motor_text) - sensory_sound
@@ -256,7 +258,7 @@ if plot_brains:
 if plot_traces:
     conds = list(names)
     for cond in conds:
-        epo[cond] = group.load_stats(layout, 'zscore', cond, exclude=exclude)
+        epo[cond] = group.load_stats(layout, 'zscore', cond)
 
     # sensory - stim aligned
     fig = group.plot_wave(epo['stim_sound_LS'], sensory_sound, 'sensory_sound_LS', group.get_color('sound'), title='Sensory electrodes')
