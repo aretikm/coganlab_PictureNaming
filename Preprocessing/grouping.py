@@ -28,22 +28,22 @@ import os
 
 import mne
 mne.viz.set_3d_backend('pyvistaqt')
+debug = False
 
 from itertools import product
+# OPTIONS
+reload_data = False
+check_half_subs = False
+print_lengths = True
+plot_avg_HG_on_brain = False
+
 # for running many conds
 plot_onsets = False
 plot_brains = False
-plot_traces = True 
-check_half_subs = False
-debug = False
-print_lengths = True
-plot_avg_HG_on_brain = False
-reload_data = False
+plot_traces = False
+plot_histograms = True
 
-sig = {} # holds the set of significant electrode indices
-epo = {} # holds the epoch data for plotting the waveform
-
-# all base epochs - splitting both stim and resp epochs by condition
+# CONDS
 epochs = tuple(e for e in ["Response"] + ["GoCue"] + list(map("/".join, product(['Stimulus', 'Response'], ['image', 'text', 'sound'], ['JustListen', 'ListenSpeak']))))
 ep = ph.zip_epochs(epochs)
 e, t, names = zip(*ep)
@@ -59,10 +59,13 @@ conds.append("post_resp")
 layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
 
+sig = {} # holds the set of significant electrode indices
+epo = {} # holds the epoch data for plotting the waveform
 stat_path = os.path.join(layout.root, 'derivatives', 'stats', 'group')
 if reload_data:
     group.stat_loader_wrapper(layout, conds, stat_path, append=True)
 
+# LOAD THE DATA IN
 sig_path = os.path.join(stat_path, 'sig_indices.pkl')
 with open(sig_path, 'rb') as f:
     sig = pickle.load(f)
@@ -393,6 +396,12 @@ if plot_avg_HG_on_brain:
     epo_percent['resp'] = group.load_stats(layout, 'percent', 'resp')
     group.spatial_dynamics(layout,sig,epo_percent,sig_conds=['sound_SM', 'image_SM', 'text_SM'],epo_conds=['resp', 'resp', 'resp'],pre_artic_window=(-0.5,0), stat_type='percent')
 
+
+if plot_histograms:
+    for cond in conds:
+        ch_labels_roi,ch_labels_clean = group.chs2atlas(data_orig.labels[0])
+        roi_counts = group.count_rois(ch_labels_roi, sig[cond])
+        group.plot_hist(layout, roi_counts, group.get_color(cond), f"{cond}", directory='a2009s')
 
 
 ##############################################################################################

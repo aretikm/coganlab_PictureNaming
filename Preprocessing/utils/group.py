@@ -11,7 +11,7 @@ except ModuleNotFoundError:
     import config as config
     
 
-def replace_value(x):
+def replace_value(x, skip=True):
     ''' Replaces channel names
     
     At times, the channels aren't labeled the same way in the
@@ -23,7 +23,7 @@ def replace_value(x):
         logging.info(f"reformatting {x} to LPULV")
         num = x[4:]
         return ('LPULV' + str(num))
-    if x[0:3] == 'RAI':
+    if skip and x[0:3] == 'RAI':
         logging.info(f"removing {x}")
         return None
     return x
@@ -57,10 +57,27 @@ def get_color(cond, value=None):
         ### when modality is same - use these
         'SM': (1, 0, 0), # red
         'motor': (0, 0.48, 1), # blue
-        'stim': (0, 0.7, 0) # green
+        'stim': (0, 0.7, 0), # green
+        'resp': (0.9, 0.6, 1), # purple
+        'go': (0.8, 1, 0.1), # yellow
         }
     if cond not in base_colors:
-        raise ValueError(f"Unknown Condition: {cond}")
+        if 'sound' in cond:
+            cond='sound'
+        elif 'image' in cond:
+            cond='image'
+        elif 'text' in cond:
+            cond='text'
+        elif 'visual' in cond:
+            cond='visual'
+        elif 'motor' in cond:
+            cond='motor'
+        elif 'resp' in cond:
+            cond='resp'
+        elif 'go' in cond:
+            cond='go'
+        else:
+            raise ValueError(f"Unknown Condition: {cond}")
     
     base = base_colors[cond]
     white = (1, 1, 1)
@@ -509,7 +526,7 @@ def plot_onsets(layout, data_inp, cond):
     fig.savefig(file_dir)
 
 
-def format_chans(labels):
+def format_chans(labels, skip=True):
     '''Format for plot_on_average is a list of subs
     and a list of lists of channel names. This function:
      - takes a list of strings (labels) of the significant electrodes 
@@ -526,10 +543,12 @@ def format_chans(labels):
 
     for lab in labels:
         id, ch = lab.split()
-        if '107' in id:
+        if skip and '107' in id:
             continue
         sub = 'D' + id[1:].lstrip('0') # fixing formatting in subid
-        chan = replace_value(ch) # Sometimes channels not named correctly
+        chan = replace_value(ch, skip=False) # Sometimes channels not named correctly
+        if not skip and '107' in sub:
+            sub = sub + 'B'
         if chan is not None:
             formatted = sub + '-' + chan
             sub_channels[sub].append(formatted)
@@ -699,10 +718,12 @@ def chs2atlas(chans_all):
     from ieeg.viz.mri import subject_to_info, gen_labels
     import os
 
-    subjs_s, chans = format_chans(chans_all)
+    subjs_s, chans = format_chans(chans_all, skip=False)
     print(subjs_s, chans)
     ch_labels = dict()
     for sub in subjs_s:
+        if '107' in sub:
+            sub = 'D107B'
         info_i = subject_to_info(sub)
         try:
             ch_labels_k = gen_labels(info_i, sub, atlas='.a2009s') # not all my patients have this
@@ -719,30 +740,74 @@ def chs2atlas(chans_all):
         value = str(row['Left and Right Hemisphere']).split('_')[0]
         mapping_dict[key] = value
     mapping_dict['TE1.0/TE1.2'] = 'STG'
+
     ch_labels_roi = dict()
     ch_labels_clean = dict()
-    for key, value in ch_labels.items():
-        if key in chans:
-            ch_labels_clean[key]=value
-            try:
-                # ch_labels_roi[key] = mapping_dict[value.split("_")[0]] # mapping dict doesn't currently work
-                ch_labels_roi[key] = value
-            except KeyError as e:
-                ch_labels_roi[key] = 'unknown'
+    for i, ch in enumerate(chans): # looping through significant channels instead
+        ch_labels_clean[ch] = ch_labels[ch]
+        # for now, just make roi = clean
+        ch_labels_roi[i] = (ch, ch_labels[ch])
     return ch_labels_roi,ch_labels_clean
 
 
-def atlas_2_hist(ch_labels_roi, picks, color):
+def count_rois(ch_labels_roi, picks):
     ''' Create a histogram of channel counts per ROI
     Args:
         ch_labels_roi (dict): dictionary of channel names to ROIs
         picks (list): list of channel names to plot
         color (tuple): RGB color for the histogram bars
     '''
-    import matplotlib.pyplot as plt
     import numpy as np
 
-    labs = {pick: ch_labels_roi[pick] for pick in picks}
+    labels = {pick: ch_labels_roi[pick] for pick in picks}
+    roi_counts = {}
+    for key, value in labels.items():
+        curr_roi = value[1]
+        if curr_roi in roi_counts:
+            roi_counts[curr_roi] += 1
+        else:
+            roi_counts[curr_roi] = 1
+    
+    return roi_counts
+
+
+def plot_hist(layout, roi_counts, color, cond, directory=None):
+    import matplotlib.pyplot as plt
+    import os
+    save_dir = os.path.join(layout.root, 'derivatives', 'grouped', 'histograms')
+
+    if directory is not None:
+        save_dir = os.path.join(save_dir, directory)
+    os.makedirs(save_dir, exist_ok=True)
+
+    save_path = os.path.join(save_dir, f'{cond}_histogram.png')
+    plt.figure(figsize=(15, 6))
+    # Sort the values by their count in descending order
+    sorted_values = sorted(roi_counts.items(), key=lambda x: x[1], reverse=True)
+    x_labels = [item[0] for item in sorted_values]
+    y_counts = [item[1] for item in sorted_values]
+    # Create the bar plot
+    bars = plt.bar([item[0] for item in sorted_values], [item[1] for item in sorted_values],color=color)
+    plt.xlabel('.a2009s Atlas labels', fontsize=15)
+    plt.ylabel('Number of Electrodes', fontsize=15)
+    plt.xticks(fontsize=8, rotation=45, ha='right')
+    plt.yticks(fontsize=10)
+    plt.tight_layout()
+
+    # Annotate counts on top of bars
+    for bar, count in zip(bars, y_counts):
+        plt.text(
+            bar.get_x() + bar.get_width() / 2,
+            bar.get_height(),
+            str(count),
+            ha='center',
+            va='bottom',
+            fontsize=8
+        )
+
+    plt.savefig(save_path, dpi=300)
+    plt.close()
+
 
 def spatial_dynamics(layout, sig, epo, sig_conds, epo_conds, pre_artic_window, stat_type):
     '''Get spatial dynamics for conditions in conds, then plot on brains
