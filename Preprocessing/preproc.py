@@ -59,6 +59,14 @@ def get_epoch_config(general_mode):
         return epochs
     elif general_mode == 3: # VISUAL - COMBINING IMAGE AND TEXT
         return ('StartCue', 'Stimulus/visual')
+    elif general_mode == 4: # ALL - Listen speak only
+        epochs = tuple(
+            ["StartCue", "Response", "GoCue"] +
+            list(map("/".join, product(['Stimulus', 'Response'],['image', 'text', 'sound', 'visual'],
+                                       ['ListenSpeak'])))
+        )
+        return epochs
+
 
 def run_preprocessing(layout, subjects, task_list, epochs, debug, plot_in):
     for sub in subjects:
