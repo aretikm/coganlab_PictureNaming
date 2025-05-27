@@ -8,4 +8,4 @@ layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
 
 data_orig = group.load_stats(layout, 'mask', "resp")
-group.chs2atlas(data_orig.labels[0])
+ch_labels_roi,ch_labels_clean = group.chs2atlas(data_orig.labels[0])

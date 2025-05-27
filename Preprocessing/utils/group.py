@@ -592,7 +592,7 @@ def save_brain_plots(layout, fig, cond, directory=None):
     fig.close()
 
 
-def plot_wave(data_epo, sig_idx, cond, color, line_style=None, fig=None, title=None):
+def plot_wave(data_epo, sig_idx, cond, color, line_style=None, fig=None, title=None, ylim=None):
     ''' Function plots the mean waveform (plus SEM shading) for a specific condition using only the significant electrodes
     
     data_epo is already z-scored (already baseline corrected - subtracting mean of baseline period then dividing by standard deviation of baseline)
@@ -624,13 +624,6 @@ def plot_wave(data_epo, sig_idx, cond, color, line_style=None, fig=None, title=N
     #### compute mean and SEM ####
     mean_wave = np.nanmean(data_selected, axis=0) # avg time trace across significant electrodes
 
-    # normalize data at each time point across electrodes
-    # normalizes trace to 0 to 1 to show waveform shape not raw amplitude
-    # mins = np.nanmin(mean_wave, axis=0)
-    # maxs = np.nanmax(mean_wave, axis=0)
-    # ranges = maxs - mins
-    # mean_wave = (mean_wave - mins) / ranges # standard min=max normalization
-
     # SEM - standard error of the mean
     # tells you how much the sample mean of data is likely to vary from true population mean
     # here: shows how much variability there is between electrodes at each timepoint
@@ -651,7 +644,39 @@ def plot_wave(data_epo, sig_idx, cond, color, line_style=None, fig=None, title=N
     if title:
         plt.title(title)
 
+    if ylim:
+        plt.ylim(ylim)
+
     return fig
+
+
+def get_ylim(epo, sig):
+    ''' Get y-limits for plotting waveforms based on the data in epo1 and epo_2
+    '''
+    import numpy as np
+    min_val = None
+    max_val = None
+    for i, epo in enumerate(epo):
+        dat = epo.__array__()
+        curr_sig = sig[i]
+        selected = np.full(np.shape(dat), np.nan)
+        for k in curr_sig:
+            selected[k] = dat[k]
+        mean = np.nanmean(selected, axis=0)
+        curr_min = np.nanmin(mean)
+        curr_max = np.nanmax(mean)
+        if i == 0:
+            min_val = curr_min
+            max_val = curr_max
+            continue
+        if curr_min < min_val:
+            min_val = curr_min
+        if curr_max > max_val:
+            max_val = curr_max
+        
+    # Set y-limits to be 10% above and below the min and max
+    ylim = (min_val - 0.1 * abs(min_val), max_val + 0.1 * abs(max_val))
+    return ylim
 
 
 def save_wave(layout, fig, cond):
@@ -679,9 +704,13 @@ def chs2atlas(chans_all):
     ch_labels = dict()
     for sub in subjs_s:
         info_i = subject_to_info(sub)
-        ch_labels_k = gen_labels(info_i, sub, atlas='.BN_atlas') # not all my patients have this
-        for key, value in ch_labels_k.items():
-            ch_labels[f'{sub}-{key}'] = value
+        try:
+            ch_labels_k = gen_labels(info_i, sub, atlas='.a2009s') # not all my patients have this
+            for key, value in ch_labels_k.items():
+                ch_labels[f'{sub}-{key}'] = value
+        except FileNotFoundError as e:
+            print(f"File not found for subject {sub}: {e}")
+            continue
 
     df = pd.read_csv('C:\\Users\\akm87.DHE\\Documents\\github\\coganlab_PictureNaming\\Preprocessing\\utils\\atlas.csv')
     mapping_dict = {}
@@ -693,14 +722,27 @@ def chs2atlas(chans_all):
     ch_labels_roi = dict()
     ch_labels_clean = dict()
     for key, value in ch_labels.items():
-        if key in chans_all:
+        if key in chans:
             ch_labels_clean[key]=value
             try:
-                ch_labels_roi[key] = mapping_dict[value.split("_")[0]]
+                # ch_labels_roi[key] = mapping_dict[value.split("_")[0]] # mapping dict doesn't currently work
+                ch_labels_roi[key] = value
             except KeyError as e:
                 ch_labels_roi[key] = 'unknown'
     return ch_labels_roi,ch_labels_clean
 
+
+def atlas_2_hist(ch_labels_roi, picks, color):
+    ''' Create a histogram of channel counts per ROI
+    Args:
+        ch_labels_roi (dict): dictionary of channel names to ROIs
+        picks (list): list of channel names to plot
+        color (tuple): RGB color for the histogram bars
+    '''
+    import matplotlib.pyplot as plt
+    import numpy as np
+
+    labs = {pick: ch_labels_roi[pick] for pick in picks}
 
 def spatial_dynamics(layout, sig, epo, sig_conds, epo_conds, pre_artic_window, stat_type):
     '''Get spatial dynamics for conditions in conds, then plot on brains
