@@ -62,7 +62,9 @@ def get_color(cond, value=None):
         'go': (0.8, 1, 0.1), # yellow
         }
     if cond not in base_colors:
-        if 'sound' in cond:
+        if '_v_' in cond:
+            cond='both'
+        elif 'sound' in cond:
             cond='sound'
         elif 'image' in cond:
             cond='image'
@@ -76,6 +78,8 @@ def get_color(cond, value=None):
             cond='resp'
         elif 'go' in cond:
             cond='go'
+        elif 'sensorimotor' in cond:
+            cond='SM'
         else:
             raise ValueError(f"Unknown Condition: {cond}")
     
@@ -792,7 +796,6 @@ def plot_hist(layout, roi_counts, color, cond, directory=None):
     plt.ylabel('Number of Electrodes', fontsize=15)
     plt.xticks(fontsize=8, rotation=45, ha='right')
     plt.yticks(fontsize=10)
-    plt.tight_layout()
 
     # Annotate counts on top of bars
     for bar, count in zip(bars, y_counts):
@@ -804,6 +807,8 @@ def plot_hist(layout, roi_counts, color, cond, directory=None):
             va='bottom',
             fontsize=8
         )
+    plt.title(f'Electrode Counts per ROI for {cond}', fontsize=20)
+    plt.tight_layout()
 
     plt.savefig(save_path, dpi=300)
     plt.close()

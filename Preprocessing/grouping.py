@@ -32,15 +32,15 @@ debug = False
 
 from itertools import product
 # OPTIONS
-reload_data = False
+reload_data = True
 check_half_subs = False
 print_lengths = True
 plot_avg_HG_on_brain = False
 
 # for running many conds
 plot_onsets = False
-plot_brains = False
-plot_traces = False
+plot_brains = True
+plot_traces = True
 plot_histograms = True
 
 # CONDS
@@ -89,18 +89,15 @@ if print_lengths:
 ##############################################################################################
 
 ######## ALL STIMS #################### SHOULD THESE BE & OR |? changed all to OR but changing back to AND - or is not correct
+new_sig = {}
 stim_sound = sig['stim_sound_LS'] # & sig['stim_sound_JL']  
 stim_image = sig['stim_image_LS'] # & sig['stim_image_JL'] 
 stim_text = sig['stim_text_LS'] # & sig['stim_text_JL'] 
 stim_visual = sig['stim_visual_LS']
-sig['stim_sound'] = stim_sound
-sig['stim_image'] = stim_image
-sig['stim_text'] = stim_text
-
-sig['stim_visual'] = stim_visual
-print(f"difference in number of electrodes:\nstim_sound: &: {len(stim_sound)} |: {len(sig['stim_sound_JL'] | sig['stim_sound_LS'])}")
-print(f"difference in number of electrodes:\nstim_image: &: {len(stim_image)} |: {len(sig['stim_image_JL'] | sig['stim_image_LS'])}")
-print(f"difference in number of electrodes:\nstim_text: &: {len(stim_text)} |: {len(sig['stim_text_JL'] | sig['stim_text_LS'])}")
+new_sig['stim_sound'] = stim_sound
+new_sig['stim_image'] = stim_image
+new_sig['stim_text'] = stim_text
+new_sig['stim_visual'] = stim_visual
 
 #################### SENSORIMOTOR ##########################
 pre_artic = sig['post_go'] & sig['pre_resp'] # pre articulation. period after go cue and before response onset
@@ -108,10 +105,10 @@ sound_SM = sig['stim_sound_LS'] & pre_artic # sound sensorimotor
 image_SM = sig['stim_image_LS'] & pre_artic # image sensorimotor
 text_SM = sig['stim_text_LS'] & pre_artic # text sensorimotor
 visual_SM = sig['stim_visual_LS'] & pre_artic # visual sensorimotor, where visual is text and image
-sig['sound_SM'] = sound_SM
-sig['image_SM'] = image_SM
-sig['text_SM'] = text_SM
-sig['visual_SM'] = visual_SM
+new_sig['sound_SM'] = sound_SM
+new_sig['image_SM'] = image_SM
+new_sig['text_SM'] = text_SM
+new_sig['visual_SM'] = visual_SM
 # visual_SM = pre_artic & (stim_image | stim_text) # visual SM where visual is text OR image
 
 # UNIQUES: electrodes unique to specific modality
@@ -121,7 +118,9 @@ text_SM_uniq = text_SM.difference(sound_SM, image_SM)
 visual_v_sound_SM = visual_SM.difference(sound_SM)
 sound_v_visual_SM = sound_SM.difference(visual_SM)
 sensorimotor_all_conds = sound_SM & image_SM & text_SM
-
+new_sig['visual_v_sound_SM'] = visual_v_sound_SM
+new_sig['sound_v_visual_SM'] = sound_v_visual_SM
+new_sig['sensorimotor'] = sensorimotor_all_conds
 ######## ALL ELECS ####################
 all_elecs = set()
 for key in sig.keys():
@@ -132,7 +131,10 @@ sensory_sound = stim_sound - sound_SM
 sensory_image = stim_image - image_SM
 sensory_text = stim_text - text_SM
 sensory_visual = stim_visual - visual_SM 
-
+new_sig['sensory_sound'] = sensory_sound
+new_sig['sensory_image'] = sensory_image
+new_sig['sensory_text'] = sensory_text
+new_sig['sensory_visual'] = sensory_visual
 #################### MOTOR ########################## - remove sound from these?
 #motor_sound = sig['post_resp'] - sensory_sound - sound_SM
 motor_sound = sig['resp_sound_LS'] - stim_sound
@@ -140,9 +142,12 @@ motor_image = sig['resp_image_LS'] - stim_image - stim_sound
 motor_text = sig['resp_text_LS'] - stim_text - stim_sound
 motor_visual = sig['resp_visual_LS'] - stim_visual - stim_sound
 # motor_visual = sig['post_resp'] - sensory_visual - visual_SM - stim_sound DO LATER WITH VIS
-
+new_sig['motor_sound'] = motor_sound
+new_sig['motor_image'] = motor_image
+new_sig['motor_text'] = motor_text
+new_sig['motor_visual'] = motor_visual
 motor = motor_sound & motor_image & motor_text
-
+new_sig['motor'] = motor
 motor_sound_uniq = motor_sound.difference(motor_image, motor_text)
 motor_image_uniq = motor_image.difference(motor_sound, motor_text)
 motor_text_uniq = motor_text.difference(motor_sound, motor_image)
@@ -398,9 +403,9 @@ if plot_avg_HG_on_brain:
 
 
 if plot_histograms:
-    for cond in conds:
+    for cond in new_sig.keys():
         ch_labels_roi,ch_labels_clean = group.chs2atlas(data_orig.labels[0])
-        roi_counts = group.count_rois(ch_labels_roi, sig[cond])
+        roi_counts = group.count_rois(ch_labels_roi, new_sig[cond])
         group.plot_hist(layout, roi_counts, group.get_color(cond), f"{cond}", directory='a2009s')
 
 
