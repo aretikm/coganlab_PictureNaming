@@ -563,7 +563,7 @@ def format_chans(labels, skip=True):
     return subs, chan_names
 
 
-def plot_brain(data, idx_set, cond_col, fig=None):
+def plot_brain(data, idx_set, cond_col, fig=None, label_each=None):
     '''Plots electrodes on brains
     Args:
         data (LabeledArray): ALL channels, not just significant ones. This is what idx_set indexes into
@@ -587,7 +587,7 @@ def plot_brain(data, idx_set, cond_col, fig=None):
     if fig is not None: # can pass in a figure to plot electrodes on top of
         plot_on_average(subs, picks=chans, fig=fig, hemi='both', color=cond_col, size=0.25, transparency=0.3)
     else:
-        fig = plot_on_average(subs, picks=chans, hemi='both', color=cond_col, size=0.25, transparency=0.3)
+        fig = plot_on_average(subs, picks=chans, hemi='both', color=cond_col, size=0.25, transparency=0.3, label_every=label_each)
     
     return fig
 
@@ -885,7 +885,47 @@ def spatial_dynamics(layout, sig, epo, sig_conds, epo_conds, pre_artic_window, s
         save_brain_plots(layout, brain_fig, name, directory='spatial_dynamics')
         
 
+def manual_muscle_chan_removal(data_orig, sig):
+    remove = set()
+    for i, chan in enumerate(data_orig.labels[0]):
+        ch = chan.split()[1]
         
+        if ('ltmm' in ch.lower() or 
+        'ltp' in ch.lower() or 
+        'ltam' in ch.lower() or
+        'ltpi' in ch.lower() or
+        'rtmm' in ch.lower() or
+        'rtp' in ch.lower() or
+        'rtam' in ch.lower() or
+        'rtpi' in ch.lower() or
+        'roam' in ch.lower() and '86' in chan.split()[0] or
+        'ropm' in ch.lower() and '86' in chan.split()[0] or
+        'ltas' in ch.lower() and '123' in chan.split()[0] or
+        'ltms' in ch.lower() and '123' in chan.split()[0] or
+        'lai1' in ch.lower() or
+        'lai2' in ch.lower() or
+        'lai3' in ch.lower() or 
+        'rip' in ch.lower() or
+        'rpi' in ch.lower() or       
+        'rai1' in ch.lower() or
+        'rai2' in ch.lower() or
+        'rai3' in ch.lower() or
+        'lai4' in ch.lower() or
+        'lai5' in ch.lower() or
+        'lai6' in ch.lower() or 
+        'rai4' in ch.lower() or
+        'rai5' in ch.lower() or
+        'rai6' in ch.lower() 
+        ):
+            print(f"removing {chan}")
+            remove.add(i)
+    for cond in sig.keys():
+        sig[cond] = sig[cond] - remove
+    
+    return sig
+
+
+
 
 
 

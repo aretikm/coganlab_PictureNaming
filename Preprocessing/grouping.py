@@ -39,17 +39,17 @@ plot_avg_HG_on_brain = False
 
 # for running many conds
 plot_onsets = False
-plot_brains = False
+plot_brains = True
 plot_traces = False
 plot_histograms = False
 
 # CONDS
-epochs = tuple(e for e in ["Response"] + ["GoCue"] + list(map("/".join, product(['Stimulus', 'Response'], ['image', 'text', 'sound'], ['JustListen', 'ListenSpeak']))))
+epochs = tuple(e for e in ["Response"] + ["GoCue"] + list(map("/".join, product(['Stimulus', 'Response'], ['image', 'text', 'sound', 'visual'], ['ListenSpeak']))))
 ep = ph.zip_epochs(epochs)
 e, t, names = zip(*ep)
 names = list(names)
-names.append('stim_visual_LS')  # visual stim condition - combines text and image
-names.append('resp_visual_LS')  # visual resp condition - combines text and image
+# names.append('stim_visual_LS')  # visual stim condition - combines text and image
+# names.append('resp_visual_LS')  # visual resp condition - combines text and image
 
 conds = names.copy()
 conds.append("pre_resp")
@@ -79,6 +79,9 @@ if print_lengths:
     for key in sig.keys():
         print(f"# {key}: {len(sig[key])}")
 
+
+## MANUAL MUSCLE CHAN REJECTION
+check = group.manual_muscle_chan_removal(data_orig, sig)
 
 ##############################################################################################
 ##############################################################################################
@@ -137,10 +140,10 @@ new_sig['sensory_text'] = sensory_text
 new_sig['sensory_visual'] = sensory_visual
 #################### MOTOR ########################## - remove sound from these?
 #motor_sound = sig['post_resp'] - sensory_sound - sound_SM
-motor_sound = sig['resp_sound_LS'] - stim_sound
-motor_image = sig['resp_image_LS'] - stim_image - stim_sound
-motor_text = sig['resp_text_LS'] - stim_text - stim_sound
-motor_visual = sig['resp_visual_LS'] - stim_visual - stim_sound
+motor_sound = sig['resp_sound_LS'] - stim_sound - stim_text
+motor_image = sig['resp_image_LS'] - stim_image - stim_sound - stim_text
+motor_text = sig['resp_text_LS'] - stim_text - stim_sound - stim_text
+motor_visual = sig['resp_visual_LS'] - stim_visual - stim_sound - stim_visual
 # motor_visual = sig['post_resp'] - sensory_visual - visual_SM - stim_sound DO LATER WITH VIS
 new_sig['motor_sound'] = motor_sound
 new_sig['motor_image'] = motor_image
