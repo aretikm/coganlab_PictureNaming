@@ -63,7 +63,7 @@ sig = {} # holds the set of significant electrode indices
 epo = {} # holds the epoch data for plotting the waveform
 stat_path = os.path.join(layout.root, 'derivatives', 'stats', 'group')
 if reload_data:
-    group.stat_loader_wrapper(layout, conds, stat_path, append=True)
+    group.stat_loader_wrapper(layout, conds, stat_path, append=False)
 
 # LOAD THE DATA IN
 sig_path = os.path.join(stat_path, 'sig_indices.pkl')
