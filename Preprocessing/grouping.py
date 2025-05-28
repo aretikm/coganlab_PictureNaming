@@ -32,7 +32,7 @@ debug = False
 
 from itertools import product
 # OPTIONS
-reload_data = False
+reload_data = True
 check_half_subs = False
 print_lengths = True
 plot_avg_HG_on_brain = False
@@ -141,15 +141,15 @@ new_sig['sensory_visual'] = sensory_visual
 #################### MOTOR ########################## - remove sound from these?
 #motor_sound = sig['post_resp'] - sensory_sound - sound_SM
 motor_sound = sig['resp_sound_LS'] - stim_sound - stim_text
-motor_image = sig['resp_image_LS'] - stim_image - stim_sound - stim_text
-motor_text = sig['resp_text_LS'] - stim_text - stim_sound - stim_text
-motor_visual = sig['resp_visual_LS'] - stim_visual - stim_sound - stim_visual
+motor_image = sig['resp_image_LS'] - stim_image - stim_sound
+motor_text = sig['resp_text_LS'] - stim_text - stim_sound
+motor_visual = sig['resp_visual_LS'] - stim_visual - stim_sound - stim_text
 # motor_visual = sig['post_resp'] - sensory_visual - visual_SM - stim_sound DO LATER WITH VIS
 new_sig['motor_sound'] = motor_sound
 new_sig['motor_image'] = motor_image
 new_sig['motor_text'] = motor_text
 new_sig['motor_visual'] = motor_visual
-motor = motor_sound & motor_image & motor_text
+motor = motor_sound & motor_visual
 new_sig['motor'] = motor
 motor_sound_uniq = motor_sound.difference(motor_image, motor_text)
 motor_image_uniq = motor_image.difference(motor_sound, motor_text)
@@ -215,6 +215,9 @@ if plot_brains:
     # group.save_brain_plots(layout, fig, 'stim_text')
     fig = group.plot_brain(data_orig, sig['stim_text_LS'], group.get_color('text'))
     group.save_brain_plots(layout, fig, 'stim_text')
+
+    fig = group.plot_brain(data_orig, sig['stim_visual_LS'], group.get_color('visual'))
+    group.save_brain_plots(layout, fig, 'stim_visual')
 
     fig = group.plot_brain(data_orig, all_elecs, group.get_color('all'))
     group.save_brain_plots(layout, fig, 'all_elecs')

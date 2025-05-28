@@ -673,13 +673,13 @@ def plot_wave(data_epo, sig_idx, cond, color, line_style=None, fig=None, title=N
     return fig
 
 
-def get_ylim(epo, sig):
+def get_ylim(epo_list, sig):
     ''' Get y-limits for plotting waveforms based on the data in epo1 and epo_2
     '''
     import numpy as np
     min_val = None
     max_val = None
-    for i, epo in enumerate(epo):
+    for i, epo in enumerate(epo_list):
         dat = epo.__array__()
         curr_sig = sig[i]
         selected = np.full(np.shape(dat), np.nan)
