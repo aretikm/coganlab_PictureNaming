@@ -32,16 +32,16 @@ debug = False
 
 from itertools import product
 # OPTIONS
-reload_data = True
+reload_data = False
 check_half_subs = False
 print_lengths = True
 plot_avg_HG_on_brain = False
 
 # for running many conds
 plot_onsets = False
-plot_brains = True
-plot_traces = True
-plot_histograms = True
+plot_brains = False
+plot_traces = False
+plot_histograms = False
 
 # CONDS
 epochs = tuple(e for e in ["Response"] + ["GoCue"] + list(map("/".join, product(['Stimulus', 'Response'], ['image', 'text', 'sound'], ['JustListen', 'ListenSpeak']))))

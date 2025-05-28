@@ -2,7 +2,8 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-BAD_PATIENTS = ['D0075', 'D0076', 'D0080', 'D0082', 'D0085', 'D0091', 'D0092', 'D0097', 'D0100', 'D0103', 'D0115', 'D0119', 'D0120', 'D0124'] # bad data
+BAD_PATIENTS = ['D0075', 'D0076', 'D0080', 'D0082', 'D0085', 'D0091', 'D0092', 'D0097', 'D0100', 'D0103', 'D0115', 'D0119', 'D0120', 'D0124']
+               # 'D0081', 'D0090', 'D0121', 'D0122', 'D0123', 'D0125'] # add back in
 
 
 from sys import platform
