@@ -55,7 +55,7 @@ def get_epoch_config(general_mode):
         )
         return epochs
     elif general_mode == 2: # SPLIT RESPONSE
-        epochs = tuple(["StartCue", 'Response/image/ListenSpeak', 'Response/text/ListenSpeak', 'Response/sound/ListenSpeak'])
+        epochs = tuple(["StartCue", 'Response/image/ListenSpeak', 'Response/text/ListenSpeak', 'Response/sound/ListenSpeak', 'Response/visual/ListenSpeak'])
         return epochs
     elif general_mode == 3: # VISUAL - COMBINING IMAGE AND TEXT
         return ('StartCue', 'Stimulus/visual')
