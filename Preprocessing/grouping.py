@@ -32,7 +32,7 @@ debug = False
 
 from itertools import product
 # OPTIONS
-reload_data = True
+reload_data = False
 check_half_subs = False
 print_lengths = True
 plot_avg_HG_on_brain = False
@@ -44,12 +44,12 @@ plot_traces = False
 plot_histograms = False
 
 # CONDS
-epochs = tuple(e for e in ["Response"] + ["GoCue"] + list(map("/".join, product(['Stimulus', 'Response'], ['image', 'text', 'sound', 'visual'], ['ListenSpeak']))))
+epochs = tuple(e for e in ["Response"] + ["GoCue"] + list(map("/".join, product(['Stimulus', 'Response'], ['image', 'text', 'sound'], ['ListenSpeak', 'JustListen']))))
 ep = ph.zip_epochs(epochs)
 e, t, names = zip(*ep)
 names = list(names)
-# names.append('stim_visual_LS')  # visual stim condition - combines text and image
-# names.append('resp_visual_LS')  # visual resp condition - combines text and image
+names.append('stim_visual_LS')  # visual stim condition - combines text and image
+names.append('resp_visual_LS')  # visual resp condition - combines text and image
 
 conds = names.copy()
 conds.append("pre_resp")
@@ -120,19 +120,24 @@ image_SM_uniq = image_SM.difference(sound_SM, text_SM)
 text_SM_uniq = text_SM.difference(sound_SM, image_SM)
 visual_v_sound_SM = visual_SM.difference(sound_SM)
 sound_v_visual_SM = sound_SM.difference(visual_SM)
-sensorimotor_all_conds = sound_SM & visual_SM
+SM_common = sound_SM & visual_SM
+SM_all = sound_SM | visual_SM
 new_sig['visual_v_sound_SM'] = visual_v_sound_SM
 new_sig['sound_v_visual_SM'] = sound_v_visual_SM
-new_sig['sensorimotor'] = sensorimotor_all_conds
+new_sig['SM_common'] = SM_common
+new_sig['SM_all'] = SM_all
 ######## ALL ELECS ####################
 all_elecs = set()
 for key in sig.keys():
     all_elecs |= sig[key]
 
 #################### SENSORY ##########################
-sensory_sound = stim_sound - sound_SM
-sensory_image = stim_image - image_SM
-sensory_text = stim_text - text_SM
+# sensory_sound = stim_sound - sound_SM # - 188 electrodes
+sensory_sound = (sig['stim_sound_LS'] & sig['stim_sound_JL']) - sound_SM
+# sensory_image = stim_image - image_SM # - 69 electrodes
+sensory_image = (sig['stim_image_LS'] & sig['stim_image_JL']) - image_SM
+# sensory_text = stim_text - text_SM # - 63 electrodes
+sensory_text = (sig['stim_text_LS'] & sig['stim_text_JL']) - text_SM
 sensory_visual = stim_visual - visual_SM 
 new_sig['sensory_sound'] = sensory_sound
 new_sig['sensory_image'] = sensory_image
@@ -157,6 +162,22 @@ motor_text_uniq = motor_text.difference(motor_sound, motor_image)
 
 visual_v_sound_motor = motor_visual.difference(motor_sound)
 sound_v_visual_motor = motor_sound.difference(motor_visual)
+
+resp_common_AIT = sig['resp_sound_LS'] & sig['resp_image_LS'] & sig['resp_text_LS']
+resp_common_AV = sig['resp_sound_LS'] & sig['resp_visual_LS']
+
+sound_trial = sig['stim_sound_LS'] & sig['resp_sound_LS']
+image_trial = sig['stim_image_LS'] & sig['resp_image_LS']
+text_trial = sig['stim_text_LS'] & sig['resp_text_LS']
+
+sound_trial_uniq = sound_trial.difference(image_trial, text_trial)
+image_trial_uniq = image_trial.difference(sound_trial, text_trial)
+text_trial_uniq = text_trial.difference(sound_trial, image_trial)
+
+motor_sound-SM = motor_sound - sound_SM
+motor_image-SM = motor_image - image_SM
+motor_text-SM = motor_text - text_SM
+
 
 
 
@@ -191,8 +212,11 @@ if plot_brains:
 
 
     # # Common to all sensorimotor conditions
-    fig = group.plot_brain(data_orig, sensorimotor_all_conds, group.get_color_old('sensorimotor'))
-    group.save_brain_plots(layout, fig, 'sensorimotor')
+    fig = group.plot_brain(data_orig, SM_common, group.get_color_old('sensorimotor'))
+    group.save_brain_plots(layout, fig, 'SM_common')
+
+    fig = group.plot_brain(data_orig, SM_all, group.get_color('sensorimotor'))
+    group.save_brain_plots(layout, fig, 'SM_all')
 
     # ######## ALL STIMS #################### changed all to OR but changing back to AND
     # fig = group.plot_brain(data_orig, sig['stim_sound_JL'], group.get_color('sound', 0.2))
@@ -222,8 +246,7 @@ if plot_brains:
     fig = group.plot_brain(data_orig, all_elecs, group.get_color('all'))
     group.save_brain_plots(layout, fig, 'all_elecs')
 
-
-    # #################### SENSORY ##########################
+    #################### SENSORY ##########################
     fig = group.plot_brain(data_orig, sensory_sound, group.get_color("sound"))
     group.save_brain_plots(layout, fig, 'sensory_sound')
 
@@ -262,6 +285,34 @@ if plot_brains:
     group.plot_brain(data_orig, visual_v_sound_motor, group.get_color('visual'), fig=fig)
     group.save_brain_plots(layout, fig, 'motor_uniqs_AV')
 
+
+    ### JUST PLOT STRAIGHT UP FROM THE EPOCHS
+    fig = group.plot_brain(data_orig, sig['resp_sound_LS'], group.get_color('sound'))
+    group.save_brain_plots(layout, fig, 'resp_sound')
+    fig = group.plot_brain(data_orig, sig['resp_image_LS'], group.get_color('image'))
+    group.save_brain_plots(layout, fig, 'resp_image')
+    fig = group.plot_brain(data_orig, sig['resp_text_LS'], group.get_color('text'))
+    group.save_brain_plots(layout, fig, 'resp_text')
+
+    fig = group.plot_brain(data_orig, resp_common_AIT, group.get_color('motor'))
+    group.save_brain_plots(layout, fig, 'resp_AIT')
+
+    fig = group.plot_brain(data_orig, resp_common_AV, group.get_color('motor'))
+    group.save_brain_plots(layout, fig, 'resp_AV')
+
+    fig = group.plot_brain(data_orig, sound_trial, group.get_color('sound'))
+    group.save_brain_plots(layout, fig, 'auditory_trial')
+    
+    fig = group.plot_brain(data_orig, image_trial, group.get_color('image'))
+    group.save_brain_plots(layout, fig, 'image_trial')
+
+    fig = group.plot_brain(data_orig, text_trial, group.get_color('text'))
+    group.save_brain_plots(layout, fig, 'text_trial')
+
+    fig = group.plot_brain(data_orig, sound_trial_uniq, group.get_color('sound')) 
+    fig = group.plot_brain(data_orig, image_trial_uniq, group.get_color('image'), fig=fig) 
+    fig = group.plot_brain(data_orig, text_trial_uniq, group.get_color('text'), fig=fig)
+    group.save_brain_plots(layout, fig, 'trial_uniqs_AIT')
 
     pass
 

@@ -600,7 +600,7 @@ def save_brain_plots(layout, fig, cond, directory=None):
     if directory is not None:
         save_dir = os.path.join(save_dir, directory)
     else:
-        save_dir = os.path.join(save_dir, 'brain')
+        save_dir = os.path.join(save_dir, 'brain', cond)
     if not os.path.exists(save_dir):
         os.makedirs(save_dir)
     fig.show_view("lateral", hemi='lh')
