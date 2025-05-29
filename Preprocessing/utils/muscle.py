@@ -22,7 +22,7 @@ print(PN_path)
 layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
 
-sub = 'D0090'
+sub = 'D0108'
 ## LOAD DATA AND DO CHANNEL OUTLIER REMOVAL
 # good = ph.load_data_wrapper(layout, sub, 'clean', 0, 1)
 # good = ph.load_data_wrapper(layout, sub, 'clean', 0, 0)
@@ -59,9 +59,9 @@ all_bad = [x for x in all_bad if x not in names_to_remove]
 
 
 # update back to good: 
-goods = []
+goods = ['LIP9']
 fnames = spec.info['subject_info'].get('files', None)
-
+all_bad = [x for x in all_bad if x not in goods]
 import os
 for i, file in enumerate(fnames):
     fname = os.path.join(layout.root, file)
