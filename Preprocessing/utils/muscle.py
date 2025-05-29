@@ -22,7 +22,7 @@ print(PN_path)
 layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
 
-sub = 'D0123'
+sub = 'D0085'
 ## LOAD DATA AND DO CHANNEL OUTLIER REMOVAL
 # good = ph.load_data_wrapper(layout, sub, 'clean', 0, 1)
 # good = ph.load_data_wrapper(layout, sub, 'clean', 0, 0)
@@ -43,9 +43,26 @@ figs = chan_grid(spec, size=(20, 10), vlim=(-2, 2), cmap=parula_map, show=True, 
 
 update(spec, layout, "muscle")
 
+
 names = []
-for i in (range(1, 16)):
-    n = 'LTLI' + str(i)
+for i in (range(1, 4)):
+    n = 'RAI' + str(i)
     names.append(n)
 
 all_bad.extend(names)
+
+
+names_to_remove = names
+
+# If your array is called arr (e.g., all_bad or spec.ch_names)
+all_bad = [x for x in all_bad if x not in names_to_remove]
+
+
+# update back to good: 
+goods = ['LTPM11', 'LTPM12', 'LTPM13', 'LTPM14']
+fnames = spec.info['subject_info'].get('files', None)
+
+import os
+for i, file in enumerate(fnames):
+    fname = os.path.join(layout.root, file)
+    update(fname, channels=goods, status='good', verbose=None)

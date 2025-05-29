@@ -38,7 +38,7 @@ subjects = layout.get(return_type="id", target="subject")
 print("_________________paths and layout set_______________")
 #for one patient
 #subjects = 
-subjects = ['D0097']
+subjects = ['D0085']
 not_done = []
 #sub = 'D0076'
 

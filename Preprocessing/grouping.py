@@ -32,7 +32,7 @@ debug = False
 
 from itertools import product
 # OPTIONS
-reload_data = False
+reload_data = True
 check_half_subs = False
 print_lengths = True
 plot_avg_HG_on_brain = False
@@ -174,9 +174,9 @@ sound_trial_uniq = sound_trial.difference(image_trial, text_trial)
 image_trial_uniq = image_trial.difference(sound_trial, text_trial)
 text_trial_uniq = text_trial.difference(sound_trial, image_trial)
 
-motor_sound-SM = motor_sound - sound_SM
-motor_image-SM = motor_image - image_SM
-motor_text-SM = motor_text - text_SM
+motor_sound_SM = motor_sound & sound_SM
+motor_image_SM = motor_image & image_SM
+motor_text_SM = motor_text & text_SM
 
 
 
