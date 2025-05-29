@@ -45,8 +45,8 @@ update(spec, layout, "muscle")
 
 
 names = []
-for i in (range(1, 13)):
-    n = 'LTMM' + str(i)
+for i in (range(1, 10)):
+    n = 'LTPS' + str(i)
     names.append(n)
 
 all_bad.extend(names)
@@ -59,7 +59,7 @@ all_bad = [x for x in all_bad if x not in names_to_remove]
 
 
 # update back to good: 
-goods = ['LIP9']
+goods = ['LPAM16']
 fnames = spec.info['subject_info'].get('files', None)
 all_bad = [x for x in all_bad if x not in goods]
 import os
