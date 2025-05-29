@@ -23,17 +23,17 @@ subjects = layout.get(return_type="id", target="subject")
 
 print("_________________paths and layout set_______________")
 
-# subjects = ['D0097']
+subjects = ['D0090']
 not_done = []
 
 for sub in subjects:
     if '75' in sub or '76' in sub:
         continue
     try:
-        spec_type = 'multitaper'
+        spec_type = 'wavelet'
         if spec_type == 'wavelet':
-            conds = ["start", "stim_vis", "stim_text", "stim_aud", "go", "resp"] #WAVELET
-            # conds = ["stim_aud", "stim_vis", "resp", "go"]
+            #conds = ["start", "stim_vis", "stim_text", "stim_aud", "go", "resp"] #WAVELET
+            conds = ["resp", "stim_sound_LS", "stim_image_LS"]
         elif spec_type == 'multitaper':
             conds = ["start", "stim_vis", "stim_text", "stim_aud", "go", "resp"]
         for cond in conds:

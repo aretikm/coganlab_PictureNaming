@@ -38,7 +38,7 @@ subjects = layout.get(return_type="id", target="subject")
 print("_________________paths and layout set_______________")
 #for one patient
 #subjects = 
-subjects = ['D0085']
+subjects = ['D0090']
 not_done = []
 #sub = 'D0076'
 
@@ -59,8 +59,7 @@ for sub in subjects:
         good = crop_empty_data(raw, )
 
         # mark channel outliers as bad, only need to do once
-        # if '102' in sub:
-        #     raw.info['bads'] = channel_outlier_marker(good, 3, 2)
+        raw.info['bads'] = channel_outlier_marker(good, 3, 2)
         
         print("Dropping bad channels: {}".format(raw.info['bads']))
         # Drop the bad channels, load data, do common average referencing
@@ -77,13 +76,13 @@ for sub in subjects:
 
         print("_____________Running wavelet spectrograms_____________")
         # run the wavelet spectrograms to remove any other noisy channels
-        for epoch, t, name in zip(
-                ("StartCue", "Stimulus/image", "Stimulus/text", "Stimulus/sound", "GoCue/ListenSpeak", "Response"),
-                ((-0.5, 0.5), (-0.5, 2), (-0.5, 2), (-0.5, 2), (-1, 2), (-1, 1)),
-                ("start", "stim_vis", "stim_text", "stim_aud", "go", "resp", )):
-        # for epoch, t, name in zip(("StartCue", "Response"),
-        #                           ((-0.5, 0.5), (-1, 1)),
-        #                           ("start", "resp", )):
+        # for epoch, t, name in zip(
+        #         ("StartCue", "Stimulus/image", "Stimulus/text", "Stimulus/sound", "GoCue/ListenSpeak", "Response"),
+        #         ((-0.5, 0.5), (-0.5, 2), (-0.5, 2), (-0.5, 2), (-1, 2), (-1, 1)),
+        #         ("start", "stim_vis", "stim_text", "stim_aud", "go", "resp", )):
+        for epoch, t, name in zip(("StartCue", "Response"),
+                                  ((-0.5, 0.5), (-1, 1)),
+                                  ("start", "resp", )):
             times = [None, None]
             times[0] = t[0] - 0.5
             times[1] = t[1] + 0.5
