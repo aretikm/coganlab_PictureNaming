@@ -23,7 +23,7 @@ subjects = layout.get(return_type="id", target="subject")
 
 print("_________________paths and layout set_______________")
 
-subjects = ['D0125']
+subjects = ['D0097']
 not_done = []
 
 for sub in subjects:
