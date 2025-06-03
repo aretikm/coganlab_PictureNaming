@@ -40,7 +40,7 @@ plot_avg_HG_on_brain = False
 # for running many conds
 plot_onsets = False
 plot_brains = True
-plot_traces = False
+plot_traces = True
 plot_histograms = False
 
 # CONDS
@@ -81,7 +81,7 @@ if print_lengths:
 
 
 ## MANUAL MUSCLE CHAN REJECTION
-check = group.manual_muscle_chan_removal(data_orig, sig)
+#check = group.manual_muscle_chan_removal(data_orig, sig)
 
 ##############################################################################################
 ##############################################################################################

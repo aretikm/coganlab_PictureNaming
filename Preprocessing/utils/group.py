@@ -314,6 +314,7 @@ def load_stats(layout, stat_type, cond, contrast: str = 'start', exclude: list=[
             case "mask":
                 # data should already have bad channels removed
                 sub_data = sub_dataset[0].data # mask data (0s and 1s depending on if cluster is significant)
+                
                 sub_chans = sub_dataset[0].ch_names # channel names corresponding to mask data
 
                 # # replace channel names that are wrong - do this later. Don't seem to need it rn
