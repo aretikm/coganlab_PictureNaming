@@ -18,19 +18,13 @@ from itertools import product
 from bids import BIDSLayout 
 import numpy as np
 from ieeg import Doubles
+import config as config
+
 print("_______Finished loading packages__________")
 
 print("_______Setting paths________")
 # paths
-HOME = os.path.expanduser("~")
-LAB_root = os.path.join(HOME, "Box", "CoganLab")
-PN_path = os.path.join(LAB_root, "BIDS-1.3_PictureNaming", "BIDS")
-
-print("PN path: {}".format(PN_path))
-
-# layout is a lightweight container for all files in a BIDS directory
-#layout = get_data("PictureNaming", root=LAB_root)
-layout = BIDSLayout(PN_path, derivatives=True)
+layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
 
 subjects = layout.get(return_type="id", target="subject")
@@ -38,7 +32,7 @@ subjects = layout.get(return_type="id", target="subject")
 print("_________________paths and layout set_______________")
 #for one patient
 #subjects = 
-subjects = ['D0090']
+subjects = ['D0123']
 not_done = []
 #sub = 'D0076'
 
@@ -59,7 +53,7 @@ for sub in subjects:
         good = crop_empty_data(raw, )
 
         # mark channel outliers as bad, only need to do once
-        raw.info['bads'] = channel_outlier_marker(good, 3, 2)
+        # raw.info['bads'] = channel_outlier_marker(good, 3, 2)
         
         print("Dropping bad channels: {}".format(raw.info['bads']))
         # Drop the bad channels, load data, do common average referencing
@@ -80,9 +74,9 @@ for sub in subjects:
         #         ("StartCue", "Stimulus/image", "Stimulus/text", "Stimulus/sound", "GoCue/ListenSpeak", "Response"),
         #         ((-0.5, 0.5), (-0.5, 2), (-0.5, 2), (-0.5, 2), (-1, 2), (-1, 1)),
         #         ("start", "stim_vis", "stim_text", "stim_aud", "go", "resp", )):
-        for epoch, t, name in zip(("StartCue", "Response"),
+        for epoch, t, name in zip(("StartCue", "Response", "Stimulus/sound", "Stimulus/image"),
                                   ((-0.5, 0.5), (-1, 1)),
-                                  ("start", "resp", )):
+                                  ('start', 'resp', 'stim_sound_LS', 'stim_image_LS')):
             times = [None, None]
             times[0] = t[0] - 0.5
             times[1] = t[1] + 0.5
@@ -103,6 +97,7 @@ for sub in subjects:
             spec_a.info['subject_info']['files'] = tuple(fnames)
             spec_a.info['bads'] = good.info['bads']
             filename = os.path.join(save_dir, f'{name}-tfr.h5')
+            print(f"Saving to: {filename}")
             mne.time_frequency.write_tfrs(filename, spec_a, overwrite=True)
 
     except:

@@ -16,6 +16,7 @@ def parse_args():
     parser.add_argument('--debug', type=int, choices=[0, 1], default=0)
     parser.add_argument('--general', type=int, default=0)
     parser.add_argument('--plot', type=int, choices=[0, 1], default=0)
+    parser.add_argument('--mark_chans', type=int, choices=[0, 1], default=0)
     return parser.parse_args()
 
 
@@ -59,16 +60,18 @@ def get_epoch_config(general_mode):
         return epochs
     elif general_mode == 3: # VISUAL - COMBINING IMAGE AND TEXT
         return ('StartCue', 'Stimulus/visual')
-    elif general_mode == 4: # ALL - Listen speak only
+    elif general_mode == 4: # ALL
         epochs = tuple(
             ["StartCue", "Response", "GoCue"] +
-            list(map("/".join, product(['Stimulus', 'Response'],['image', 'text', 'sound', 'visual'],
-                                       ['ListenSpeak'])))
+            list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'Stimulus/visual'], ['ListenSpeak', 'JustListen']))) + 
+            list(map("/".join, product(['Response/image', 'Response/text', 'Response/sound', 'Response/visual'], ['ListenSpeak'])))
         )
         return epochs
+    elif general_mode == 5: #just response, sound, and vis- for  muscle chan
+        return ("StartCue", 'Stimulus/image','Stimulus/sound', 'Response')
 
 
-def run_preprocessing(layout, subjects, task_list, epochs, debug, plot_in):
+def run_preprocessing(layout, subjects, task_list, epochs, debug, plot_in, mark):
     for sub in subjects:
         if config.env_var is not None and int(sub[1:]) != int(config.env_var):
             continue
@@ -87,7 +90,7 @@ def run_preprocessing(layout, subjects, task_list, epochs, debug, plot_in):
                     ph.line_filter_wrapper(layout, sub)
                     continue
 
-                good = ph.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=False)
+                good = ph.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=mark)
 
                 if sub_task == 'wavelet':
                     ph.run_wavelet_spec(layout, sub, good, epochs, plot=plot_in)
@@ -139,7 +142,8 @@ def main():
         "Debug": args.debug,
         "General": args.general,
         "Plot": args.plot,
-        "Subjects": {sub: task_list for sub in subjects}
+        "Subjects": {sub: task_list for sub in subjects},
+        "Mark_chans": args.mark_chans
     }
 
     if config.env_var is None:
@@ -147,7 +151,7 @@ def main():
 
     epochs = get_epoch_config(opt["General"])
 
-    run_preprocessing(layout, subjects, task_list, epochs, opt["Debug"], opt["Plot"])
+    run_preprocessing(layout, subjects, task_list, epochs, opt["Debug"], opt["Plot"], opt['Mark_chans'])
 
 
 if __name__ == "__main__":
