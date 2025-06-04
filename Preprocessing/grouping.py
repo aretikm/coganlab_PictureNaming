@@ -41,7 +41,7 @@ plot_avg_HG_on_brain = False
 plot_onsets = False
 plot_brains = True
 plot_traces = True
-plot_histograms = False
+plot_histograms = True
 
 # CONDS
 epochs = tuple(e for e in ["Response"] + ["GoCue"] + list(map("/".join, product(['Stimulus', 'Response'], ['image', 'text', 'sound'], ['ListenSpeak', 'JustListen']))))
@@ -81,7 +81,7 @@ if print_lengths:
 
 
 ## MANUAL MUSCLE CHAN REJECTION
-#check = group.manual_muscle_chan_removal(data_orig, sig)
+sig = group.manual_muscle_chan_removal(data_orig, sig, mode='some')
 
 ##############################################################################################
 ##############################################################################################

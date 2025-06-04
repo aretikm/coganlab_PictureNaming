@@ -46,7 +46,7 @@ update(spec, layout, "muscle")
 
 names = []
 for i in (range(1, 10)):
-    n = 'LHETA' + str(i)
+    n = 'LTAM' + str(i)
     names.append(n)
 
 all_bad.extend(names)

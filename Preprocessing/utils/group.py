@@ -886,40 +886,51 @@ def spatial_dynamics(layout, sig, epo, sig_conds, epo_conds, pre_artic_window, s
         save_brain_plots(layout, brain_fig, name, directory='spatial_dynamics')
         
 
-def manual_muscle_chan_removal(data_orig, sig):
+def manual_muscle_chan_removal(data_orig, sig, mode=None):
     remove = set()
-    for i, chan in enumerate(data_orig.labels[0]):
-        ch = chan.split()[1]
-        
-        if ('ltmm' in ch.lower() or 
-        'ltp' in ch.lower() or 
-        'ltam' in ch.lower() or
-        'ltpi' in ch.lower() or
-        'rtmm' in ch.lower() or
-        'rtp' in ch.lower() or
-        'rtam' in ch.lower() or
-        'rtpi' in ch.lower() or
-        'roam' in ch.lower() and '86' in chan.split()[0] or
-        'ropm' in ch.lower() and '86' in chan.split()[0] or
-        'ltas' in ch.lower() and '123' in chan.split()[0] or
-        'ltms' in ch.lower() and '123' in chan.split()[0] or
-        'lai1' in ch.lower() or
-        'lai2' in ch.lower() or
-        'lai3' in ch.lower() or 
-        'rip' in ch.lower() or
-        'rpi' in ch.lower() or       
-        'rai1' in ch.lower() or
-        'rai2' in ch.lower() or
-        'rai3' in ch.lower() or
-        'lai4' in ch.lower() or
-        'lai5' in ch.lower() or
-        'lai6' in ch.lower() or 
-        'rai4' in ch.lower() or
-        'rai5' in ch.lower() or
-        'rai6' in ch.lower() 
-        ):
-            print(f"removing {chan}")
-            remove.add(i)
+    if mode is None:
+        return
+    
+    if mode == 'all':
+        for i, chan in enumerate(data_orig.labels[0]):
+            ch = chan.split()[1]
+            if ('ltmm' in ch.lower() or 
+                'ltp' in ch.lower() or 
+                'ltam' in ch.lower() or
+                'ltpi' in ch.lower() or
+                'rtmm' in ch.lower() or
+                'rtp' in ch.lower() or
+                'rtam' in ch.lower() or
+                'rtpi' in ch.lower() or
+                'roam' in ch.lower() and '86' in chan.split()[0] or
+                'ropm' in ch.lower() and '86' in chan.split()[0] or
+                'ltas' in ch.lower() and '123' in chan.split()[0] or
+                'ltms' in ch.lower() and '123' in chan.split()[0] or
+                'lai1' in ch.lower() or
+                'lai2' in ch.lower() or
+                'lai3' in ch.lower() or 
+                'rip' in ch.lower() or
+                'rpi' in ch.lower() or       
+                'rai1' in ch.lower() or
+                'rai2' in ch.lower() or
+                'rai3' in ch.lower() or
+                'lai4' in ch.lower() or
+                'lai5' in ch.lower() or
+                'lai6' in ch.lower() or 
+                'rai4' in ch.lower() or
+                'rai5' in ch.lower() or
+                'rai6' in ch.lower() 
+                ):
+                print(f"removing {chan}")
+                remove.add(i)
+    elif mode=='some':
+        for i, chan in enumerate(data_orig.labels[0]):
+                ch = chan.split()[1]
+                if ('ltmm' in ch.lower()and '96' in chan.split()[0] or
+                    'ltmm' in ch.lower()and '96' in chan.split()[0]
+                    ):
+                    print(f"removing {chan}")
+                    remove.add(i)        
     for cond in sig.keys():
         sig[cond] = sig[cond] - remove
     
