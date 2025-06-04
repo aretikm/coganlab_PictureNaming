@@ -7,7 +7,7 @@ import preproc_helpers as preproc_helpers
 
 def line_filter_wrapper(layout, sub):
     print("Line Filtering Subject: {}".format(sub))
-    raw = raw_from_layout(layout, subject=sub, extension='.edf', preload=True)
+    raw = raw_from_layout(layout, subject=sub, extension='.edf', preload=True, scope='raw')
 
     line_filter(raw, mt_bandwidth=10., n_jobs=-3, copy=False, verbose=10,
         filter_length='700ms', freqs=[60], notch_widths=20)
@@ -32,7 +32,7 @@ if __name__ == "__main__":
     layout = preproc_helpers.get_bids_layout("PictureNaming", 1.3)
     subjects = layout.get(return_type="id", target="subject")
     
-    subjects = ['D0084']
+    subjects = ['D0091']
     for sub in subjects:
         line_filter_wrapper(layout, sub)
     

@@ -32,7 +32,7 @@ debug = False
 
 from itertools import product
 # OPTIONS
-reload_data = True
+reload_data = False
 check_half_subs = False
 print_lengths = True
 plot_avg_HG_on_brain = False
@@ -179,7 +179,7 @@ motor_image_SM = motor_image & image_SM
 motor_text_SM = motor_text & text_SM
 
 
-
+print("conjunctions done")
 
 ##############################################################################################
 ###################################    BRAINS   #############################################
