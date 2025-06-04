@@ -551,7 +551,7 @@ def format_chans(labels, skip=True):
         if skip and '107' in id:
             continue
         sub = 'D' + id[1:].lstrip('0') # fixing formatting in subid
-        chan = replace_value(ch, skip=True) # Sometimes channels not named correctly
+        chan = replace_value(ch, skip=skip) # Sometimes channels not named correctly
         if not skip and '107' in sub:
             sub = sub + 'B'
         if chan is not None:
@@ -731,7 +731,7 @@ def chs2atlas(chans_all):
             sub = 'D107B'
         info_i = subject_to_info(sub)
         try:
-            ch_labels_k = gen_labels(info_i, sub, atlas='.a2009s') # not all my patients have this
+            ch_labels_k = gen_labels(info_i, sub, atlas='.BN_atlas') # not all my patients have this
             for key, value in ch_labels_k.items():
                 ch_labels[f'{sub}-{key}'] = value
         except FileNotFoundError as e:
@@ -748,14 +748,43 @@ def chs2atlas(chans_all):
 
     ch_labels_roi = dict()
     ch_labels_clean = dict()
-    for i, ch in enumerate(chans): # looping through significant channels instead
-        ch_labels_clean[ch] = ch_labels[ch]
-        # for now, just make roi = clean
-        ch_labels_roi[i] = (ch, ch_labels[ch])
+   
+    #.a2009s logic
+    # for i, ch in enumerate(chans): # looping through significant channels instead
+    #     ch_labels_clean[ch] = ch_labels[ch]
+    #     # for now, just make roi = clean
+    #     ch_labels_roi[i] = (ch, ch_labels[ch])
+    
+    # Baishen Logic
+    # for key, value in ch_labels.items():
+    #     if key in chans:
+    #         ch_labels_clean[key] = value
+    #         try:
+    #             ch_labels_roi[key] = mapping_dict[value.split("_")[0]]
+    #         except KeyError as e:
+    #             ch_labels_roi[key] = 'unknown'
+
+    # My Logic
+    for ch in chans:
+        try:
+            label = ch_labels[ch]
+            ch_labels_clean[ch] = label
+        except KeyError as e:
+            print(ch)
+            ch_labels_clean[ch] = 'N/A'
+        
+        try:
+            label = ch_labels[ch]
+            ch_labels_roi[ch] = mapping_dict[label.split("_")[0]]
+        except KeyError as e:
+            print(ch)
+            ch_labels_roi[ch] = 'unkown'
+
+
     return ch_labels_roi,ch_labels_clean
 
 
-def count_rois(ch_labels_roi, picks):
+def count_rois(data_orig, ch_labels_roi, picks):
     ''' Create a histogram of channel counts per ROI
     Args:
         ch_labels_roi (dict): dictionary of channel names to ROIs
@@ -764,10 +793,15 @@ def count_rois(ch_labels_roi, picks):
     '''
     import numpy as np
 
-    labels = {pick: ch_labels_roi[pick] for pick in picks}
+    keys = list(ch_labels_roi)
+
+    selected_labels=[]
+    for i in picks:
+        selected_labels.append(ch_labels_roi[keys[i]])
+
     roi_counts = {}
-    for key, value in labels.items():
-        curr_roi = value[1]
+    for i, value in enumerate(selected_labels):
+        curr_roi = value
         if curr_roi in roi_counts:
             roi_counts[curr_roi] += 1
         else:
@@ -793,7 +827,7 @@ def plot_hist(layout, roi_counts, color, cond, directory=None):
     y_counts = [item[1] for item in sorted_values]
     # Create the bar plot
     bars = plt.bar([item[0] for item in sorted_values], [item[1] for item in sorted_values],color=color)
-    plt.xlabel('.a2009s Atlas labels', fontsize=15)
+    plt.xlabel('BN Atlas labels', fontsize=15)
     plt.ylabel('Number of Electrodes', fontsize=15)
     plt.xticks(fontsize=8, rotation=45, ha='right')
     plt.yticks(fontsize=10)
@@ -926,11 +960,13 @@ def manual_muscle_chan_removal(data_orig, sig, mode=None):
     elif mode=='some':
         for i, chan in enumerate(data_orig.labels[0]):
                 ch = chan.split()[1]
-                if ('ltmm' in ch.lower()and '96' in chan.split()[0] or
-                    'ltmm' in ch.lower()and '96' in chan.split()[0]
+                sub = chan.split()[0]
+                if ('ltmm' in ch.lower() and ('93' in sub or '96' in sub)  or
+                    'ltam' in ch.lower() and ('93' in sub or '96' in sub)
                     ):
                     print(f"removing {chan}")
                     remove.add(i)        
+    print(remove)
     for cond in sig.keys():
         sig[cond] = sig[cond] - remove
     

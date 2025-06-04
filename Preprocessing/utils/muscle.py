@@ -22,7 +22,7 @@ print(PN_path)
 layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
 
-sub = 'D0096'
+sub = 'D0093'
 ## LOAD DATA AND DO CHANNEL OUTLIER REMOVAL
 # good = ph.load_data_wrapper(layout, sub, 'clean', 0, 1)
 # good = ph.load_data_wrapper(layout, sub, 'clean', 0, 0)
@@ -45,8 +45,8 @@ update(spec, layout, "muscle")
 
 
 names = []
-for i in (range(1, 10)):
-    n = 'LTAM' + str(i)
+for i in (range(1, 15)):
+    n = 'LTMM' + str(i)
     names.append(n)
 
 all_bad.extend(names)
