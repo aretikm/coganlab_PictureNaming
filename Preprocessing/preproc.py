@@ -48,18 +48,22 @@ def get_subject_list(layout, allowed_subjects=None):
 def get_epoch_config(general_mode):
     if general_mode == 0:
         return ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
-    elif general_mode == 1:
+    
+    elif general_mode == 1: # SPLIT STIM, NOT RESPONSE
         epochs = tuple(
             ["StartCue", "Response"] +
             list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound'],
                                        ['ListenSpeak'])))
         )
         return epochs
+    
     elif general_mode == 2: # SPLIT RESPONSE
         epochs = tuple(["StartCue", 'Response/image/ListenSpeak', 'Response/text/ListenSpeak', 'Response/sound/ListenSpeak', 'Response/visual/ListenSpeak'])
         return epochs
+    
     elif general_mode == 3: # VISUAL - COMBINING IMAGE AND TEXT
         return ('StartCue', 'Stimulus/visual')
+    
     elif general_mode == 4: # ALL
         epochs = tuple(
             ["StartCue", "Response", "GoCue"] +
