@@ -53,7 +53,7 @@ def get_epoch_config(general_mode):
         epochs = tuple(
             ["StartCue", "Response"] +
             list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound'],
-                                       ['ListenSpeak'])))
+                                       ['ListenSpeak', 'JustListen'])))
         )
         return epochs
     
