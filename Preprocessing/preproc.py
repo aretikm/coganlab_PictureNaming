@@ -62,7 +62,7 @@ def get_epoch_config(general_mode):
         return epochs
     
     elif general_mode == 3: # VISUAL - COMBINING IMAGE AND TEXT
-        return ('StartCue', 'Stimulus/visual')
+        return ('StartCue', 'Stimulus/visual/ListenSpeak')
     
     elif general_mode == 4: # ALL
         epochs = tuple(
