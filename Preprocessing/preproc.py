@@ -73,6 +73,9 @@ def get_epoch_config(general_mode):
         return epochs
     elif general_mode == 5: #just response, sound, and vis- for  muscle chan
         return ("StartCue", 'Stimulus/image','Stimulus/sound', 'Response')
+    
+    elif general_mode==6:
+        return("StartCue", "Response", "GoCue")
 
 
 def run_preprocessing(layout, subjects, task_list, epochs, debug, plot_in, mark):
