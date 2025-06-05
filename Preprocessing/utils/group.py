@@ -78,7 +78,7 @@ def get_color(cond, value=None):
             cond='resp'
         elif 'go' in cond:
             cond='go'
-        elif 'sensorimotor' in cond:
+        elif 'sensorimotor' in cond or 'SM' in cond:
             cond='SM'
         else:
             raise ValueError(f"Unknown Condition: {cond}")
@@ -291,13 +291,11 @@ def load_stats(layout, stat_type, cond, contrast: str = 'start', exclude: list=[
             case "zscore":
                 sub_data_epo = sub_dataset._data
                 sub_data = np.mean(sub_data_epo, axis=0)
-                for dat in sub_data:
-                    if np.isnan(dat).any():
-                        pass
-                        logging.info(f"NaN in data for {sub} {cond}")
                 sub_chans = sub_dataset.ch_names
                 if i == 0:
                     times = sub_dataset.times
+                
+                #logging.info(f"sub: {sub}, sub_chans{len(sub_chans)},sub_dat:{sub_data.shape}")
             case "power":
                 pass
             case "pval":
@@ -307,7 +305,7 @@ def load_stats(layout, stat_type, cond, contrast: str = 'start', exclude: list=[
                 sub_data = np.mean(sub_data_epo, axis=0)
                 for dat in sub_data:
                     if np.isnan(dat).any():
-                        logging.info(f"NaN in data for {sub} {cond}")
+                        pass #logging.info(f"NaN in data for {sub} {cond}")
                 sub_chans = sub_dataset.ch_names
                 if i == 0:
                     times = sub_dataset.times
@@ -784,7 +782,7 @@ def chs2atlas(chans_all):
     return ch_labels_roi,ch_labels_clean
 
 
-def count_rois(data_orig, ch_labels_roi, picks):
+def count_rois(ch_labels_roi, picks):
     ''' Create a histogram of channel counts per ROI
     Args:
         ch_labels_roi (dict): dictionary of channel names to ROIs
@@ -827,9 +825,9 @@ def plot_hist(layout, roi_counts, color, cond, directory=None):
     y_counts = [item[1] for item in sorted_values]
     # Create the bar plot
     bars = plt.bar([item[0] for item in sorted_values], [item[1] for item in sorted_values],color=color)
-    plt.xlabel('BN Atlas labels', fontsize=15)
-    plt.ylabel('Number of Electrodes', fontsize=15)
-    plt.xticks(fontsize=8, rotation=45, ha='right')
+    plt.xlabel('BN Atlas labels', fontsize=10)
+    plt.ylabel('Number of Electrodes', fontsize=10)
+    plt.xticks(fontsize=15, rotation=45, ha='right')
     plt.yticks(fontsize=10)
 
     # Annotate counts on top of bars
