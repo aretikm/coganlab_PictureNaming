@@ -40,9 +40,9 @@ plot_avg_HG_on_brain = False
 
 # for running many conds
 plot_onsets = False
-plot_brains = True #COME BACK 
-plot_traces = True
-plot_histograms = True
+brains = False #COME BACK 
+traces = True
+histograms = True
 
 # CONDS
 epochs = tuple(
@@ -99,7 +99,7 @@ print("conjunctions done")
 ##############################################################################################
 ###################################    BRAINS   #############################################
 ##############################################################################################
-if plot_brains:
+if brains:
     plot_sigs(layout,data_orig, sig, total)
 
     SM_split_conditions(layout, data_orig, sig)
@@ -126,269 +126,28 @@ if plot_brains:
 ##############################################################################################
 ###################################    TRACES   #############################################
 ##############################################################################################
-if plot_traces:
+if traces:
     conds = list(names)
     for cond in conds:
         epo[cond] = group.load_stats(layout, 'zscore', cond)
 
-    epo_list_stim = ['stim_sound_LS', 'stim_image_LS', 'stim_text_LS', 'resp_sound_LS', 'resp_image_LS', 'resp_text_LS']
-    sig_list = ['sensory_sound', 'sensory_image', 'sensory_text', 'motor_sound', 'motor_image', 'motor_text']
-    color_list = ['sound', 'image', 'text']
+    # sensory electrodes and motor electrodes in stimulus-aligned and motor-aligned
+    plot_sensory_motor(layout, epo, sig)
 
-    # sensory - stim aligned
-    ylim_AIT = group.get_ylim([epo['stim_sound_LS'], epo['stim_image_LS'], epo['stim_text_LS'],
-                               epo['resp_sound_LS'], epo['resp_image_LS'], epo['resp_text_LS']],
-                               [sensory_sound, sensory_image, sensory_text,
-                                motor_sound, motor_image, motor_text])
-    fig = group.plot_wave(epo['stim_sound_LS'], sensory_sound, 'sensory_sound_LS', group.get_color('sound'), title='Sensory electrodes', ylim=ylim_AIT)
-    group.plot_wave(epo['stim_image_LS'], sensory_image, 'sensory_image_LS', group.get_color('image'), fig=fig)
-    group.plot_wave(epo['stim_text_LS'], sensory_text, 'sensory_text_LS', group.get_color('text'), fig=fig)
-    group.save_wave(layout, fig, 'sensory_stim_AIT')
-    # motor - resp aligneds
-    fig = group.plot_wave(epo['resp_sound_LS'], motor_sound, 'motor_sound', group.get_color('sound'), title='Motor Electrodes', ylim = ylim_AIT)
-    group.plot_wave(epo['resp_image_LS'], motor_image, 'motor_image', group.get_color('image'), fig=fig)
-    group.plot_wave(epo['resp_text_LS'], motor_text, 'motor_text', group.get_color('text'), fig=fig)
-    group.save_wave(layout, fig, 'motor_resp_AIT')
+    # sensorimotor electrodes in stimulus-aligned and motor-aligned
+    plot_sensorimotor_sep(layout, epo, sig)
 
-    # sensory - stim aligned
-    ylim_AV = group.get_ylim([epo['stim_sound_LS'], epo['stim_visual_LS'],
-                                   epo['resp_sound_LS'],epo['resp_visual_LS']],
-                                   [sensory_sound, sensory_visual, 
-                                    motor_sound, motor_visual])
-    fig = group.plot_wave(epo['stim_sound_LS'], sensory_sound, 'sensory_sound_LS', group.get_color('sound'), title='Sensory electrodes', ylim=ylim_AV)
-    group.plot_wave(epo['stim_visual_LS'], sensory_visual, 'sensory_visual_LS', group.get_color('visual'), fig=fig)
-    group.save_wave(layout, fig, 'sensory_stim_AV')
-    fig = group.plot_wave(epo['resp_sound_LS'], motor_sound, 'motor_sound', group.get_color('sound'), title='Motor Electrodes', ylim=ylim_AV)
-    group.plot_wave(epo['resp_visual_LS'], motor_visual, 'motor_visual', group.get_color('visual'), fig=fig)
-    group.save_wave(layout, fig, 'motor_resp_AV')
+    # unique by modality sensorimotor electrodes in stimulus-aligned and motor-aligned
+    plot_sensorimotor_unique(layout, epo, sig)
 
+    # common sensorimotor electrodes in stimulus-aligned and motor-aligned
+    plot_sensorimotor_common(layout, epo, sig)
 
-    # sensorimotor - stim aligned
-    ylim_AIT_SM = group.get_ylim([epo['stim_sound_LS'], epo['stim_image_LS'], epo['stim_text_LS'],
-                                       epo['resp_sound_LS'], epo['resp_image_LS'], epo['resp_text_LS']],
-                                       [sound_SM, image_SM, text_SM,
-                                        sound_SM, image_SM, text_SM])
-    fig = group.plot_wave(epo['stim_sound_LS'], sound_SM, 'sound SM', group.get_color('sound'), title='SM electrodes', ylim=ylim_AIT_SM)
-    group.plot_wave(epo['stim_image_LS'], image_SM, 'image SM', group.get_color('image'), fig=fig)
-    group.plot_wave(epo['stim_text_LS'], text_SM, 'text SM', group.get_color('text'), fig=fig)
-    group.save_wave(layout, fig, 'SM_stim_AIT')
-    # SM - resp aligned
-    fig = group.plot_wave(epo['resp_sound_LS'], sound_SM, 'sound_SM_respEpoch', group.get_color('sound'), title="SM electrodes", ylim=ylim_AIT_SM)
-    group.plot_wave(epo['resp_image_LS'], image_SM, 'image_SM_respEpoch', group.get_color('image'), fig=fig)
-    group.plot_wave(epo['resp_text_LS'], text_SM, 'text_SM_respEpoch', group.get_color('text'), fig=fig)
-    group.save_wave(layout, fig, 'SM_resp_AIT')
+    # split each modality and plot sensory, SM, and motor
+    plot_by_modality(layout, epo, sig)
 
-    # sensorimotor - stim aligned
-    ylim_AIT_SM = group.get_ylim([epo['stim_sound_LS'], epo['stim_image_LS'], epo['stim_text_LS'],
-                                       epo['resp_sound_LS'], epo['resp_image_LS'], epo['resp_text_LS']],
-                                       [sound_SM_uniq, image_SM_uniq, text_SM_uniq,
-                                        sound_SM_uniq, image_SM_uniq, text_SM_uniq])
-    fig = group.plot_wave(epo['stim_sound_LS'], sound_SM_uniq, 'sound SM_uniq', group.get_color('sound'), title='SM electrodes', ylim=ylim_AIT_SM)
-    group.plot_wave(epo['stim_image_LS'], image_SM_uniq, 'image SM_uniq', group.get_color('image'), fig=fig)
-    group.plot_wave(epo['stim_text_LS'], text_SM_uniq, 'text SM_uniq', group.get_color('text'), fig=fig)
-    group.save_wave(layout, fig, 'SM_stim_uniq_AIT')
-    # SM - resp aligned
-    fig = group.plot_wave(epo['resp_sound_LS'], sound_SM_uniq, 'sound_SM_uniq_respEpoch', group.get_color('sound'), title="SM electrodes", ylim=ylim_AIT_SM)
-    group.plot_wave(epo['resp_image_LS'], image_SM_uniq, 'image_SM_uniq_respEpoch', group.get_color('image'), fig=fig)
-    group.plot_wave(epo['resp_text_LS'], text_SM_uniq, 'text_SM_uniq_respEpoch', group.get_color('text'), fig=fig)
-    group.save_wave(layout, fig, 'SM_resp_uniq_AIT')
-
-    #not unique AV
-    ylim_AV_SM = group.get_ylim([epo['stim_sound_LS'], epo['stim_visual_LS'],
-                                 epo['resp_sound_LS'], epo['resp_visual_LS']],
-                                [sound_SM, visual_SM,
-                                 sound_SM, visual_SM])
-    fig = group.plot_wave(epo['stim_sound_LS'], sound_SM, 'sound SM', group.get_color('sound'), title='SM electrodes', ylim=ylim_AV_SM)
-    group.plot_wave(epo['stim_visual_LS'], visual_SM, 'visual SM', group.get_color('visual'), fig=fig)
-    group.save_wave(layout, fig, 'SM_stim_AV')
-
-    fig = group.plot_wave(epo['resp_sound_LS'], sound_SM, 'sound_SM_respEpoch', group.get_color('sound'), title="SM electrodes", ylim=ylim_AV_SM)
-    group.plot_wave(epo['resp_visual_LS'], visual_SM, 'visual_SM_respEpoch', group.get_color('visual'), fig=fig)
-    group.save_wave(layout, fig, 'SM_resp_AV')
-
-    # Unique AV
-    ylim_AV_SM = group.get_ylim([epo['stim_sound_LS'], epo['stim_visual_LS'],
-                                 epo['resp_sound_LS'], epo['resp_visual_LS']],
-                                [sound_v_visual_SM, visual_v_sound_SM,
-                                 sound_v_visual_SM, visual_v_sound_SM])
-    fig = group.plot_wave(epo['stim_sound_LS'], sound_v_visual_SM, 'sound SM_uniq', group.get_color('sound'), title='SM electrodes', ylim=ylim_AV_SM)
-    group.plot_wave(epo['stim_visual_LS'], visual_v_sound_SM, 'visual SM_uniq', group.get_color('visual'), fig=fig)
-    group.save_wave(layout, fig, 'SM_stim_uniq_AV')
-
-    fig = group.plot_wave(epo['resp_sound_LS'], sound_v_visual_SM, 'sound_SM_uniq_respEpoch', group.get_color('sound'), title="SM electrodes", ylim=ylim_AV_SM)
-    group.plot_wave(epo['resp_visual_LS'], visual_v_sound_SM, 'visual_SM_respEpoch', group.get_color('visual'), fig=fig)
-    group.save_wave(layout, fig, 'SM_resp_uniq_AV')
-
-    ##### SM_Common electrodes
-    ylim_AV_SM_c = group.get_ylim([epo['stim_sound_LS'], epo['stim_visual_LS'],
-                                   epo['resp_sound_LS'], epo['resp_visual_LS']],
-                                   [SM_common, SM_common,
-                                    SM_common, SM_common])
-    fig = group.plot_wave(epo['stim_sound_LS'], SM_common, 'SM_common_sound', group.get_color('sound'), title='SM Common, Stimulus Epoch', ylim=ylim_AV_SM_c)
-    group.plot_wave(epo['stim_visual_LS'], SM_common, 'SM_common_visual', group.get_color('visual'), fig=fig)
-    group.save_wave(layout, fig, "SM_stim_common_AV")
-    
-    fig=group.plot_wave(epo['resp_sound_LS'], SM_common, 'SM_common_sound', group.get_color('sound'), title='SM Common, Response Epoch', ylim=ylim_AV_SM_c)
-    group.plot_wave(epo['resp_visual_LS'], SM_common, 'SM_common_visual', group.get_color('visual'), fig=fig)
-    group.save_wave(layout, fig, "SM_resp_common_AV")
-
-    ylim_AIT_SM_c = group.get_ylim([epo['stim_sound_LS'], epo['stim_image_LS'], epo['stim_text_LS'],
-                                   epo['resp_sound_LS'], epo['resp_image_LS'], epo['resp_text_LS']],
-                                   [SM_common, SM_common, SM_common,
-                                    SM_common, SM_common, SM_common])
-    fig = group.plot_wave(epo['stim_sound_LS'], SM_common, 'SM_common_sound', group.get_color('sound'), title='SM Common, Stimulus Epoch', ylim=ylim_AIT_SM_c)
-    group.plot_wave(epo['stim_image_LS'], SM_common, 'SM_common_image', group.get_color('image'), fig=fig)
-    group.plot_wave(epo['stim_text_LS'], SM_common, 'SM_common_text', group.get_color('text'), fig=fig)
-    group.save_wave(layout, fig, "SM_stim_common_AIT")
-    
-    fig=group.plot_wave(epo['resp_sound_LS'], SM_common, 'SM_common_sound', group.get_color('sound'), title='SM Common, Response Epoch', ylim=ylim_AIT_SM_c)
-    group.plot_wave(epo['resp_image_LS'], SM_common, 'SM_common_image', group.get_color('image'), fig=fig)
-    group.plot_wave(epo['resp_text_LS'], SM_common, 'SM_common_text', group.get_color('text'), fig=fig)
-    group.save_wave(layout, fig, "SM_resp_common_AIT")
-
-    ### COMMON VS UNIQ
-    ylim = group.get_ylim([epo['stim_sound_LS'], epo['stim_sound_LS'],
-                                 epo['resp_sound_LS'], epo['resp_sound_LS']],
-                                [SM_common, sound_v_visual_SM,
-                                 SM_common, sound_v_visual_SM])
-    fig = group.plot_wave(epo['stim_sound_LS'], SM_common, 'SM_common', group.get_color_old('sensorimotor'), title='Stim epoch Sound - Common SM electrodes vs Unique SM electrodes', ylim=ylim)
-    group.plot_wave(epo['stim_sound_LS'], sound_v_visual_SM, 'Uniquely sound', group.get_color('sound'), fig=fig)
-    group.save_wave(layout, fig, 'stim_common_v_sound')
-    fig = group.plot_wave(epo['resp_sound_LS'], SM_common, 'SM_common', group.get_color_old('sensorimotor'), title='Resp epoch Sound - Common SM electrodes vs Unique SM electrodes', ylim=ylim)
-    group.plot_wave(epo['resp_sound_LS'], sound_v_visual_SM, 'Uniquely sound', group.get_color('sound'), fig=fig)
-    group.save_wave(layout, fig, 'resp_common_v_sound')
-
-    # ylim=group.get_ylim([epo['stim_visual_LS'], epo['stim_visual_LS'],
-    #                      epo['resp_visual_LS'], epo['resp_visual_LS']],
-    #                      [SM_common, visual_v_sound_SM,
-    #                       SM_common, visual_v_sound_SM])
-    fig = group.plot_wave(epo['stim_visual_LS'], SM_common, 'SM_common', group.get_color_old('sensorimotor'), title='Stim epoch Visual - Common SM electrodes vs Unique SM electrodes', ylim=ylim)
-    group.plot_wave(epo['stim_visual_LS'], visual_v_sound_SM, 'Uniquely visual', group.get_color('visual'), fig=fig)
-    group.save_wave(layout, fig, 'stim_common_v_visual')
-    fig = group.plot_wave(epo['resp_visual_LS'], SM_common, 'SM_common', group.get_color_old('sensorimotor'), title='Resp epoch Visual - Common SM electrodes vs Unique SM electrodes', ylim=ylim)
-    group.plot_wave(epo['resp_visual_LS'], visual_v_sound_SM, 'Uniquely visual', group.get_color('visual'), fig=fig)
-    group.save_wave(layout, fig, 'resp_common_v_visual')
-
-    ### SAME EPO, CHANGE THE SIG ELECTRODES
-    ylim = group.get_ylim([epo['stim_sound_LS'], epo['stim_sound_LS'], epo['stim_sound_LS'],
-                                 epo['resp_sound_LS'], epo['resp_sound_LS'], epo['resp_sound_LS']],
-                                [sound_v_visual_SM, visual_v_sound_SM, SM_common,
-                                 sound_v_visual_SM, visual_v_sound_SM, SM_common])
-    fig = group.plot_wave(epo['stim_sound_LS'], sound_v_visual_SM, 'Uniquely sound', group.get_color('sound'), title='Stim epoch Sound - Uniquely sound, Uniquely visual, common', ylim=ylim)
-    group.plot_wave(epo['stim_sound_LS'], visual_v_sound_SM, 'Uniquely visual', group.get_color('visual'), fig=fig)
-    group.plot_wave(epo['stim_sound_LS'], SM_common, 'SM_common', group.get_color_old('sensorimotor'), fig=fig)
-    group.save_wave(layout, fig, 'stim_epoch_sound')
-    fig = group.plot_wave(epo['resp_sound_LS'], sound_v_visual_SM, 'Uniquely sound', group.get_color('sound'), title='Resp epoch Sound - Uniquely sound, Uniquely visual, common', ylim=ylim)
-    group.plot_wave(epo['resp_sound_LS'], visual_v_sound_SM, 'Uniquely visual', group.get_color('visual'), fig=fig)
-    group.plot_wave(epo['resp_sound_LS'], SM_common, 'SM_common', group.get_color_old('sensorimotor'), fig=fig)
-    group.save_wave(layout, fig, 'resp_epoch_sound')
-
-    ylim = group.get_ylim([epo['stim_visual_LS'], epo['stim_visual_LS'], epo['stim_visual_LS'],
-                                 epo['resp_visual_LS'], epo['resp_visual_LS'], epo['resp_visual_LS']],
-                                [sound_v_visual_SM, visual_v_sound_SM, SM_common,
-                                 sound_v_visual_SM, visual_v_sound_SM, SM_common])
-    fig = group.plot_wave(epo['stim_visual_LS'], sound_v_visual_SM, 'Uniquely sound', group.get_color('sound'), title='Stim epoch Visual - Uniquely sound, Uniquely visual, common', ylim=ylim)
-    group.plot_wave(epo['stim_visual_LS'], visual_v_sound_SM, 'Uniquely visual', group.get_color('visual'), fig=fig)
-    group.plot_wave(epo['stim_visual_LS'], SM_common, 'SM_common', group.get_color_old('sensorimotor'), fig=fig)
-    group.save_wave(layout, fig, 'stim_epoch_visual')
-    fig = group.plot_wave(epo['resp_visual_LS'], sound_v_visual_SM, 'Uniquely sound', group.get_color('sound'), title='Resp epoch Visual - Uniquely sound, Uniquely visual, common', ylim=ylim)
-    group.plot_wave(epo['resp_visual_LS'], visual_v_sound_SM, 'Uniquely visual', group.get_color('visual'), fig=fig)
-    group.plot_wave(epo['resp_visual_LS'], SM_common, 'SM_common', group.get_color_old('sensorimotor'), fig=fig)
-    group.save_wave(layout, fig, 'resp_epoch_visual')
-
-
-    ###### MODLITY ON SAME PLOT, SPLIT BY CONDITION ###############
-    ### AUD
-    ylim_aud = group.get_ylim([epo['stim_sound_LS'], epo['stim_sound_LS'], epo['stim_sound_LS'],
-                               epo['resp_sound_LS'], epo['resp_sound_LS'], epo['resp_sound_LS']],
-                               [sensory_sound, sound_SM, motor_sound,
-                                sensory_sound, sound_SM, motor_sound])
-    fig = group.plot_wave(epo['stim_sound_LS'], sensory_sound, 'sensory', group.get_color('stim'), title='Auditory Condition', ylim=ylim_aud)
-    group.plot_wave(epo['stim_sound_LS'], sound_SM, 'SM', group.get_color('SM'), fig=fig)
-    group.plot_wave(epo['stim_sound_LS'], motor_sound, 'motor', group.get_color('motor'), fig=fig)
-    group.save_wave(layout, fig, 'stim_aud')
-    fig = group.plot_wave(epo['resp_sound_LS'], sensory_sound, 'sensory', group.get_color('stim'), title='Auditory Condition', ylim=ylim_aud)
-    group.plot_wave(epo['resp_sound_LS'], sound_SM, 'SM', group.get_color('SM'), fig=fig)
-    group.plot_wave(epo['resp_sound_LS'], motor_sound, 'motor', group.get_color('motor'), fig=fig)
-    group.save_wave(layout, fig, 'resp_aud')
-
-    ylim_aud = group.get_ylim([epo['stim_sound_LS'], epo['stim_sound_LS'], epo['stim_sound_LS'], epo['stim_sound_LS'],
-                               epo['resp_sound_LS'], epo['resp_sound_LS'], epo['resp_sound_LS'], epo['resp_sound_LS']],
-                               [sensory_sound, sound_v_visual_SM, SM_common, motor_sound,
-                                sensory_sound, sound_v_visual_SM, SM_common, motor_sound])
-    fig = group.plot_wave(epo['stim_sound_LS'], sensory_sound, 'sensory', group.get_color('stim'), title='Auditory Condition', ylim=ylim_aud)
-    group.plot_wave(epo['stim_sound_LS'], sound_v_visual_SM, 'Uniquely Auditory SM', group.get_color('SM'), fig=fig)
-    group.plot_wave(epo['stim_sound_LS'], SM_common, 'Common SM', group.get_color_old('sensorimotor'), fig=fig)
-    group.plot_wave(epo['stim_sound_LS'], motor_sound, 'motor', group.get_color('motor'), fig=fig)
-    group.save_wave(layout, fig, 'stim_aud')
-    fig = group.plot_wave(epo['resp_sound_LS'], sensory_sound, 'sensory', group.get_color('stim'), title='Auditory Condition', ylim=ylim_aud)
-    group.plot_wave(epo['resp_sound_LS'], sound_v_visual_SM, 'Uniquely Auditory SM', group.get_color('SM'), fig=fig)
-    group.plot_wave(epo['resp_sound_LS'], motor_sound, 'motor', group.get_color('motor'), fig=fig)
-    group.plot_wave(epo['resp_sound_LS'], SM_common, 'Common SM', group.get_color_old('sensorimotor'), fig=fig)
-    group.save_wave(layout, fig, 'resp_aud')
-
-
-    ### IMAGE
-    ylim_image = group.get_ylim([epo['stim_image_LS'], epo['stim_image_LS'], epo['stim_image_LS'],
-                                 epo['resp_image_LS'], epo['resp_image_LS'], epo['resp_image_LS']],
-                                [sensory_image, image_SM, motor_image,
-                                 sensory_image, image_SM, motor_image])
-    fig = group.plot_wave(epo['stim_image_LS'], sensory_image, 'sensory', group.get_color('stim'), title='Image Condition', ylim=ylim_image)
-    group.plot_wave(epo['stim_image_LS'], image_SM, 'SM', group.get_color('SM'), fig=fig)
-    group.plot_wave(epo['stim_image_LS'], motor_image, 'motor', group.get_color('motor'), fig=fig)
-    group.save_wave(layout, fig, 'stim_image')
-
-    fig = group.plot_wave(epo['resp_image_LS'], sensory_image, 'sensory', group.get_color('stim'), title='Image Condition', ylim=ylim_image)
-    group.plot_wave(epo['resp_image_LS'], image_SM, 'SM', group.get_color('SM'), fig=fig)
-    group.plot_wave(epo['resp_image_LS'], motor_image, 'motor', group.get_color('motor'), fig=fig)
-    group.save_wave(layout, fig, 'resp_image')
-
-
-    ### TEXT
-    ylim_text = group.get_ylim([epo['stim_text_LS'], epo['stim_text_LS'], epo['stim_text_LS'],
-                                 epo['resp_text_LS'], epo['resp_text_LS'], epo['resp_text_LS']],
-                                [sensory_text, text_SM, motor_text,
-                                 sensory_text, text_SM, motor_text])
-    fig = group.plot_wave(epo['stim_text_LS'], sensory_text, 'sensory', group.get_color('stim'), title='Text Condition', ylim=ylim_text)
-    group.plot_wave(epo['stim_text_LS'], text_SM, 'SM', group.get_color('SM'), fig=fig)
-    group.plot_wave(epo['stim_text_LS'], motor_text, 'motor', group.get_color('motor'), fig=fig)
-    group.save_wave(layout, fig, 'stim_text')
-
-    fig = group.plot_wave(epo['resp_text_LS'], sensory_text, 'sensory', group.get_color('stim'), title='Text Condition', ylim=ylim_text)
-    group.plot_wave(epo['resp_text_LS'], text_SM, 'SM', group.get_color('SM'), fig=fig)
-    group.plot_wave(epo['resp_text_LS'], motor_text, 'motor', group.get_color('motor'), fig=fig)
-    group.save_wave(layout, fig, 'resp_text')    
-
-    ### VISUAL
-    ylim_visual = group.get_ylim([epo['stim_visual_LS'], epo['stim_visual_LS'], epo['stim_visual_LS'],
-                                 epo['resp_visual_LS'], epo['resp_visual_LS'], epo['resp_visual_LS']],
-                                [sensory_visual, visual_SM, motor_visual,
-                                 sensory_visual, visual_SM, motor_visual])
-    fig = group.plot_wave(epo['stim_visual_LS'], sensory_visual, 'sensory', group.get_color('stim'), title='Visual Condition', ylim=ylim_visual)
-    group.plot_wave(epo['stim_visual_LS'], visual_SM, 'SM', group.get_color('SM'), fig=fig)
-    group.plot_wave(epo['stim_visual_LS'], motor_visual, 'motor', group.get_color('motor'), fig=fig)
-    group.save_wave(layout, fig, 'stim_visual')
-
-    fig = group.plot_wave(epo['resp_visual_LS'], sensory_visual, 'sensory', group.get_color('stim'), title='Visual Condition', ylim=ylim_visual)
-    group.plot_wave(epo['resp_visual_LS'], visual_SM, 'SM', group.get_color('SM'), fig=fig)
-    group.plot_wave(epo['resp_visual_LS'], motor_visual, 'motor', group.get_color('motor'), fig=fig)
-    group.save_wave(layout, fig, 'resp_visual')
-    ylim_visual = group.get_ylim([epo['stim_visual_LS'], epo['stim_visual_LS'], epo['stim_visual_LS'], epo['stim_visual_LS'],
-                                 epo['resp_visual_LS'], epo['resp_visual_LS'], epo['resp_visual_LS'], epo['resp_visual_LS']],
-                                [sensory_visual, visual_v_sound_SM, SM_common, motor_visual,
-                                 sensory_visual, visual_v_sound_SM, SM_common, motor_visual])
-    fig = group.plot_wave(epo['stim_visual_LS'], sensory_visual, 'sensory', group.get_color('stim'), title='Visual Condition', ylim=ylim_visual)
-    group.plot_wave(epo['stim_visual_LS'], visual_v_sound_SM, 'Uniquely Visual SM', group.get_color('SM'), fig=fig)
-    group.plot_wave(epo['stim_visual_LS'], SM_common, 'Common SM', group.get_color_old('sensorimotor'), fig=fig)
-    group.plot_wave(epo['stim_visual_LS'], motor_visual, 'motor', group.get_color('motor'), fig=fig)
-    group.save_wave(layout, fig, 'stim_visual')
-
-    fig = group.plot_wave(epo['resp_visual_LS'], sensory_visual, 'sensory', group.get_color('stim'), title='Visual Condition', ylim=ylim_visual)
-    group.plot_wave(epo['resp_visual_LS'], visual_v_sound_SM, 'Uniquely Visual SM', group.get_color('SM'), fig=fig)
-    group.plot_wave(epo['resp_visual_LS'], motor_visual, 'motor', group.get_color('motor'), fig=fig)
-    group.plot_wave(epo['resp_visual_LS'], SM_common, 'Common SM', group.get_color_old('sensorimotor'), fig=fig)
-    group.save_wave(layout, fig, 'resp_visual')
-
+    # split each modality and plot sensory, SM unique, SM common, and motor
+    plot_by_modality_2(layout, epo, sig)
 
 
 ##############################################################################################
@@ -404,7 +163,7 @@ if plot_avg_HG_on_brain:
     group.spatial_dynamics(layout,sig,epo_percent,sig_conds=['sound_SM', 'image_SM', 'text_SM'],epo_conds=['resp', 'resp', 'resp'],pre_artic_window=(-0.5,0), stat_type='percent')
 
 
-if plot_histograms:
+if histograms:
     ch_labels_roi,ch_labels_clean = group.chs2atlas(data_orig.labels[0])
     for cond in new_sig.keys():
         roi_counts = group.count_rois(ch_labels_roi, new_sig[cond])
