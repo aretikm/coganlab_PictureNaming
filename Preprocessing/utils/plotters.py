@@ -255,6 +255,92 @@ def trial_uniq_conditions(layout, data_orig, sig):
 
 
 ##################### PLOT TRACES #####################
-def plot_traces_helper(epo_list_stim, sig_list, colors, title):
+def plot_traces_helper(epo_dict, sig_list, cond_suffixes, layout,
+                       title_stim='Sensory Electrodes', title_resp='Motor Electrodes',
+                       fig_title=None, labels=None, colors=None):
+    """
+    Plot stim and resp aligned traces for a given list of condition suffixes.
+    The epo_dict dictionary actually holds the data. The cond_suffixes list takes in the
+    suffixes and adds 'stim' or 'resp' to the beginning to be able to find them in epo_dict.
+    The sig_list should be the significant indices that I want to plot from the epochs. It
+    should be 2x the length of the cond_suffixes list since cond_suffixes will use every string and add 'stim'
+    or 'resp' to it.
 
+    Args:
+        epo_dict: dict mapping conditions keys (like 'stim_sound_LS') to LabeledArray object
+        sig_list: list of significant indices
+            - should be 2x length of cond_suffixes
+            - order will dictate what idx are plotted on which plots
+            - first half of idx will go on stim aligned plot, second on resp aligned plot
+        cond_suffixes: list of strings like ['sound_LS', 'image_LS']
+            - should be .5x length of sig_list
+        layout: used for save_wave
+        title_stim: plot title for stimulus aligned figure
+        title_resp: plot title for response aligned figure
+        fig_title: optional name for file to save figure to 
+        labels: optional list of strings to use as line labels.
+            - same length as sig_list
+            - same order as sig_list
+        colors: optional list of strings to use as colors for plotting
+            - same length and order as sig_list and labels
+    """
+    import re
+
+    assert len(sig_list) == 2 * len(cond_suffixes), "Need exactly 2 times the number of cond_suffixes for sig_list"
+    if labels is not None:
+        assert len(labels) == len(sig_list), 'Labels must be same length as sig_list'
+    if colors is not None:
+        assert len(colors) == len(cond_suffixes), 'Colors must be same length as cond_suffixes'
+
+    # create the keys that I will use to index in epo_dict to get epochs
+    stim_keys = [f'stim_{suffix}' for suffix in cond_suffixes]
+    resp_keys = [f'resp_{suffix}' for suffix in cond_suffixes]
+
+    # get epochs
+    stim_epos = [epo_dict[k] for k in stim_keys]
+    resp_epos = [epo_dict[k] for k in resp_keys]
+
+    # get the sig indices to plot on each figure
+    half = len(cond_suffixes)
+    stim_sig = sig_list[:half]
+    resp_sig = sig_list[half:]
+
+    # get labels if passed in
+    stim_labels = labels[:half] if labels else stim_keys
+    resp_labels = labels[half:] if labels else resp_keys
+
+    # get colors if passed in
+    stim_colors = colors if colors else [group.get_color(re.search(r'(sound|image|text)', k).group(1)) for k in stim_keys]
+    resp_colors = stim_colors
+    
+    # get shared ylim
+    ylim = group.get_ylim(stim_epos + resp_epos, stim_sig + resp_sig)
+
+    # plot stim_aligned
+    fig_stim = None
+    for i, key in enumerate(stim_keys):
+        fig_stim = group.plot_wave(data_epo=epo_dict[key],
+                                   sig_idx=stim_sig[i],
+                                   cond=stim_labels[i],
+                                   color=stim_colors[i], 
+                                   fig=fig_stim,
+                                   title=title_stim, 
+                                   ylim=ylim)
+        
+    if fig_title is None:
+        fig_title = '_'.join([c.split('_')[0] for c in cond_suffixes])
+    group.save_wave(layout, fig_stim, 'stim_' + fig_title)
+
+    fig_resp = None
+    for i, key in enumerate(resp_keys):
+        fig_resp = group.plot_wave(data_epo=epo_dict[key],
+                                   sig_idx=resp_sig[i],
+                                   cond=resp_labels[i],
+                                   color=resp_colors[i],
+                                   fig=fig_resp,
+                                   title=title_resp,
+                                   ylim=ylim)
+    
+    group.save_wave(layout, fig_stim, 'resp_' + fig_title)
+    
 
