@@ -214,4 +214,10 @@ if check_half_subs:
         print('check')
 
 
+
+
 print("done")
+
+delay_overlaps_modality_brain(layout, data_orig, sig)
+delay_overlaps_modality_trace(layout, epo, sig)
+delay_traces(layout, epo, sig)
