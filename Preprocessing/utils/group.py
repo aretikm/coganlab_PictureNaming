@@ -23,9 +23,9 @@ def replace_value(x, skip=True):
         logging.info(f"reformatting {x} to LPULV")
         num = x[4:]
         return ('LPULV' + str(num))
-    if skip and x[0:3] == 'RAI':
-        logging.info(f"removing {x}")
-        return None
+    # if skip and x[0:3] == 'RAI':
+    #     logging.info(f"removing {x}")
+    #     return None
     return x
 
 
@@ -61,7 +61,7 @@ def get_color(cond, value=None):
         'stim': (0, 0.7, 0), # green
         'resp': (0.9, 0.6, 1), # purple
         'go': (0.8, 1, 0.1), # yellow
-        'delay': (1, 0, 0.576), # hot pink
+        'delay': (0, 1, 0.796), # tealish
 
         ### modality & cond is the same, epoch is different
         'JL': (1, 0.35, 0.32), # redish
@@ -606,7 +606,7 @@ def save_brain_plots(layout, fig, cond, directory=None):
     import os
     save_dir = os.path.join(layout.root, 'derivatives', 'grouped')
     if directory is not None:
-        save_dir = os.path.join(save_dir, directory)
+        save_dir = os.path.join(save_dir, directory, cond)
     else:
         save_dir = os.path.join(save_dir, 'brain', cond)
     if not os.path.exists(save_dir):
@@ -710,10 +710,14 @@ def get_ylim(epo_list, sig):
     return ylim
 
 
-def save_wave(layout, fig, cond):
+def save_wave(layout, fig, cond, directory=None):
     ''' save wave plot '''
     import os
-    save_dir = os.path.join(layout.root, 'derivatives', 'grouped', 'traces')
+    save_dir = os.path.join(layout.root, 'derivatives', 'grouped')
+    if directory is not None:
+        save_dir = os.path.join(save_dir, directory)
+    else:
+        save_dir = os.path.join(save_dir, 'traces')
     if not os.path.exists(save_dir):
         os.makedirs(save_dir)
 

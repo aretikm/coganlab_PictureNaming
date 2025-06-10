@@ -41,7 +41,7 @@ plot_avg_HG_on_brain = False
 # for running many conds
 plot_onsets = False
 brains = False 
-traces = False
+traces = True
 histograms = False
 
 # CONDS
@@ -153,8 +153,11 @@ if traces:
 
         # split each modality and plot sensory, SM unique, SM common, and motor
         plot_by_modality_2(layout, epo, sig)
-    plot_SM_LS_JL(layout, epo, sig)
-    plot_common_v_uniq(layout, epo, sig)
+
+        # split by LS and JL
+        plot_SM_LS_JL(layout, epo, sig)
+        plot_common_v_uniq(layout, epo, sig)
+    
 
 
 ##############################################################################################

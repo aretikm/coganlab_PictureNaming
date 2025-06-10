@@ -114,6 +114,30 @@ def get_conjunctions(sig):
     sig['delay_all_AIT'] = sig['sound_delay'] | sig['image_delay'] | sig['text_delay']
     sig['delay_all_AV'] = sig['sound_delay'] | sig['visual_delay']
 
+
+    #### DELAY COMPARISONS ####
+    sig['delay_SM_sound'] = sig['sound_delay'] & sig['sound_SM']
+    sig['delay_motor_sound'] = sig['sound_delay'] & sig['motor_sound']
+    sig['delay_sensory_sound'] = sig['sound_delay'] & sig['sensory_sound']
+    sig['delay_sound_only'] = sig['sound_delay'].difference(sig['sound_SM'], sig['motor_sound'], sig['sensory_sound'])
+
+
+    sig['delay_SM_image'] = sig['image_delay'] & sig['image_SM']
+    sig['delay_motor_image'] = sig['image_delay'] & sig['motor_image']
+    sig['delay_sensory_image'] = sig['image_delay'] & sig['sensory_image']
+    sig['delay_image_only'] = sig['image_delay'].difference(sig['image_SM'], sig['motor_image'], sig['sensory_image'])
+
+    sig['delay_SM_text'] = sig['text_delay'] & sig['text_SM']
+    sig['delay_motor_text'] = sig['text_delay'] & sig['motor_text']
+    sig['delay_sensory_text'] = sig['text_delay'] & sig['sensory_text']
+    sig['delay_text_only'] = sig['text_delay'].difference(sig['text_SM'], sig['motor_text'], sig['sensory_text'])
+
+    sig['delay_SM_visual'] = sig['visual_delay'] & sig['visual_SM']
+    sig['delay_motor_visual'] = sig['visual_delay'] & sig['motor_visual']
+    sig['delay_sensory_visual'] = sig['visual_delay'] & sig['sensory_visual']
+    sig['delay_visual_only'] = sig['visual_delay'].difference(sig['visual_SM'], sig['motor_visual'], sig['sensory_visual'])
+
+
     return sig
 
 
@@ -299,6 +323,7 @@ def delay_uniq_conditions(layout, data_orig, sig):
     group.plot_brain(data_orig, sig['visual_delay_AV'], group.get_color('visual'), fig=fig)
     group.save_brain_plots(layout, fig, 'delay_uniqs_AV')
 
+
 def delay_common_all(layout, data_orig, sig):
     fig = group.plot_brain(data_orig, sig['delay_common_AIT'], group.get_color('delay'))
     group.save_brain_plots(layout, fig, 'delay_common_AIT')
@@ -313,18 +338,23 @@ def delay_common_all(layout, data_orig, sig):
     group.save_brain_plots(layout, fig, 'delay_all_AV')
 
     fig = group.plot_brain(data_orig, sig['delay_all_AV'], group.get_color('delay', value=0.2))
-    group.plot_brain(data_orig, sig['delay_common_AV'], group.get_color('delay'))
+    group.plot_brain(data_orig, sig['delay_common_AV'], group.get_color('delay'), fig=fig)
     group.save_brain_plots(layout, fig, 'delay_common_all_overlay_AV')
 
     fig = group.plot_brain(data_orig, sig['delay_all_AIT'], group.get_color('delay', value=0.2))
-    group.plot_brain(data_orig, sig['delay_common_AIT'], group.get_color('delay'))
+    group.plot_brain(data_orig, sig['delay_common_AIT'], group.get_color('delay'), fig=fig)
     group.save_brain_plots(layout, fig, 'delay_common_all_overlay_AIT')
+
+    fig = group.plot_brain(data_orig, sig['delay_common_AV'], group.get_color('delay'))
+    group.plot_brain(data_orig, sig['sound_delay_AV'], group.get_color('sound'), fig=fig)
+    group.plot_brain(data_orig, sig['visual_delay_AV'], group.get_color('visual'), fig=fig)
+    group.save_brain_plots(layout, fig, 'delay_uniqs_AV_Common')
 
 
 ##################### PLOT TRACES #####################
 def plot_traces(layout, epo_dict, sig_list, cond_suffixes,
                 title_stim='Sensory Electrodes', title_resp='Motor Electrodes',
-                fig_title=None, labels=None, colors=None, ylim=None, plot_resp=True):
+                fig_title=None, labels=None, colors=None, ylim=None, plot_resp=True, directory=None):
     """
     Plot stim and resp aligned traces for a given list of condition suffixes.
     The epo_dict dictionary actually holds the data. The cond_suffixes list takes in the
@@ -403,7 +433,7 @@ def plot_traces(layout, epo_dict, sig_list, cond_suffixes,
         
     if fig_title is None:
         fig_title = '_'.join([c.split('_')[0] for c in cond_suffixes])
-    group.save_wave(layout, fig_stim, 'stim_' + fig_title)
+    group.save_wave(layout, fig_stim, 'stim_' + fig_title, directory=directory)
 
     fig_resp = None
     if plot_resp:
@@ -416,7 +446,7 @@ def plot_traces(layout, epo_dict, sig_list, cond_suffixes,
                                     title=title_resp + ' - Resp Aligned',
                                     ylim=ylim)
         
-        group.save_wave(layout, fig_resp, 'resp_' + fig_title)
+        group.save_wave(layout, fig_resp, 'resp_' + fig_title, directory=directory)
 
     return ylim
     
@@ -675,3 +705,142 @@ def plot_SM_LS_JL(layout, epo, sig):
                 ylim=ylim
                 )
 
+
+########## DELAYS ################
+
+def delay_overlaps_modality_brain(layout, data_orig, sig):
+    # sound
+    val = 0.2
+    fig = group.plot_brain(data_orig, sig['sound_delay'], group.get_color('delay', value=val))
+    group.plot_brain(data_orig, sig['delay_SM_sound'], group.get_color('SM'), fig=fig)
+    group.plot_brain(data_orig, sig['delay_motor_sound'], group.get_color('motor'), fig=fig)
+    group.plot_brain(data_orig, sig['delay_sensory_sound'], group.get_color('stim'), fig=fig)
+    group.save_brain_plots(layout, fig, 'delay_SM_motor_A_1', directory='delay')
+
+    # image
+    fig = group.plot_brain(data_orig, sig['image_delay'], group.get_color('delay', value=val))
+    group.plot_brain(data_orig, sig['delay_SM_image'], group.get_color('SM'), fig=fig)
+    group.plot_brain(data_orig, sig['delay_motor_image'], group.get_color('motor'), fig=fig)
+    group.plot_brain(data_orig, sig['delay_sensory_image'], group.get_color('stim'), fig=fig)
+    group.save_brain_plots(layout, fig, 'delay_SM_motor_I_1', directory='delay')
+
+    # text
+    fig = group.plot_brain(data_orig, sig['text_delay'], group.get_color('delay', value=val))
+    group.plot_brain(data_orig, sig['delay_SM_text'], group.get_color('SM'), fig=fig)
+    group.plot_brain(data_orig, sig['delay_motor_text'], group.get_color('motor'), fig=fig)
+    group.plot_brain(data_orig, sig['delay_sensory_text'], group.get_color('stim'), fig=fig)
+    group.save_brain_plots(layout, fig, 'delay_SM_motor_T_1', directory='delay')
+
+    # visual
+    fig = group.plot_brain(data_orig, sig['visual_delay'], group.get_color('delay', value=val))
+    group.plot_brain(data_orig, sig['delay_SM_visual'], group.get_color('SM'), fig=fig)
+    group.plot_brain(data_orig, sig['delay_motor_visual'], group.get_color('motor'), fig=fig)
+    group.plot_brain(data_orig, sig['delay_sensory_visual'], group.get_color('stim'), fig=fig)
+    group.save_brain_plots(layout, fig, 'delay_SM_motor_V_1', directory='delay')
+
+
+def delay_overlaps_modality_trace(layout, epo, sig):
+    # sound
+    val = 0.2
+    # sound
+    plot_traces(layout=layout,
+                epo_dict=epo,
+                sig_list=[sig['sound_delay'], sig['delay_SM_sound'], sig['delay_motor_sound'], sig['delay_sensory_sound']] * 2,
+                cond_suffixes=['sound_LS'] * 4,  
+                title_stim='Auditory Condition, Delay Electrodes only',
+                title_resp='Auditory Condition, Delay Electrodes only',
+                fig_title='delay_SM_motor_A_1',
+                labels=['sound delay only', 'delay + SM', 'delay + motor', 'delay + sensory'],
+                colors=[group.get_color('delay', value=val), group.get_color('SM'), group.get_color('motor'), group.get_color('stim')],
+                directory='delay/delay_SM_motor_A_1'
+            )
+
+    # image
+    plot_traces(layout=layout,
+                epo_dict=epo,
+                sig_list=[sig['image_delay'], sig['delay_SM_image'], sig['delay_motor_image'], sig['delay_sensory_image']] * 2,
+                cond_suffixes=['image_LS'] * 4,  
+                title_stim='Image Condition, Delay Electrodes only',
+                title_resp='Image Condition, Delay Electrodes only',
+                fig_title='delay_SM_motor_I_1',
+                labels=['image delay only', 'delay + SM', 'delay + motor', 'delay + sensory'],
+                colors=[group.get_color('delay', value=val), group.get_color('SM'), group.get_color('motor'), group.get_color('stim')],
+                directory='delay/delay_SM_motor_I_1'
+            )
+
+    # text
+    plot_traces(layout=layout,
+                epo_dict=epo,
+                sig_list=[sig['text_delay'], sig['delay_SM_text'], sig['delay_motor_text'], sig['delay_sensory_text']] * 2,
+                cond_suffixes=['text_LS'] * 4,  
+                title_stim='Text Condition, Delay Electrodes only',
+                title_resp='Text Condition, Delay Electrodes only',
+                fig_title='delay_SM_motor_T_1',
+                labels=['text delay only', 'delay + SM', 'delay + motor', 'delay + sensory'],
+                colors=[group.get_color('delay', value=val), group.get_color('SM'), group.get_color('motor'), group.get_color('stim')],
+                directory='delay/delay_SM_motor_T_1'
+            )
+
+    # visual
+    plot_traces(layout=layout,
+                epo_dict=epo,
+                sig_list=[sig['visual_delay'], sig['delay_SM_visual'], sig['delay_motor_visual'], sig['delay_sensory_visual']] * 2,
+                cond_suffixes=['visual_LS'] * 4,  
+                title_stim='Visual Condition, Delay Electrodes only',
+                title_resp='Visual Condition, Delay Electrodes only',
+                fig_title='delay_SM_motor_V_1',
+                labels=['visual delay only', 'delay + SM', 'delay + motor', 'delay + sensory'],
+                colors=[group.get_color('delay', value=val), group.get_color('SM'), group.get_color('motor'), group.get_color('stim')],
+                directory='delay/delay_SM_motor_V_1'
+            )
+    
+
+def delay_traces(layout, epo, sig):
+    val=0.2
+    # Sound
+    plot_traces(layout=layout,
+                epo_dict=epo,
+                sig_list=[sig['sensory_sound'], sig['sound_SM'], sig['motor_sound'], sig['sound_delay']] * 2,
+                cond_suffixes=['sound_LS'] * 4,
+                title_stim='Auditory Condition',
+                title_resp='Auditory Condition',
+                fig_title='sound_wDelay',
+                labels=['sensory', 'SM', 'motor', 'delay'],
+                colors=[group.get_color('stim'), group.get_color('SM'), group.get_color('motor'), group.get_color('delay', value=val)]
+            )
+
+    # Image
+    plot_traces(layout=layout,
+                epo_dict=epo,
+                sig_list=[sig['sensory_image'], sig['image_SM'], sig['motor_image'], sig['image_delay']] * 2,
+                cond_suffixes=['image_LS'] * 4,
+                title_stim='Image Condition',
+                title_resp='Image Condition',
+                fig_title='image_wDelay',
+                labels=['sensory', 'SM', 'motor', 'delay'],
+                colors=[group.get_color('stim'), group.get_color('SM'), group.get_color('motor'), group.get_color('delay', value=val)]
+            )
+
+    # Text
+    plot_traces(layout=layout,
+                epo_dict=epo,
+                sig_list=[sig['sensory_text'], sig['text_SM'], sig['motor_text'], sig['text_delay']] * 2,
+                cond_suffixes=['text_LS'] * 4,
+                title_stim='Text Condition',
+                title_resp='Text Condition',
+                fig_title='text_wDelay',
+                labels=['sensory', 'SM', 'motor', 'delay'],
+                colors=[group.get_color('stim'), group.get_color('SM'), group.get_color('motor'), group.get_color('delay', value=val)]
+            )
+
+    # Visual
+    plot_traces(layout=layout,
+                epo_dict=epo,
+                sig_list=[sig['sensory_visual'], sig['visual_SM'], sig['motor_visual'], sig['visual_delay']] * 2,
+                cond_suffixes=['visual_LS'] * 4,
+                title_stim='Visual Condition',
+                title_resp='Visual Condition',
+                fig_title='visual_wDelay',
+                labels=['sensory', 'SM', 'motor', 'delay'],
+                colors=[group.get_color('stim'), group.get_color('SM'), group.get_color('motor'), group.get_color('delay', value=val)]
+            )
