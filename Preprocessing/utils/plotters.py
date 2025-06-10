@@ -449,7 +449,7 @@ def plot_common_v_uniq(layout, epo, sig):
                         epo_dict=epo,
                         sig_list=[sig['SM_common_AV'], sig['sound_SM_AV'], sig['SM_common_AV'], sig['sound_SM_AV']],
                         cond_suffixes=['sound_LS', 'sound_LS'],  # same condition, used twice (common vs unique)
-                        title_stim='Sound - Common vs Unique SM electrodes',
+                        title_stim='Sound - Common vs Unique SM electrodes, LS condition',
                         title_resp='Sound - Common vs Unique SM electrodes',
                         fig_title='common_v_uniq_A_LS',
                         labels=['SM_common', 'Uniquely sound'],
@@ -467,14 +467,14 @@ def plot_common_v_uniq(layout, epo, sig):
                 ylim=ylim_sound)
                      
     ylim_visual = plot_traces(layout=layout,
-                                epo_dict=epo,
-                                sig_list=[sig['SM_common_AV'], sig['visual_SM_AV'], sig['SM_common_AV'], sig['visual_SM_AV']],
-                                cond_suffixes=['visual_LS', 'visual_LS'],  # same condition, used twice (common vs unique)
-                                title_stim='Visual - Common vs Unique SM electrodes',
-                                title_resp='Visual - Common vs Unique SM electrodes',
-                                fig_title='common_v_uniq_V_LS',
-                                labels=['SM_common', 'Uniquely visual'],
-                                colors=[group.get_color_old('sensorimotor'), group.get_color('visual')],
+                            epo_dict=epo,
+                            sig_list=[sig['SM_common_AV'], sig['visual_SM_AV'], sig['SM_common_AV'], sig['visual_SM_AV']],
+                            cond_suffixes=['visual_LS', 'visual_LS'],  # same condition, used twice (common vs unique)
+                            title_stim='Visual - Common vs Unique SM electrodes, LS condition',
+                            title_resp='Visual - Common vs Unique SM electrodes',
+                            fig_title='common_v_uniq_V_LS',
+                            labels=['SM_common', 'Uniquely visual'],
+                            colors=[group.get_color_old('sensorimotor'), group.get_color('visual')],
                             )
     plot_traces(layout=layout,
                 epo_dict=epo,
