@@ -42,7 +42,7 @@ plot_avg_HG_on_brain = False
 plot_onsets = False
 brains = False #COME BACK 
 traces = True
-histograms = True
+histograms = False
 
 # CONDS
 epochs = tuple(
@@ -100,25 +100,27 @@ print("conjunctions done")
 ###################################    BRAINS   #############################################
 ##############################################################################################
 if brains:
-    plot_sigs(layout,data_orig, sig, total)
+    old=False
+    if old:
+        plot_sigs(layout,data_orig, sig, total)
 
-    SM_split_conditions(layout, data_orig, sig)
-    SM_uniq_conditions(layout, data_orig, sig)
-    SM_common_all(layout, data_orig, sig)
+        SM_split_conditions(layout, data_orig, sig)
+        SM_uniq_conditions(layout, data_orig, sig)
+        SM_common_all(layout, data_orig, sig)
 
-    stims_split_conditions(layout, data_orig, sig)
+        stims_split_conditions(layout, data_orig, sig)
 
-    sensory_split_conditions(layout, data_orig, sig)
+        sensory_split_conditions(layout, data_orig, sig)
 
-    motor_split_conditions(layout, data_orig, sig)
-    motor_uniq_conditions(layout, data_orig, sig)
-    motor_common_all(layout, data_orig, sig)
-    
-    resp_split_conditions(layout, data_orig, sig)
-    resp_common_all(layout, data_orig, sig)
-    
-    trial_split_conditions(layout, data_orig, sig)
-    trial_uniq_conditions(layout, data_orig, sig)
+        motor_split_conditions(layout, data_orig, sig)
+        motor_uniq_conditions(layout, data_orig, sig)
+        motor_common_all(layout, data_orig, sig)
+        
+        resp_split_conditions(layout, data_orig, sig)
+        resp_common_all(layout, data_orig, sig)
+        
+        trial_split_conditions(layout, data_orig, sig)
+        trial_uniq_conditions(layout, data_orig, sig)
 
     pass
 
@@ -130,24 +132,27 @@ if traces:
     conds = list(names)
     for cond in conds:
         epo[cond] = group.load_stats(layout, 'zscore', cond)
+    old=False
+    if old:
+        # sensory electrodes and motor electrodes in stimulus-aligned and motor-aligned
+        plot_sensory_motor(layout, epo, sig)
 
-    # sensory electrodes and motor electrodes in stimulus-aligned and motor-aligned
-    plot_sensory_motor(layout, epo, sig)
+        # sensorimotor electrodes in stimulus-aligned and motor-aligned
+        plot_sensorimotor_sep(layout, epo, sig)
 
-    # sensorimotor electrodes in stimulus-aligned and motor-aligned
-    plot_sensorimotor_sep(layout, epo, sig)
+        # unique by modality sensorimotor electrodes in stimulus-aligned and motor-aligned
+        plot_sensorimotor_unique(layout, epo, sig)
 
-    # unique by modality sensorimotor electrodes in stimulus-aligned and motor-aligned
-    plot_sensorimotor_unique(layout, epo, sig)
+        # common sensorimotor electrodes in stimulus-aligned and motor-aligned
+        plot_sensorimotor_common(layout, epo, sig)
 
-    # common sensorimotor electrodes in stimulus-aligned and motor-aligned
-    plot_sensorimotor_common(layout, epo, sig)
+        # split each modality and plot sensory, SM, and motor
+        plot_by_modality(layout, epo, sig)
 
-    # split each modality and plot sensory, SM, and motor
-    plot_by_modality(layout, epo, sig)
-
-    # split each modality and plot sensory, SM unique, SM common, and motor
-    plot_by_modality_2(layout, epo, sig)
+        # split each modality and plot sensory, SM unique, SM common, and motor
+        plot_by_modality_2(layout, epo, sig)
+    plot_SM_LS_JL(layout, epo, sig)
+    plot_common_v_uniq(layout, epo, sig)
 
 
 ##############################################################################################

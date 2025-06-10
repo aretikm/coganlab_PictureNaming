@@ -50,6 +50,7 @@ def get_color(cond, value=None):
         'image': (0.13, 0.55, 0.13), # green
         'text': (1, 0, 0), # red
         'visual': (0, 0.82, 0), # green
+
         ### for grouping
         'both': (1, 0, 1), # magenta
         'all': (0,0,0), # black
@@ -60,6 +61,10 @@ def get_color(cond, value=None):
         'stim': (0, 0.7, 0), # green
         'resp': (0.9, 0.6, 1), # purple
         'go': (0.8, 1, 0.1), # yellow
+
+        ### modality & cond is the same, epoch is different
+        'JL': (1, 0.35, 0.32), # redish
+        'LS': (0.141, 0.729, 0.063) # green
         }
     if cond not in base_colors:
         if '_v_' in cond:
