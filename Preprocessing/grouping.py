@@ -40,8 +40,8 @@ plot_avg_HG_on_brain = False
 
 # for running many conds
 plot_onsets = False
-brains = False #COME BACK 
-traces = True
+brains = False 
+traces = False
 histograms = False
 
 # CONDS
@@ -57,6 +57,7 @@ names = list(names)
 conds = names.copy()
 conds.append("pre_resp")
 conds.append("post_go")
+conds.extend(['pre_resp', 'post_go', 'post_aud', 'post_image', 'post_text', 'post_visual', 'pre_go'])
 
 layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
@@ -121,7 +122,9 @@ if brains:
         
         trial_split_conditions(layout, data_orig, sig)
         trial_uniq_conditions(layout, data_orig, sig)
-
+    delay_split_conditions(layout, data_orig, sig)
+    delay_uniq_conditions(layout, data_orig, sig)
+    delay_common_all(layout, data_orig, sig)
     pass
 
 
@@ -129,8 +132,7 @@ if brains:
 ###################################    TRACES   #############################################
 ##############################################################################################
 if traces:
-    conds = list(names)
-    for cond in conds:
+    for cond in list(names):
         epo[cond] = group.load_stats(layout, 'zscore', cond)
     old=False
     if old:

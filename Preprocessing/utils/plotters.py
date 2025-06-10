@@ -51,6 +51,12 @@ def get_conjunctions(sig):
     sig['text_trial'] = sig['stim_text_LS'] & sig['resp_text_LS']
     sig['visual_trial'] = sig['stim_visual_LS'] & sig['resp_visual_LS']
 
+    #### DELAY ####
+    sig['sound_delay'] = sig['post_aud'] & sig['pre_go']
+    sig['image_delay'] = sig['post_image'] & sig['pre_go']
+    sig['text_delay'] = sig['post_text'] & sig['pre_go']
+    sig['visual_delay'] = sig['post_visual'] & sig['pre_go']
+
 
     #### UNIQUES #### (SET -)
     # SENSORIMOTOR #
@@ -77,6 +83,14 @@ def get_conjunctions(sig):
     sig['sound_trial_AV'] = sig['sound_trial'].difference(sig['visual_trial'])
     sig['visual_trial_AV'] = sig['visual_trial'].difference(sig['sound_trial'])
 
+    # DELAY #
+    sig['sound_delay_AIT'] = sig['sound_delay'].difference(sig['image_delay'], sig['text_delay'])
+    sig['image_delay_AIT'] = sig['image_delay'].difference(sig['sound_delay'], sig['text_delay'])
+    sig['text_delay_AIT'] = sig['text_delay'].difference(sig['sound_delay'], sig['image_delay'])
+
+    sig['sound_delay_AV'] = sig['sound_delay'].difference(sig['visual_delay'])
+    sig['visual_delay_AV'] = sig['visual_delay'].difference(sig['sound_delay'])
+
     #### COMMONS #### (SET &)
     sig['SM_common_AV'] = sig['sound_SM'] & sig['visual_SM']
     sig['SM_common_AIT'] = sig['sound_SM'] & sig['text_SM'] & sig['image_SM']
@@ -87,12 +101,18 @@ def get_conjunctions(sig):
     sig['resp_common_AIT'] = sig['resp_sound_LS'] & sig['resp_image_LS'] & sig['resp_text_LS']
     sig['resp_common_AV'] = sig['resp_sound_LS'] & sig['resp_visual_LS']
 
+    sig['delay_common_AIT'] = sig['sound_delay'] & sig['image_delay'] & sig['text_delay']
+    sig['delay_common_AV'] = sig['sound_delay'] & sig['visual_delay']
+
     #### ALLS #### (SET |)
     sig['SM_all_AV'] = sig['sound_SM'] | sig['visual_SM']
     sig['SM_all_AIT'] = sig['sound_SM'] | sig['image_SM'] | sig['text_SM']
 
     sig['motor_all_AV'] = sig['motor_sound'] | sig['motor_visual']
     sig['motor_all_AIT'] = sig['motor_sound'] | sig['motor_text'] | sig['motor_image']
+
+    sig['delay_all_AIT'] = sig['sound_delay'] | sig['image_delay'] | sig['text_delay']
+    sig['delay_all_AV'] = sig['sound_delay'] | sig['visual_delay']
 
     return sig
 
@@ -252,6 +272,53 @@ def trial_uniq_conditions(layout, data_orig, sig):
     fig = group.plot_brain(data_orig, sig['sound_trial_AV'], group.get_color('sound'))
     fig = group.plot_brain(data_orig, sig['visual_trial_AV'], group.get_color('visual'), fig=fig) 
     group.save_brain_plots(layout, fig, 'trial_uniqs_AV')
+
+
+def delay_split_conditions(layout, data_orig, sig):
+    fig = group.plot_brain(data_orig, sig['sound_delay'], group.get_color("sound"))
+    group.save_brain_plots(layout, fig, 'delay_sound')
+
+    fig = group.plot_brain(data_orig, sig['image_delay'], group.get_color("image"))
+    group.save_brain_plots(layout, fig, 'delay_image')
+
+    fig = group.plot_brain(data_orig, sig['text_delay'], group.get_color("text"))
+    group.save_brain_plots(layout, fig, 'delay_text')
+
+    fig = group.plot_brain(data_orig, sig['visual_delay'], group.get_color("visual"))
+    group.save_brain_plots(layout, fig, 'delay_visual')
+
+
+def delay_uniq_conditions(layout, data_orig, sig):
+    fig = group.plot_brain(data_orig, sig['sound_delay_AIT'], group.get_color('sound')) 
+    fig = group.plot_brain(data_orig, sig['image_delay_AIT'], group.get_color('image'), fig=fig) 
+    fig = group.plot_brain(data_orig, sig['text_delay_AIT'], group.get_color('text'), fig=fig)
+    group.save_brain_plots(layout, fig, 'delay_uniqs_AIT')
+
+    # # UNIQUES: plotting sound vs visual
+    fig = group.plot_brain(data_orig, sig['sound_delay_AV'], group.get_color('sound'))
+    group.plot_brain(data_orig, sig['visual_delay_AV'], group.get_color('visual'), fig=fig)
+    group.save_brain_plots(layout, fig, 'delay_uniqs_AV')
+
+def delay_common_all(layout, data_orig, sig):
+    fig = group.plot_brain(data_orig, sig['delay_common_AIT'], group.get_color('delay'))
+    group.save_brain_plots(layout, fig, 'delay_common_AIT')
+
+    fig = group.plot_brain(data_orig, sig['delay_common_AV'], group.get_color('delay'))
+    group.save_brain_plots(layout, fig, 'delay_common_AV')
+
+    fig = group.plot_brain(data_orig, sig['delay_all_AIT'], group.get_color('delay'))
+    group.save_brain_plots(layout, fig, 'delay_all_AIT')
+
+    fig = group.plot_brain(data_orig, sig['delay_all_AV'], group.get_color('delay'))
+    group.save_brain_plots(layout, fig, 'delay_all_AV')
+
+    fig = group.plot_brain(data_orig, sig['delay_all_AV'], group.get_color('delay', value=0.2))
+    group.plot_brain(data_orig, sig['delay_common_AV'], group.get_color('delay'))
+    group.save_brain_plots(layout, fig, 'delay_common_all_overlay_AV')
+
+    fig = group.plot_brain(data_orig, sig['delay_all_AIT'], group.get_color('delay', value=0.2))
+    group.plot_brain(data_orig, sig['delay_common_AIT'], group.get_color('delay'))
+    group.save_brain_plots(layout, fig, 'delay_common_all_overlay_AIT')
 
 
 ##################### PLOT TRACES #####################

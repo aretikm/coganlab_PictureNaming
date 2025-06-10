@@ -61,6 +61,7 @@ def get_color(cond, value=None):
         'stim': (0, 0.7, 0), # green
         'resp': (0.9, 0.6, 1), # purple
         'go': (0.8, 1, 0.1), # yellow
+        'delay': (1, 0, 0.576), # hot pink
 
         ### modality & cond is the same, epoch is different
         'JL': (1, 0.35, 0.32), # redish
@@ -180,18 +181,21 @@ def stat_loader_wrapper(layout, conds, directory, append=False):
         elif cond == "post_go": # 0.5s before resp onset
             data_orig = load_stats(layout, 'mask', "go")
             _, _, chans_idx = sort_onsets(data_orig, time_range=(0, 0.5))
-        elif cond == "post_aud": # 0.55 second after stimulus onset - JL condition
-            # shortest aud stim is 0.55 seconds and I don't want any delay condition
+        elif cond == "post_aud": # 1 s - 1.5s 
             data_orig = load_stats(layout, 'mask', 'stim_sound_LS')
-            _, _, chans_idx = sort_onsets(data_orig, time_range=(0, 0.55))
-        elif cond == "post_image": # 1 second after stimulus onset - JL condition
-            # all images shown for 1 second
+            _, _, chans_idx = sort_onsets(data_orig, time_range=(1, 1.5))
+        elif cond == "post_image": # 1 s - 1.5s
             data_orig = load_stats(layout, 'mask', 'stim_image_LS')
-            _, _, chans_idx = sort_onsets(data_orig, time_range=(0,0.55)) # changing to match timing for sound
-        elif cond == "post_text": # 1 second after stimulus onset - JL condition
-            # all text stim displayed for 1 second
+            _, _, chans_idx = sort_onsets(data_orig, time_range=(1, 1.5)) 
+        elif cond == "post_text": # 1 s - 1.5 s
             data_orig = load_stats(layout, 'mask', 'stim_text_LS') 
-            _, _, chans_idx = sort_onsets(data_orig, time_range=(0, 0.55)) # changing to match timing for sound
+            _, _, chans_idx = sort_onsets(data_orig, time_range=(1,1.5)) 
+        elif cond == 'post_visual': # 1s - 1.5s
+            data_orig = load_stats(layout, 'mask', 'stim_visual_LS')
+            _, _, chans_idx = sort_onsets(data_orig, time_range=(1,1.5))
+        elif cond == "pre_go": # -1 - 0
+            data_orig = load_stats(layout, 'mask', 'go')
+            _, _, chans_idx = sort_onsets(data_orig, time_range=(-1, 0))
         else:
             if 'resp' in cond:
                 time_range = (-0.5, 0.5)
