@@ -145,7 +145,7 @@ def get_conjunctions(sig):
 
     sig['delay_SM_visual_V'] = sig['visual_delay'] & sig['visual_SM_AV']
     sig['delay_SM_common_V'] = sig['visual_delay'] & sig['SM_common_AV'] 
-    sig['delay_visual_only_v'] = sig['visual_delay'].difference(sig['delay_SM_visual_V'], sig['delay_SM_common_A'], sig['delay_motor_visual'], sig['delay_sensory_visual'])
+    sig['delay_visual_only_v'] = sig['visual_delay'].difference(sig['delay_SM_visual_V'], sig['delay_SM_common_V'], sig['delay_motor_visual'], sig['delay_sensory_visual'])
     
     return sig
 
@@ -354,7 +354,7 @@ def delay_common_all(layout, data_orig, sig):
     group.plot_brain(data_orig, sig['delay_common_AIT'], group.get_color('delay'), fig=fig)
     group.save_brain_plots(layout, fig, 'delay_common_all_overlay_AIT')
 
-    fig = group.plot_brain(data_orig, sig['delay_common_AV'], group.get_color('delay'))
+    fig = group.plot_brain(data_orig, sig['delay_common_AV'], group.get_color('both'))
     group.plot_brain(data_orig, sig['sound_delay_AV'], group.get_color('sound'), fig=fig)
     group.plot_brain(data_orig, sig['visual_delay_AV'], group.get_color('visual'), fig=fig)
     group.save_brain_plots(layout, fig, 'delay_uniqs_AV_Common')
@@ -761,8 +761,6 @@ def delay_overlaps_modality_brain(layout, data_orig, sig):
     group.plot_brain(data_orig, sig['delay_sensory_visual'], group.get_color('stim'), fig=fig)
     group.save_brain_plots(layout, fig, 'delay_SM_motor_V_2', directory='delay')
 
-   
-
 
 def delay_overlaps_modality_trace(layout, epo, sig):
     # sound
@@ -770,7 +768,7 @@ def delay_overlaps_modality_trace(layout, epo, sig):
     # sound
     plot_traces(layout=layout,
                 epo_dict=epo,
-                sig_list=[sig['sound_delay'], sig['delay_SM_sound'], sig['delay_motor_sound'], sig['delay_sensory_sound']] * 2,
+                sig_list=[sig['delay_sound_only'], sig['delay_SM_sound'], sig['delay_motor_sound'], sig['delay_sensory_sound']] * 2,
                 cond_suffixes=['sound_LS'] * 4,  
                 title_stim='Auditory Condition, Delay Electrodes only',
                 title_resp='Auditory Condition, Delay Electrodes only',
@@ -782,7 +780,7 @@ def delay_overlaps_modality_trace(layout, epo, sig):
     
     plot_traces(layout=layout,
                 epo_dict=epo,
-                sig_list=[sig['sound_delay'], sig['delay_SM_sound'], sig['delay_motor_sound']] * 2,
+                sig_list=[sig['delay_sound_only'], sig['delay_SM_sound'], sig['delay_motor_sound']] * 2,
                 cond_suffixes=['sound_LS'] * 3,  
                 title_stim='Auditory Condition, Delay Electrodes only',
                 title_resp='Auditory Condition, Delay Electrodes only',
@@ -795,7 +793,7 @@ def delay_overlaps_modality_trace(layout, epo, sig):
     
     plot_traces(layout=layout,
                 epo_dict=epo,
-                sig_list=[sig['sound_delay'], sig['delay_SM_sound_A'], sig['delay_SM_common_A'], sig['delay_motor_sound'], sig['delay_sensory_sound']] * 2,
+                sig_list=[sig['delay_sound_only'], sig['delay_SM_sound_A'], sig['delay_SM_common_A'], sig['delay_motor_sound'], sig['delay_sensory_sound']] * 2,
                 cond_suffixes=['sound_LS'] * 5,  
                 title_stim='Auditory Condition, Delay Electrodes only',
                 title_resp='Auditory Condition, Delay Electrodes only',
@@ -806,7 +804,7 @@ def delay_overlaps_modality_trace(layout, epo, sig):
             )
     plot_traces(layout=layout,
                 epo_dict=epo,
-                sig_list=[sig['sound_delay'], sig['delay_SM_sound_A'], sig['delay_SM_common_A'], sig['delay_motor_sound']] * 2,
+                sig_list=[sig['delay_sound_only'], sig['delay_SM_sound_A'], sig['delay_SM_common_A'], sig['delay_motor_sound']] * 2,
                 cond_suffixes=['sound_LS'] * 4,  
                 title_stim='Auditory Condition, Delay Electrodes only',
                 title_resp='Auditory Condition, Delay Electrodes only',
@@ -818,7 +816,7 @@ def delay_overlaps_modality_trace(layout, epo, sig):
     
     plot_traces(layout=layout,
                 epo_dict=epo,
-                sig_list=[sig['sound_delay'], sig['delay_SM_common_A'], sig['delay_motor_sound']] * 2,
+                sig_list=[sig['delay_sound_only'], sig['delay_SM_common_A'], sig['delay_motor_sound']] * 2,
                 cond_suffixes=['sound_LS'] * 3,  
                 title_stim='Auditory Condition, Delay Electrodes only',
                 title_resp='Auditory Condition, Delay Electrodes only',
@@ -831,7 +829,7 @@ def delay_overlaps_modality_trace(layout, epo, sig):
     # visual
     plot_traces(layout=layout,
                 epo_dict=epo,
-                sig_list=[sig['visual_delay'], sig['delay_SM_visual'], sig['delay_motor_visual'], sig['delay_sensory_visual']] * 2,
+                sig_list=[sig['delay_visual_only'], sig['delay_SM_visual'], sig['delay_motor_visual'], sig['delay_sensory_visual']] * 2,
                 cond_suffixes=['visual_LS'] * 4,  
                 title_stim='Visual Condition, Delay Electrodes only',
                 title_resp='Visual Condition, Delay Electrodes only',
@@ -843,7 +841,7 @@ def delay_overlaps_modality_trace(layout, epo, sig):
     
     plot_traces(layout=layout,
                 epo_dict=epo,
-                sig_list=[sig['visual_delay'], sig['delay_SM_visual'], sig['delay_motor_visual']] * 2,
+                sig_list=[sig['delay_visual_only'], sig['delay_SM_visual'], sig['delay_motor_visual']] * 2,
                 cond_suffixes=['visual_LS'] * 3,  
                 title_stim='Visual Condition, Delay Electrodes only',
                 title_resp='Visual Condition, Delay Electrodes only',
@@ -854,7 +852,7 @@ def delay_overlaps_modality_trace(layout, epo, sig):
             )
     plot_traces(layout=layout,
                 epo_dict=epo,
-                sig_list=[sig['visual_delay'], sig['delay_SM_visual_V'], sig['delay_SM_common_V'], sig['delay_motor_visual'], sig['delay_sensory_visual']] * 2,
+                sig_list=[sig['delay_visual_only'], sig['delay_SM_visual_V'], sig['delay_SM_common_V'], sig['delay_motor_visual'], sig['delay_sensory_visual']] * 2,
                 cond_suffixes=['visual_LS'] * 5,  
                 title_stim='Visual Condition, Delay Electrodes only',
                 title_resp='Visual Condition, Delay Electrodes only',
@@ -865,7 +863,7 @@ def delay_overlaps_modality_trace(layout, epo, sig):
             )
     plot_traces(layout=layout,
                 epo_dict=epo,
-                sig_list=[sig['visual_delay'], sig['delay_SM_visual_V'], sig['delay_SM_common_V'], sig['delay_motor_visual']] * 2,
+                sig_list=[sig['delay_visual_only'], sig['delay_SM_visual_V'], sig['delay_SM_common_V'], sig['delay_motor_visual']] * 2,
                 cond_suffixes=['visual_LS'] * 4,  
                 title_stim='Visual Condition, Delay Electrodes only',
                 title_resp='Visual Condition, Delay Electrodes only',
@@ -876,7 +874,7 @@ def delay_overlaps_modality_trace(layout, epo, sig):
             )
     plot_traces(layout=layout,
                 epo_dict=epo,
-                sig_list=[sig['visual_delay'], sig['delay_SM_common_V'], sig['delay_motor_visual']] * 2,
+                sig_list=[sig['delay_visual_only'], sig['delay_SM_common_V'], sig['delay_motor_visual']] * 2,
                 cond_suffixes=['visual_LS'] * 3,  
                 title_stim='Visual Condition, Delay Electrodes only',
                 title_resp='Visual Condition, Delay Electrodes only',
@@ -886,34 +884,6 @@ def delay_overlaps_modality_trace(layout, epo, sig):
                 directory='delay/delay_SM_motor_V_2'
             )
 
-    # image
-    plot_traces(layout=layout,
-                epo_dict=epo,
-                sig_list=[sig['image_delay'], sig['delay_SM_image'], sig['delay_motor_image'], sig['delay_sensory_image']] * 2,
-                cond_suffixes=['image_LS'] * 4,  
-                title_stim='Image Condition, Delay Electrodes only',
-                title_resp='Image Condition, Delay Electrodes only',
-                fig_title='delay_SM_motor_I_1',
-                labels=['image delay only', 'delay + SM', 'delay + motor', 'delay + sensory'],
-                colors=[group.get_color('delay', value=val), group.get_color('SM'), group.get_color('motor'), group.get_color('stim')],
-                directory='delay/delay_SM_motor_I_1'
-            )
-
-    # text
-    plot_traces(layout=layout,
-                epo_dict=epo,
-                sig_list=[sig['text_delay'], sig['delay_SM_text'], sig['delay_motor_text'], sig['delay_sensory_text']] * 2,
-                cond_suffixes=['text_LS'] * 4,  
-                title_stim='Text Condition, Delay Electrodes only',
-                title_resp='Text Condition, Delay Electrodes only',
-                fig_title='delay_SM_motor_T_1',
-                labels=['text delay only', 'delay + SM', 'delay + motor', 'delay + sensory'],
-                colors=[group.get_color('delay', value=val), group.get_color('SM'), group.get_color('motor'), group.get_color('stim')],
-                directory='delay/delay_SM_motor_T_1'
-            )
-
-    
-    
 
 def delay_traces(layout, epo, sig):
     val=1
@@ -994,7 +964,7 @@ def delay_traces(layout, epo, sig):
     # Image
     plot_traces(layout=layout,
                 epo_dict=epo,
-                sig_list=[sig['sensory_image'], sig['image_SM'], sig['motor_image'], sig['image_delay']] * 2,
+                sig_list=[sig['sensory_image'], sig['image_SM'], sig['motor_image'], sig['delay_image_only']] * 2,
                 cond_suffixes=['image_LS'] * 4,
                 title_stim='Image Condition',
                 title_resp='Image Condition',
@@ -1006,7 +976,7 @@ def delay_traces(layout, epo, sig):
     # Text
     plot_traces(layout=layout,
                 epo_dict=epo,
-                sig_list=[sig['sensory_text'], sig['text_SM'], sig['motor_text'], sig['text_delay']] * 2,
+                sig_list=[sig['sensory_text'], sig['text_SM'], sig['motor_text'], sig['delay_text_only']] * 2,
                 cond_suffixes=['text_LS'] * 4,
                 title_stim='Text Condition',
                 title_resp='Text Condition',
@@ -1016,5 +986,47 @@ def delay_traces(layout, epo, sig):
             )
 
     
-    
-    
+def plot_delay_common_v_uniq(layout, epo, sig):
+    ylim_sound = plot_traces(layout=layout,
+                        epo_dict=epo,
+                        sig_list=[sig['delay_common_AV'], sig['sound_delay_AV']] * 2,
+                        cond_suffixes=['sound_LS', 'sound_LS'],  # same condition, used twice (common vs unique)
+                        title_stim='Delay Sound - Common vs Unique SM electrodes, LS condition',
+                        title_resp='Delay Sound - Common vs Unique SM electrodes',
+                        fig_title='delay_common_v_uniq_A_LS',
+                        labels=['Delay common', 'Uniquely sound'],
+                        colors=[group.get_color('delay'), group.get_color('sound')])
+    plot_traces(layout=layout,
+                epo_dict=epo,
+                sig_list=[sig['delay_common_AV'], sig['sound_delay_AV']] * 2,
+                cond_suffixes=['sound_JL', 'sound_JL'],  
+                title_stim='Delay Sound - Common vs Unique SM electrodes, JL Condition',
+                title_resp='Delay Sound - Common vs Unique SM electrodes',
+                fig_title='delay_common_v_uniq_A_JL',
+                labels=['Delay common', 'Uniquely sound'],
+                colors=[group.get_color('delay'), group.get_color('sound')],
+                plot_resp=False,
+                ylim=ylim_sound)
+                     
+    ylim_visual = plot_traces(layout=layout,
+                            epo_dict=epo,
+                            sig_list=[sig['delay_common_AV'], sig['visual_delay_AV']] * 2,
+                            cond_suffixes=['visual_LS', 'visual_LS'],  # same condition, used twice (common vs unique)
+                            title_stim='Delay Visual - Common vs Unique SM electrodes, LS condition',
+                            title_resp='Delay Visual - Common vs Unique SM electrodes',
+                            fig_title='delay_common_v_uniq_V_LS',
+                            labels=['Delay common', 'Uniquely visual'],
+                            colors=[group.get_color('delay'), group.get_color('visual')],
+                            )
+    plot_traces(layout=layout,
+                epo_dict=epo,
+                sig_list=[sig['delay_common_AV'], sig['visual_delay_AV']] * 2,
+                cond_suffixes=['visual_JL', 'visual_JL'], 
+                title_stim='Delay Visual - Common vs Unique SM electrodes, JL condition',
+                title_resp='Delay Visual - Common vs Unique SM electrodes',
+                fig_title='delay_common_v_uniq_V_JL',
+                labels=['Delay common', 'Uniquely visual'],
+                colors=[group.get_color('delay'), group.get_color('visual')],
+                plot_resp=False,
+                ylim=ylim_visual
+            )

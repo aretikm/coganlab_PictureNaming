@@ -52,7 +52,7 @@ def get_color(cond, value=None):
         'visual': (0, 0.82, 0), # green
 
         ### for grouping
-        'both': (1, 0, 1), # magenta
+        'both': (1, 0, 0.518), # hotpink
         'all': (0,0,0), # black
 
         ### when modality is same - use these
@@ -62,6 +62,7 @@ def get_color(cond, value=None):
         'resp': (0.9, 0.6, 1), # purple
         'go': (0.8, 1, 0.1), # yellow
         'delay': (0, 1, 0.796), # tealish
+        'sensorimotor': (1, 0.75, 0), #orange
 
         ### modality & cond is the same, epoch is different
         'JL': (1, 0.35, 0.32), # redish

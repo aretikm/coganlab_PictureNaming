@@ -184,34 +184,7 @@ if histograms:
 #####################    Split subs in half to check subs   ##################################
 ##############################################################################################
 if check_half_subs:
-    for cond in ['resp_sound_LS', 'resp_image_LS']:
-        epo[cond] = group.load_stats(layout, 'zscore', cond)
-    chans = data_orig.labels[0] # all channels
-    subs = group.get_unique_subs(chans)
-    half = int(len(subs) / 2)
-    print(f"Going to Half: {half}")
-    subjects = list(subs)
-
-    for sub in subjects:
-        data_include = group.load_stats(layout, 'mask', 'resp_text_LS', include=[sub])
-        data_exclude = group.load_stats(layout, 'mask', 'resp_text_LS', exclude=sub)
-        epo_include = group.load_stats(layout, 'zscore', 'resp_text_LS', include=[sub])
-        epo_exclude = group.load_stats(layout, 'zscore', 'resp_text_LS', exclude=sub)
-        _, _, chans_include = group.sort_onsets(data_include, time_range=(-0.5, 0.5))
-        _, _, chans_exclude = group.sort_onsets(data_exclude, time_range=(-0.5, 0.5))
-
-        fig = group.plot_wave(epo['resp_sound_LS'], motor_sound, 'motor_sound', group.get_color('sound'), title='Motor Electrodes')
-        group.plot_wave(epo['resp_image_LS'], motor_image, 'motor_image', group.get_color('image'), fig=fig)
-        group.plot_wave(epo_include, (chans_include - stim_text - stim_sound), f'sub{sub}-only', group.get_color('text'), fig=fig)
-        group.save_wave(layout, fig, f'individual')
-
-        fig = group.plot_wave(epo['resp_sound_LS'], motor_sound, 'motor_sound', group.get_color('sound'), title='Motor Electrodes')
-        group.plot_wave(epo['resp_image_LS'], motor_image, 'motor_image', group.get_color('image'), fig=fig)
-        group.plot_wave(epo_exclude, (chans_exclude - stim_text - stim_sound), f'sub{sub}-not', group.get_color('text'), fig=fig)
-        group.save_wave(layout, fig, f'excluded')
-
-        print(sub)
-        print('check')
+    
 
 
 
