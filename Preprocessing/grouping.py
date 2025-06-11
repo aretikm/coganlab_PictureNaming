@@ -41,7 +41,7 @@ plot_avg_HG_on_brain = False
 # for running many conds
 plot_onsets = False
 brains = False 
-traces = True
+traces = False
 histograms = False
 
 # CONDS
@@ -184,7 +184,40 @@ if histograms:
 #####################    Split subs in half to check subs   ##################################
 ##############################################################################################
 if check_half_subs:
-    
+    subs = list(group.get_unique_subs(data_orig.labels[0]))
+    subject = subs[2]
+    condition = 'resp_image_LS'
+    epo_data = group.load_stats(layout, 'zscore', condition)
+    for sub in subs:
+        # Get all channel labels for this subject
+        chan_labels = data_orig.labels[0]
+        subject_chan_indices = [i for i, ch in enumerate(chan_labels) if sub in ch]
+
+        # Intersect with significant indices for the condition
+        sensory = sig.get('sensory_image', set())
+        sm = sig.get('image_SM', set())
+        motor = sig.get('motor_image', set())
+        delay = sig.get('delay_image_only', set())
+        sensory = list(set(subject_chan_indices) & set(sensory))
+        sm = list(set(subject_chan_indices) & set(sm))
+        motor = list(set(subject_chan_indices) & set(motor))
+        delay = list(set(subject_chan_indices) & set(delay))
+        # Now plot only these indices
+        
+        if len(delay) != 0:
+            ylim = group.get_ylim([epo_data] * 4, [sensory, sm, motor, delay])
+            fig = group.plot_wave(data_epo=epo_data,sig_idx=sensory,cond='sensory',color=group.get_color('stim'), 
+                                title=sub + ' - Resp Aligned')
+            group.plot_wave(data_epo=epo_data,sig_idx=sm,cond='sm',color=group.get_color('SM'), 
+                                fig=fig)
+            group.plot_wave(data_epo=epo_data,sig_idx=motor,cond='motor',color=group.get_color('motor'), 
+                                fig=fig)
+            group.plot_wave(data_epo=epo_data,sig_idx=delay,cond='delay',color=group.get_color('delay'), 
+                                fig=fig)
+
+            
+
+
 
 
 

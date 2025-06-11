@@ -624,9 +624,9 @@ def save_brain_plots(layout, fig, cond, directory=None):
     fig.close()
 
 
-def plot_wave(data_epo, sig_idx, cond, color, line_style=None, fig=None, title=None, ylim=None):
+def plot_wave(data_epo, sig_idx, cond, color, line_style=None, fig=None, title=None, ylim=None, plot_individual=False):
     ''' Function plots the mean waveform (plus SEM shading) for a specific condition using only the significant electrodes
-    
+    If plot_individual=True, also plots each channel's trace.
     data_epo is already z-scored (already baseline corrected - subtracting mean of baseline period then dividing by standard deviation of baseline)
              - so, not baseline correcting again in plotting
              - data is z-scored relative to the -0.5 to 0 second baseline before start cue
@@ -635,49 +635,53 @@ def plot_wave(data_epo, sig_idx, cond, color, line_style=None, fig=None, title=N
 
     fig (figure): optionally plot on the same figure
     '''
+        
     import numpy as np
     import matplotlib.pyplot as plt
     import os
 
     if fig is None:
         fig, ax = plt.subplots(figsize=(10,4))
+    else:
+        ax = plt.gca()
 
     times = data_epo.labels[1]
-    times = [float(i) for i in times] # forces as float
+    times = [float(i) for i in times]
 
-    chans = data_epo.labels[0] # channel names
-    data = data_epo.__array__() # signal
+    chans = data_epo.labels[0]
+    data = data_epo.__array__()
 
     # select significant channels
     data_selected = np.full(np.shape(data), np.nan)
     for i in sig_idx:
         data_selected[i] = data[i]
 
-    #### compute mean and SEM ####
-    mean_wave = np.nanmean(data_selected, axis=0) # avg time trace across significant electrodes
+    # Plot individual traces if requested
+    if plot_individual:
+        for i in sig_idx:
+            ax.plot(times, data[i], color=color, alpha=0.3, linewidth=1, label=f"{chans[i]}" if i == sig_idx[0] else None)
 
-    # SEM - standard error of the mean
-    # tells you how much the sample mean of data is likely to vary from true population mean
-    # here: shows how much variability there is between electrodes at each timepoint
-    sem_wave = np.nanstd(data_selected, axis=0) / np.sqrt(np.sum(~np.isnan(data_selected), axis=0)) # standard deviation across significant channels
+    # compute mean and SEM
+    mean_wave = np.nanmean(data_selected, axis=0)
+    sem_wave = np.nanstd(data_selected, axis=0) / np.sqrt(np.sum(~np.isnan(data_selected), axis=0))
 
-    tick_labels = [t for t in times if t % 0.25 == 0] # for readability
+    tick_labels = [t for t in times if t % 0.25 == 0]
 
-    #### PLOTTING ####
-    plt.plot(times, mean_wave, label=cond + " - " + str(len(sig_idx)) + " electrodes", color=color, linestyle=line_style)
-    plt.fill_between(times, mean_wave - sem_wave, mean_wave + sem_wave, color=color, alpha=0.3)
+    # Plot mean and SEM
+    ax.plot(times, mean_wave, label=cond + " - " + str(len(sig_idx)) + " electrodes", color=color, linestyle=line_style, linewidth=2)
+    ax.fill_between(times, mean_wave - sem_wave, mean_wave + sem_wave, color=color, alpha=0.3)
 
-    plt.xlabel('Time (s)')
-    plt.xticks(tick_labels)
-    plt.axvline(x=0, color='k', linestyle='--', linewidth=1)
-    plt.ylabel('Z-scored Gamma Power')
-    plt.legend()
+    ax.set_xlabel('Time (s)')
+    ax.set_xticks(tick_labels)
+    ax.axvline(x=0, color='k', linestyle='--', linewidth=1)
+    ax.set_ylabel('Z-scored High Gamma Power')
+    ax.legend()
 
     if title:
-        plt.title(title)
+        ax.set_title(title)
 
     if ylim:
-        plt.ylim(ylim)
+        ax.set_ylim(ylim)
 
     return fig
 
