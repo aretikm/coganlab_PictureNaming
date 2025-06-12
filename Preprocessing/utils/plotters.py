@@ -363,7 +363,7 @@ def delay_common_all(layout, data_orig, sig):
 ##################### PLOT TRACES #####################
 def plot_traces(layout, epo_dict, sig_list, cond_suffixes,
                 title_stim='Sensory Electrodes', title_resp='Motor Electrodes',
-                fig_title=None, labels=None, colors=None, ylim=None, plot_resp=True, directory=None):
+                fig_title=None, labels=None, colors=None, ylim=None, plot_resp=True, directory=None, plot_individual=False):
     """
     Plot stim and resp aligned traces for a given list of condition suffixes.
     The epo_dict dictionary actually holds the data. The cond_suffixes list takes in the
@@ -438,7 +438,7 @@ def plot_traces(layout, epo_dict, sig_list, cond_suffixes,
                                    color=stim_colors[i], 
                                    fig=fig_stim,
                                    title=title_stim + ' - Stim Aligned', 
-                                   ylim=ylim)
+                                   ylim=ylim, plot_individual=plot_individual)
         
     if fig_title is None:
         fig_title = '_'.join([c.split('_')[0] for c in cond_suffixes])
@@ -453,7 +453,7 @@ def plot_traces(layout, epo_dict, sig_list, cond_suffixes,
                                     color=resp_colors[i],
                                     fig=fig_resp,
                                     title=title_resp + ' - Resp Aligned',
-                                    ylim=ylim)
+                                    ylim=ylim, plot_individual=plot_individual)
         
         group.save_wave(layout, fig_resp, 'resp_' + fig_title, directory=directory)
 
@@ -626,7 +626,7 @@ def plot_by_modality(layout, epo, sig):
                 title_stim='Text Condition',
                 title_resp='Text Condition',
                 fig_title='text',
-                labels=['sensory', 'SM', 'motor'] * 2,
+                labels=['sensory', 'SM', 'motor'],
                 colors=[group.get_color('stim'), group.get_color('SM'), group.get_color('motor')]
             )
     
@@ -637,7 +637,7 @@ def plot_by_modality(layout, epo, sig):
                 title_stim='Visual Condition',
                 title_resp='Visual Condition',
                 fig_title='visual',
-                labels=['sensory', 'SM', 'motor'] * 2,
+                labels=['sensory', 'SM', 'motor'],
                 colors=[group.get_color('stim'), group.get_color('SM'), group.get_color('motor')]
             )
 
@@ -650,7 +650,7 @@ def plot_by_modality_2(layout, epo, sig):
                 title_stim='Auditory Condition',
                 title_resp='Auditory Condition',
                 fig_title='sound',
-                labels=['sensory', 'Unique', 'common', 'motor'] * 2,
+                labels=['sensory', 'Unique', 'common', 'motor'],
                 colors=[group.get_color('stim'), group.get_color('SM'), group.get_color_old('sensorimotor'), group.get_color('motor')]
                 )
     
@@ -661,7 +661,7 @@ def plot_by_modality_2(layout, epo, sig):
                 title_stim='Visual Condition',
                 title_resp='Visual Condition',
                 fig_title='visual',
-                labels=['sensory', 'Unique', 'common', 'motor'] * 2,
+                labels=['sensory', 'Unique', 'common', 'motor'],
                 colors=[group.get_color('stim'), group.get_color('SM'), group.get_color_old('sensorimotor'), group.get_color('motor')]
                 )
     
@@ -1030,3 +1030,33 @@ def plot_delay_common_v_uniq(layout, epo, sig):
                 plot_resp=False,
                 ylim=ylim_visual
             )
+    
+
+def plot_individual_traces(layout, epo, sig):
+    outliers = []
+    fig, o = group.plot_wave(data_epo=epo['resp_text_LS'],
+                                   sig_idx=sig['delay_text_only'],
+                                   cond='delay text only',
+                                   color=group.get_color('delay'), 
+                                   title='delay text individual traces - Resp Aligned', 
+                                  plot_individual=True)
+    outliers += o
+    group.save_wave(layout, fig, 'resp_text_individual', directory='subject_level')
+    fig, o = group.plot_wave(data_epo=epo['resp_image_LS'],
+                                   sig_idx=sig['delay_image_only'],
+                                   cond='delay image only',
+                                   color=group.get_color('delay'), 
+                                   title='delay image individual traces - Resp Aligned', 
+                                  plot_individual=True)
+    outliers += o
+    group.save_wave(layout, fig, 'resp_image_individual', directory='subject_level')
+    fig = group.plot_wave(data_epo=epo['resp_visual_LS'],
+                                   sig_idx=sig['delay_visual_only'],
+                                   cond='delay visual only',
+                                   color=group.get_color('delay'), 
+                                   title='delay visual individual traces - Resp Aligned', 
+                                  plot_individual=True)
+    outliers += o
+    group.save_wave(layout, fig, 'resp_visual_individual', directory='subject_level')
+    return outliers
+    

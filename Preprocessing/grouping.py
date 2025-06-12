@@ -41,7 +41,7 @@ plot_avg_HG_on_brain = False
 # for running many conds
 plot_onsets = False
 brains = False 
-traces = False
+traces = True
 histograms = False
 
 # CONDS
@@ -158,8 +158,12 @@ if traces:
         plot_SM_LS_JL(layout, epo, sig)
         plot_common_v_uniq(layout, epo, sig)
     
+        delay_overlaps_modality_brain(layout, data_orig, sig)
+        delay_overlaps_modality_trace(layout, epo, sig)
+        delay_traces(layout, epo, sig)
+        plot_delay_common_v_uniq(layout, epo, sig)
 
-
+outliers = plot_individual_traces(layout, epo, sig)
 ##############################################################################################
 ###########################    AVG HG plotted on brain   #####################################
 ##############################################################################################

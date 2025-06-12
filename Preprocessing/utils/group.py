@@ -655,11 +655,27 @@ def plot_wave(data_epo, sig_idx, cond, color, line_style=None, fig=None, title=N
     data_selected = np.full(np.shape(data), np.nan)
     for i in sig_idx:
         data_selected[i] = data[i]
-
+    outliers = []
     # Plot individual traces if requested
     if plot_individual:
-        for i in sig_idx:
-            ax.plot(times, data[i], color=color, alpha=0.3, linewidth=1, label=f"{chans[i]}" if i == sig_idx[0] else None)
+        sig_idx = list(sig_idx)
+        cmap = plt.get_cmap('tab20', len(sig_idx))
+        for idx, i in enumerate(sig_idx):
+            trace = data[i]
+            # Only label if above threshold (if threshold is set)
+            label_threshold=2
+            if label_threshold is not None and np.nanmax(trace) > label_threshold:
+                outliers.append(i)
+                label = f"{chans[i]}"
+            else:
+                label = None
+            ax.plot(
+                times, trace,
+                color=cmap(idx),
+                alpha=0.7,
+                linewidth=1,
+                label=label
+            )
 
     # compute mean and SEM
     mean_wave = np.nanmean(data_selected, axis=0)
@@ -669,7 +685,8 @@ def plot_wave(data_epo, sig_idx, cond, color, line_style=None, fig=None, title=N
 
     # Plot mean and SEM
     ax.plot(times, mean_wave, label=cond + " - " + str(len(sig_idx)) + " electrodes", color=color, linestyle=line_style, linewidth=2)
-    ax.fill_between(times, mean_wave - sem_wave, mean_wave + sem_wave, color=color, alpha=0.3)
+    if not plot_individual:
+        ax.fill_between(times, mean_wave - sem_wave, mean_wave + sem_wave, color=color, alpha=0.3)
 
     ax.set_xlabel('Time (s)')
     ax.set_xticks(tick_labels)
@@ -683,6 +700,8 @@ def plot_wave(data_epo, sig_idx, cond, color, line_style=None, fig=None, title=N
     if ylim:
         ax.set_ylim(ylim)
 
+    if len(outliers) != 0:
+        return fig, outliers
     return fig
 
 
