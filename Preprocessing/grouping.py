@@ -41,7 +41,7 @@ plot_avg_HG_on_brain = False
 # for running many conds
 plot_onsets = False
 brains = False 
-traces = True
+traces = False
 histograms = False
 
 # CONDS
@@ -125,6 +125,8 @@ if brains:
     delay_split_conditions(layout, data_orig, sig)
     delay_uniq_conditions(layout, data_orig, sig)
     delay_common_all(layout, data_orig, sig)
+    delay_overlaps_modality_brain(layout, data_orig, sig)
+
     pass
 
 
@@ -158,12 +160,10 @@ if traces:
         plot_SM_LS_JL(layout, epo, sig)
         plot_common_v_uniq(layout, epo, sig)
     
-        delay_overlaps_modality_brain(layout, data_orig, sig)
         delay_overlaps_modality_trace(layout, epo, sig)
         delay_traces(layout, epo, sig)
         plot_delay_common_v_uniq(layout, epo, sig)
 
-outliers = plot_individual_traces(layout, epo, sig)
 ##############################################################################################
 ###########################    AVG HG plotted on brain   #####################################
 ##############################################################################################
@@ -219,13 +219,8 @@ if check_half_subs:
             group.plot_wave(data_epo=epo_data,sig_idx=delay,cond='delay',color=group.get_color('delay'), 
                                 fig=fig)
 
-            
-
-
-
-
-
-
+outliers = set([1760, 1761, 714, 1804, 1581, 1805, 1808, 732])
+group.plot_brain(data_orig, outliers, group.get_color('delay'))
 print("done")
 
 delay_overlaps_modality_brain(layout, data_orig, sig)

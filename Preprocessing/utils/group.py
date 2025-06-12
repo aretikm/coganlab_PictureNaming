@@ -589,15 +589,17 @@ def plot_brain(data, idx_set, cond_col, fig=None, label_each=None):
     from ieeg.viz.mri import plot_on_average
     idx_list = list(idx_set)
     labels = data.labels[0][idx_list]
-    subs, chans = format_chans(labels)
+    subs, chans = format_chans(labels, skip=False)
 
     logging.info(f"Subs: {subs}\n\nChans: {chans}")
     
     if fig is not None: # can pass in a figure to plot electrodes on top of
-        plot_on_average(subs, picks=chans, fig=fig, hemi='both', color=cond_col, size=0.25, transparency=0.3)
+        plot_on_average(subs, picks=chans, fig=fig, hemi='both', color=cond_col, size=0.25, transparency=0.3, label_every=label_each)
     else:
-        fig = plot_on_average(subs, picks=chans, hemi='both', color=cond_col, size=0.25, transparency=0.3, label_every=label_each)
-    
+        try:
+            fig = plot_on_average(subs, picks=chans, hemi='both', color=cond_col, size=0.25, transparency=0.3, label_every=label_each)
+        except TypeError:
+            fig = plot_on_average(subs, picks=chans, hemi='rh', color=cond_col, size=0.25, transparency=0.3, label_every=label_each)
     return fig
 
 
@@ -663,7 +665,7 @@ def plot_wave(data_epo, sig_idx, cond, color, line_style=None, fig=None, title=N
         for idx, i in enumerate(sig_idx):
             trace = data[i]
             # Only label if above threshold (if threshold is set)
-            label_threshold=2
+            label_threshold=2.5
             if label_threshold is not None and np.nanmax(trace) > label_threshold:
                 outliers.append(i)
                 label = f"{chans[i]}"
@@ -1008,7 +1010,164 @@ def manual_muscle_chan_removal(data_orig, sig, mode=None):
     return sig
 
 
+import mne
+import numpy as np
+from mne.viz import Brain
+from ieeg import PathLike, Signal
+from ieeg.viz import parula
+from collections.abc import Iterable
+import matplotlib  # noqa: E402
 
+
+def plot_on_average_AM(sigs: Signal | str | mne.Info | list[Signal | str],
+                    subj_dir: PathLike = None, rm_wm: bool = False,
+                    picks: list[int | str] = None, surface: str = 'pial',
+                    hemi: str = 'split', color: matplotlib.colors = (1, 1, 1),
+                    size: float = 0.35, fig: Brain = None,
+                    label_every: int = None, background: str = 'white',
+                    units: str = 'm', transparency: float = 0.6,
+                    average: str = 'fsaverage', show: bool = True) -> Brain:
+    """Plots the signal on the average brain
+
+    Takes a signal instance or list of signal instances and plots them on the
+    fsaverage brain.
+
+    Parameters
+    ----------
+    sigs : Union[Signal, list[Signal]]
+        The signal(s) to plot. If a list, all electrodes will be the same
+        color. If a single signal, each electrode will be a different color.
+    subj_dir : PathLike, optional
+        The subjects directory, by default LAB_root / 'ECoG_Recon'
+    rm_wm : bool, optional
+        Whether to remove white matter electrodes, by default True
+    picks : list[int | str], optional
+        The channels to plot, by default None
+    surface : str, optional
+        The surface to plot on, by default 'pial'
+    hemi : str, optional
+        The hemisphere to plot, by default 'split'
+    color : matplotlib.colors, optional
+        The color to plot, by default (1, 1, 1). If None, each electrode group
+        will be a different color.
+    size : float, optional
+        The size of the markers, by default 0.35
+    fig : Brain, optional
+        The figure to plot on, by default None
+    label_every : int, optional
+        How often to label the channels, by default None
+    background: str, optional
+        Background color
+    units: str, optional
+        Units of the electrodes
+    transparency: float, optional
+        Transparency of the brain
+    average: str, optional
+        The average brain to plot on, by default 'fsaverage'
+    show: bool, optional
+        Whether to show the figure, by default True
+
+    Returns
+    -------
+    Brain
+        The figure brain object
+    """
+    from ieeg.viz.mri import get_sub_dir, plot_subj, subject_to_info, pick_no_wm, gen_labels, _group_channels
+    
+    subj_dir = get_sub_dir(subj_dir)
+    if fig is None:
+        fig = Brain(average, subjects_dir=subj_dir, cortex='low_contrast',
+                    alpha=transparency, background=background, surf=surface,
+                    hemi=hemi, units=units, show=show)
+
+    if isinstance(sigs, (Signal, mne.Info)):
+        sigs = [sigs]
+        color = None
+    if isinstance(sigs, Iterable):
+        sigs = {get_sub_AM(v): v for v in sigs}
+
+    all_channel_name = []
+    for subj, inst in sigs.items():
+        if isinstance(inst, mne.Info):
+            new = inst.copy()
+        elif isinstance(inst, Signal):
+            new = inst.info.copy()
+        elif isinstance(inst, str):
+            new = subject_to_info(subj)
+            new['subject_info'] = dict(his_id=f"sub-{inst}")
+        else:
+            raise TypeError(type(inst))
+        sigs[subj] = new
+        for ch in new.ch_names:
+            all_channel_name.append(f"{subj}-{ch}")
+
+    if picks is None:
+        picks = all_channel_name
+    elif isinstance(picks[0], int):
+        picks = [all_channel_name[p] for p in picks]
+    elif isinstance(picks[0], str):
+        if len(sigs) == 1 and not picks[0].startswith(list(sigs.keys())[0]):
+            picks = [subj + '-' + p for p in picks]
+        picks_in = [p in all_channel_name for p in picks]
+        assert all(picks_in), (f"Channel not found: "
+                               f"{picks[picks_in.index(False)]}")
+    else:
+        raise TypeError(f"picks must be list of str or int, not "
+                        f"{type(picks[0])}")
+
+    default_c = parula.mat_colors.copy()
+    for subj, new in sigs.items():
+
+        to_fsaverage = mne.read_talxfm(subj, subj_dir)
+        if average == 'fsaverage':
+            trans = mne.transforms.Transform(fro='head', to='mri',
+                                             trans=to_fsaverage['trans'])
+        else:
+            from_average = mne.read_talxfm(average, subj_dir)
+            to_average = np.dot(np.linalg.inv(from_average['trans']),
+                                to_fsaverage['trans'])
+            trans = mne.transforms.Transform(fro='head', to='mri',
+                                             trans=to_average)
+
+        pick_gen = (p.split('-') for p in picks)
+        these_picks = [p[1] for p in pick_gen if p[0] == subj]
+
+        if rm_wm:
+            these_picks = pick_no_wm(these_picks, gen_labels(
+                new, subj, subj_dir, picks=new.ch_names))
+
+        if len(these_picks) == 0:
+            continue
+
+        # select colors
+        if color is None and len(sigs) > 1:
+            this_color = []
+            p_int = [new.ch_names.index(p) for p in these_picks]
+            groups = _group_channels(mne.pick_info(new, p_int))
+            n_groups = len(set(groups.values()))
+            while len(this_color) < n_groups:
+                this_color += [default_c.pop(0)]
+        elif np.isscalar(color) or color is None:
+            this_color = color
+        elif len(color) == len(picks):
+            this_color = [color[picks.index(subj + '-' + p)]
+                          for p in these_picks]
+        else:
+            this_color = color
+
+        if not np.isscalar(size):
+            size = list(size)
+            this_size = [size.pop(0) for p in these_picks]
+        else:
+            this_size = [size] * len(these_picks)
+
+        # plot the data
+        plot_subj(new, subj_dir, these_picks, False, fig=fig,
+                  trans=trans, color=this_color, size=this_size,
+                  labels_every=label_every, hemi=hemi, background=background,
+                  show=show)
+
+    return fig
 
 
 

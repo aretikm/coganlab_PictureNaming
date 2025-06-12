@@ -1050,7 +1050,7 @@ def plot_individual_traces(layout, epo, sig):
                                   plot_individual=True)
     outliers += o
     group.save_wave(layout, fig, 'resp_image_individual', directory='subject_level')
-    fig = group.plot_wave(data_epo=epo['resp_visual_LS'],
+    fig, o = group.plot_wave(data_epo=epo['resp_visual_LS'],
                                    sig_idx=sig['delay_visual_only'],
                                    cond='delay visual only',
                                    color=group.get_color('delay'), 
