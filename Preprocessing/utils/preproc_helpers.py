@@ -174,7 +174,6 @@ def plot_specs(layout, sub, ep):
     #plot_chans(layout, sub, conds=names, spec_type='multitaper')
 
 
-
 def plot_chans(layout, sub, conds, spec_type, njobs: int = -1):
     '''Plots channel grids
 
