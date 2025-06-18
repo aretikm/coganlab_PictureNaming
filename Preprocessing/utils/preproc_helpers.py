@@ -69,7 +69,7 @@ def line_filter_wrapper(layout, sub, njobs: int = -1):
     return True
 
 
-def load_data_wrapper(layout, sub, deriv, car, mark_chans):
+def load_data_wrapper(layout, sub, deriv, car, mark_chans, crop_empty=True):
     '''Loads data based on subject and derivative
 
     Args:
@@ -88,8 +88,11 @@ def load_data_wrapper(layout, sub, deriv, car, mark_chans):
                           extension='.edf', preload=False)
     if "Trigger" in raw.ch_names:
         raw.drop_channels(["Trigger"])
-    
-    good = crop_empty_data(raw, )
+
+    if crop_empty:
+        good = crop_empty_data(raw, )
+    else:
+        good = raw
     if mark_chans:
         raw.info['bads'] = channel_outlier_marker(good, 3, 2)
     
