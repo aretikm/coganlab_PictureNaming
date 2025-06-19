@@ -55,11 +55,9 @@ if configure:
     import matplotlib.pyplot as plt
 
 
-def load_and_reformat_data(sub, ep, base_epoch: str = 'start'):
-    from ieeg.io import get_data
+def load_and_reformat_data(layout, sub, ep, base_epoch: str = 'start'):
     from ieeg.calc.scaling import rescale
     from ieeg.calc.mat import LabeledArray
-    layout = get_data("PictureNaming", root=config.LAB_root)
     good = ph.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=False)
     epochs = ph.zip_epochs(ep)
     gam = ph.extract_gamma(good, epochs, sub)
@@ -166,23 +164,38 @@ class Decoder(PcaLdaClassification, MinimumNaNSplit):
 
 
 
-def run_decoding(sub):
+def run_decoding(layout, sub):
     ep = ('StartCue', 'Stimulus/image/ListenSpeak', 'Stimulus/text/ListenSpeak', 'Stimulus/sound/ListenSpeak', 'GoCue/ListenSpeak', 'Response')
+    epochs, t, names = zip(*(ph.zip_epochs(ep)))
+    out = load_and_reformat_data(layout, sub, ep)
 
-    out = load_and_reformat_data(sub, ep)
+    logging.info('starting decoding')
 
-    print('starting decoding')
-    cats, labels = classes_from_labels(out[3].labels[0])
-    decoder = Decoder(cats, 0.80, oversample=True, n_splits=5, n_repeats=100)
-    cm = decoder.cv_cm(out[3].__array__().swapaxes(0, 1), labels, normalize='true')
-    cm = np.mean(cm, axis=0)
+    out_dir = os.path.join(layout.root, "derivatives", "decoding", "single_cond")
+    os.makedirs(out_dir, exist_ok=True)
+    for i, o in enumerate(out):
+        cond = names[i]
+        logging.info(f"Running decoding for {sub}: {cond}")
+        if 'Start' in o.labels[0][0]: # Don't want to decode start cue
+            continue
+        
+        cats, labels = classes_from_labels(o.labels[0])
+        decoder = Decoder(cats, 0.80, oversample=True, n_splits=5, n_repeats=100)
+        cm = decoder.cv_cm(o.__array__().swapaxes(0, 1), labels, normalize='true')
+        cm = np.mean(cm, axis=0)
 
-    fig, ax = plt.subplots()
-    disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=cats.keys())
-    disp.plot(ax=ax)
+        fig, ax = plt.subplots()
+        disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=cats.keys())
+        disp.plot(ax=ax)
+        ax.set_title(f"{sub}\n Condition: {cond}")
 
+        fig.savefig(os.path.join(out_dir, f"{sub}_{cond}_v_{cond}.png"), bbox_inches='tight')
+        plt.close(fig)
+        logging.info(f"Finished decoding and plotting for {sub}: {cond}")
 
 
 
 if __name__ == '__main__':
-    run_decoding('D0096')
+    from ieeg.io import get_data
+    layout = get_data("PictureNaming", root=config.LAB_root)
+    run_decoding(layout, 'D0096')
