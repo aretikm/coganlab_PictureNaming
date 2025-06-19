@@ -1,59 +1,82 @@
 import logging  # FIGURE OUT LOGGING
 import os
-configure=True
-if configure:
-    from sys import platform
-    import sys
-    if platform == 'linux':
-        directory ='/hpc/home/akm87/scripts/coganlab_PictureNaming/Preprocessing/utils/'
-    else:
-        directory ='C:\\Users\\akm87.DHE\\Documents\\github\\coganlab_PictureNaming\\Preprocessing\\utils\\'
-    sys.path.append(directory)
+import argparse
+from itertools import product
+from ieeg.io import get_data
+import traceback
 
+def parse_args():
+    parser = argparse.ArgumentParser(description="Decoding pipeline for PictureNaming")
+    parser.add_argument('--subjects', nargs='+', help='List of subjects to run (e.g., D0080 D0081)', default=None)
+    parser.add_argument('--tasks', type=str, help='Comma-separated list of decoding conditions (options: single_cond)')
+    parser.add_argument('--debug', type=int, choices=[0, 1], default=0)
+    parser.add_argument('--general', type=int, default=0)
+
+    return parser.parse_args()
+
+
+def setup_logging(debug):
     logs_dir = os.path.join(os.path.dirname(__file__), "logs")
     os.makedirs(logs_dir, exist_ok=True)
     log_path = os.path.join(logs_dir, "pca_lda_decoding.log")
-    lev = logging.INFO
-
+    lev = logging.DEBUG if debug else logging.INFO
     # Remove all handlers associated with the root logger object
     for handler in logging.root.handlers[:]:
         logging.root.removeHandler(handler)
 
-    # Set mode='w' to overwrite the log file each time (reset)
-    file_handler = logging.FileHandler(log_path, mode='w')
+    file_handler = logging.FileHandler(log_path)
     file_handler.setLevel(lev)
     formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
     file_handler.setFormatter(formatter)
     logging.getLogger().addHandler(file_handler)
     logging.getLogger().setLevel(lev)
 
-    import group as group
-    import config as config
-    import preproc_helpers as ph
-    import pickle
-    from ieeg.calc.mat import LabeledArray
+from sys import platform
+import sys
+if platform == 'linux':
+    directory ='/hpc/home/akm87/scripts/coganlab_PictureNaming/Preprocessing/utils/'
+else:
+    directory ='C:\\Users\\akm87.DHE\\Documents\\github\\coganlab_PictureNaming\\Preprocessing\\utils\\'
+sys.path.append(directory)
+
+import group as group
+import config as config
+import preproc_helpers as ph
+import pickle
+from ieeg.calc.mat import LabeledArray
+
+import mne
+mne.viz.set_3d_backend('pyvistaqt')
+debug = False
+
+from itertools import product
+from ieeg.decoding.decoders import PcaLdaClassification
+from ieeg.calc.mat import LabeledArray
+from sklearn.metrics import ConfusionMatrixDisplay, confusion_matrix
+from ieeg.calc.oversample import MinimumNaNSplit
+from ieeg.calc.fast import mixup
+from ieeg.navigate import channel_outlier_marker, trial_ieeg, outliers_to_nan
+from ieeg.calc.scaling import rescale
+from ieeg.timefreq.utils import crop_pad
+from ieeg.timefreq import gamma
+from ieeg.mt_filter import line_filter
+import mne
+import numpy as np
+import matplotlib.pyplot as plt
+
+
+def get_subject_list(layout, allowed_subjects=None):
+    all_subjects = layout.get(return_type="id", target="subject")
+    subjects = [s for s in all_subjects if s not in config.BAD_PATIENTS]
+    if allowed_subjects:
+        subjects = [s for s in subjects if s in allowed_subjects]
+    return subjects
+
+
+def get_epoch_config(general_mode):
+    if general_mode == 0:
+        return ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
     
-    import os
-
-    import mne
-    mne.viz.set_3d_backend('pyvistaqt')
-    debug = False
-
-    from itertools import product
-    from ieeg.decoding.decoders import PcaLdaClassification
-    from ieeg.calc.mat import LabeledArray
-    from sklearn.metrics import ConfusionMatrixDisplay, confusion_matrix
-    from ieeg.calc.oversample import MinimumNaNSplit
-    from ieeg.calc.fast import mixup
-    from ieeg.navigate import channel_outlier_marker, trial_ieeg, outliers_to_nan
-    from ieeg.calc.scaling import rescale
-    from ieeg.timefreq.utils import crop_pad
-    from ieeg.timefreq import gamma
-    from ieeg.mt_filter import line_filter
-    import mne
-    import numpy as np
-    import matplotlib.pyplot as plt
-
 
 def load_and_reformat_data(layout, sub, ep, base_epoch: str = 'start'):
     from ieeg.calc.scaling import rescale
@@ -164,12 +187,11 @@ class Decoder(PcaLdaClassification, MinimumNaNSplit):
 
 
 
-def run_decoding(layout, sub):
-    ep = ('StartCue', 'Stimulus/image/ListenSpeak', 'Stimulus/text/ListenSpeak', 'Stimulus/sound/ListenSpeak', 'GoCue/ListenSpeak', 'Response')
+def decode(layout, sub, ep):
     epochs, t, names = zip(*(ph.zip_epochs(ep)))
     out = load_and_reformat_data(layout, sub, ep)
 
-    logging.info('starting decoding')
+    logging.info(f'{sub}: Starting decoding')
 
     out_dir = os.path.join(layout.root, "derivatives", "decoding", "single_cond")
     os.makedirs(out_dir, exist_ok=True)
@@ -194,8 +216,56 @@ def run_decoding(layout, sub):
         logging.info(f"Finished decoding and plotting for {sub}: {cond}")
 
 
+def run_decoding(layout, subjects, task_list, ep, debug):
+    for sub in subjects:
+        if config.env_var is not None and int(sub[1:]) != int(config.env_var):
+            continue
+        logging.info(f"RUNNING PATIENT {sub}")
+
+        for sub_task in task_list:
+            logging.info(f"RUNNING TASK {sub_task}")
+            if sub == 'Test':
+                ph.test_logger()
+                continue
+
+            try:
+                if sub_task == 'single_cond':
+                    decode(layout, sub, ep)
+                else:
+                    msg = f"Unknown task specified: {sub_task}"
+                    logging.warning(msg)
+                    if debug:
+                        raise ValueError(msg)
+
+                logging.info(f"SUB {sub} TASK {sub_task} DONE")
+
+            except Exception as e:
+                tb = traceback.format_exc()
+                logging.error(f"\n\n\nSub: {sub}, Task: {sub_task}\n\tError: {e}\n\tTraceback:\n{tb}")
+                if debug:
+                    raise e
+                else:
+                    continue
+
+
+def main():
+    args = parse_args()
+    setup_logging(args.debug)
+
+    layout = get_data("PictureNaming", root=config.LAB_root)
+
+    subjects = get_subject_list(layout, args.subjects)
+    task_list = args.tasks.split(',')
+    opt = {
+        "Debug": args.debug,
+        "General": args.general,
+        "Subjects": {sub: task_list for sub in subjects},
+    }
+    if config.env_var is None:
+        logging.info(f"Running Decoding with options: {opt}")
+    
+    epochs = get_epoch_config(opt["General"])
+    run_decoding(layout, subjects, task_list, epochs, opt['Debug'])
 
 if __name__ == '__main__':
-    from ieeg.io import get_data
-    layout = get_data("PictureNaming", root=config.LAB_root)
-    run_decoding(layout, 'D0096')
+    main()
