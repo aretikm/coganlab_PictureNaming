@@ -1170,7 +1170,8 @@ def plot_on_average_AM(sigs: Signal | str | mne.Info | list[Signal | str],
     return fig
 
 
-
+def remove_A1():
+    pass
         
 
 

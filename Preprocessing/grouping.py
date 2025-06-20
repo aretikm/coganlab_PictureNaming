@@ -42,7 +42,7 @@ plot_avg_HG_on_brain = False
 plot_onsets = False
 brains = False 
 traces = False
-histograms = False
+histograms = True
 
 # CONDS
 epochs = tuple(
@@ -179,8 +179,8 @@ if plot_avg_HG_on_brain:
 
 if histograms:
     ch_labels_roi,ch_labels_clean = group.chs2atlas(data_orig.labels[0])
-    for cond in new_sig.keys():
-        roi_counts = group.count_rois(ch_labels_roi, new_sig[cond])
+    for cond in sig.keys():
+        roi_counts = group.count_rois(ch_labels_roi, sig[cond])
         group.plot_hist(layout, roi_counts, group.get_color(cond), f"{cond}")
 
 
@@ -218,6 +218,8 @@ if check_half_subs:
                                 fig=fig)
             group.plot_wave(data_epo=epo_data,sig_idx=delay,cond='delay',color=group.get_color('delay'), 
                                 fig=fig)
+
+
 
 outliers = set([1760, 1761, 714, 1804, 1581, 1805, 1808, 732])
 group.plot_brain(data_orig, outliers, group.get_color('delay'))

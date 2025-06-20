@@ -186,7 +186,6 @@ class Decoder(PcaLdaClassification, MinimumNaNSplit):
         return matk / divisor
 
 
-
 def decode(layout, sub, ep):
     epochs, t, names = zip(*(ph.zip_epochs(ep)))
     out = load_and_reformat_data(layout, sub, ep)
@@ -194,7 +193,12 @@ def decode(layout, sub, ep):
     logging.info(f'{sub}: Starting decoding')
 
     out_dir = os.path.join(layout.root, "derivatives", "decoding", "single_cond")
-    os.makedirs(out_dir, exist_ok=True)
+    
+    cm_dir = os.path.join(out_dir, 'cm')
+    os.makedirs(cm_dir, exist_ok=True)
+
+    plot_dir = os.path.join(out_dir, sub)
+    os.makedirs(plot_dir, exist_ok=True)
     for i, o in enumerate(out):
         cond = names[i]
         logging.info(f"Running decoding for {sub}: {cond}")
@@ -206,12 +210,23 @@ def decode(layout, sub, ep):
         cm = decoder.cv_cm(o.__array__().swapaxes(0, 1), labels, normalize='true')
         cm = np.mean(cm, axis=0)
 
+        # Save cm as a pickle
+        result = {
+            "subject": sub,
+            "condition": cond,
+            "categories": list(cats.keys()),
+            "cm": cm
+        }
+        
+        with open(os.path.join(out_dir, 'cm', f"{sub}_{cond}_v_{cond}_cm.pkl"), "wb") as f:
+            pickle.dump(result, f)
+
         fig, ax = plt.subplots()
         disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=cats.keys())
         disp.plot(ax=ax)
         ax.set_title(f"{sub}\n Condition: {cond}")
 
-        fig.savefig(os.path.join(out_dir, f"{sub}_{cond}_v_{cond}.png"), bbox_inches='tight')
+        fig.savefig(os.path.join(plot_dir, f"{cond}_v_{cond}.png"), bbox_inches='tight')
         plt.close(fig)
         logging.info(f"Finished decoding and plotting for {sub}: {cond}")
 
