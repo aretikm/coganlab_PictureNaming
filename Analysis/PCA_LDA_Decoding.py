@@ -76,7 +76,20 @@ def get_subject_list(layout, allowed_subjects=None):
 def get_epoch_config(general_mode):
     if general_mode == 0:
         return ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
-    
+
+
+def load_idx(layout):
+    import pickle
+    with open(os.path.join(layout.root, 'derivatives', 'stats', 'group', 'sig_indices.pkl'), 'rb') as f:
+        sig_idx = pickle.load(f)
+
+    with open(os.path.join(layout.root, 'derivatives', 'stats', 'group', 'data_orig.pkl'), 'rb') as f:
+        data_dict = pickle.load(f)
+
+    data = LabeledArray.from_dict(data_dict)
+
+    return data, sig_idx
+
 
 def load_and_reformat_data(layout, sub, ep, base_epoch: str = 'start'):
     from ieeg.calc.scaling import rescale
@@ -118,6 +131,42 @@ def classes_from_labels(labels: np.ndarray, delim: str = '-', which: int = 0,
     classes = {k: i for i, k in enumerate(np.unique(class_ids))}
     return classes, np.array([classes[k] for k in class_ids])
 
+
+def subselect_elecs(data, sig_idx, cond, sub, arr):
+    """
+    Subselect significant electrodes for the current subject and condition.
+
+    Args:
+        data: loaded from data_orig.pkl (should have .labels[0] for global channel labels)
+        sig_idx: set of significant indices corresponding to cond
+            - loaded from sig_indices.pkl (dict of {cond: set of global indices})
+        cond: current condition string (e.g., 'stim_image_LS')
+        arr: LabeledArray for this subject/condition (with arr.labels[0] as subject's channel labels)
+
+    Returns:
+        LabeledArray with only significant electrodes for this subject and condition.
+    """
+    # Get global channel labels
+    global_chan_labels = data.labels[0]
+
+    # Get set of significant global indices for this condition
+    sig_indices = sig_idx if isinstance(sig_idx, set) else sig_idx[cond]
+    sig_chans = [global_chan_labels[i] for i in sig_indices]
+    sub_chans = arr.labels[1]
+
+    subj_idx = []
+    for i, ch in enumerate(sub_chans):
+        full_ch = sub + " " + ch
+        if full_ch in sig_chans:
+            subj_idx.append(i)
+
+    if len(subj_idx) == 0:
+        logging.warning(f"No significant electrodes for {sub} in {cond}")
+        return None  # or return None
+    
+    selected = arr[:,subj_idx, :]
+    return selected
+    
 
 class Decoder(PcaLdaClassification, MinimumNaNSplit):
 
@@ -186,13 +235,18 @@ class Decoder(PcaLdaClassification, MinimumNaNSplit):
         return matk / divisor
 
 
-def decode(layout, sub, ep):
+def decode(layout, sub, ep, use_sig_elecs):
     epochs, t, names = zip(*(ph.zip_epochs(ep)))
     out = load_and_reformat_data(layout, sub, ep)
 
     logging.info(f'{sub}: Starting decoding')
-
     out_dir = os.path.join(layout.root, "derivatives", "decoding", "single_cond")
+
+    if use_sig_elecs:
+        data, sig_idx = load_idx(layout)
+        out_dir = os.path.join(out_dir, 'sig_elecs')
+    else:
+        out_dir = os.path.join(out_dir, 'all_elecs')
     
     cm_dir = os.path.join(out_dir, 'cm')
     os.makedirs(cm_dir, exist_ok=True)
@@ -204,10 +258,18 @@ def decode(layout, sub, ep):
         logging.info(f"Running decoding for {sub}: {cond}")
         if 'Start' in o.labels[0][0]: # Don't want to decode start cue
             continue
-        
-        cats, labels = classes_from_labels(o.labels[0])
+        if use_sig_elecs: # subselect significant electrodes to use
+            selected_data = subselect_elecs(data, sig_idx, cond, sub, o)
+        else:
+            selected_data = o
+
+        if selected_data is None:
+            logging.info(f"Skipped decoding and plotting for {sub}: {cond}")
+            continue
+
+        cats, labels = classes_from_labels(selected_data.labels[0])
         decoder = Decoder(cats, 0.80, oversample=True, n_splits=5, n_repeats=100)
-        cm = decoder.cv_cm(o.__array__().swapaxes(0, 1), labels, normalize='true')
+        cm = decoder.cv_cm(selected_data.__array__().swapaxes(0, 1), labels, normalize='true')
         cm = np.mean(cm, axis=0)
 
         # Save cm as a pickle
@@ -245,7 +307,7 @@ def run_decoding(layout, subjects, task_list, ep, debug):
 
             try:
                 if sub_task == 'single_cond':
-                    decode(layout, sub, ep)
+                    decode(layout, sub, ep, use_sig_elecs=True)
                 else:
                     msg = f"Unknown task specified: {sub_task}"
                     logging.warning(msg)
