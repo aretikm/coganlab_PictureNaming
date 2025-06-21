@@ -1,0 +1,81 @@
+import os
+import pickle
+from ieeg.calc.mat import LabeledArray
+from ieeg.io import get_data
+
+from sys import platform
+import sys
+if platform == 'linux':
+    directory ='/hpc/home/akm87/scripts/coganlab_PictureNaming/Preprocessing/utils/'
+else:
+    directory ='C:\\Users\\akm87.DHE\\Documents\\github\\coganlab_PictureNaming\\Preprocessing\\utils\\'
+sys.path.append(directory)
+import config as config
+
+
+def plot_cm(cm, cats, cond, plot_dir):
+    from sklearn.metrics import ConfusionMatrixDisplay, confusion_matrix
+    import matplotlib.pyplot as plt
+    import numpy as np
+
+    fig, ax = plt.subplots()
+    disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=cats)
+    disp.plot(ax=ax)
+    ax.set_title(f"{cond}")
+    print(cond)
+    fig.savefig(os.path.join(plot_dir, f"{cond}_agg.png"), bbox_inches='tight')
+    plt.close(fig)
+
+
+def load_results(layout, decode_type):
+    ''' Loads dictionaries of results and returns as a dictionary of dictionaries (results)
+    '''
+    cm_dir = os.path.join(layout.root, 'derivatives', 'decoding', decode_type, 'cm')
+
+    results={}
+    for fname in os.listdir(cm_dir):
+        if fname.endswith('.pkl'):
+            parts = fname.replace('.pkl', '').split('_', 1)
+
+            cond_key = parts[1]
+            with open(os.path.join(cm_dir, fname), 'rb') as f:
+                cm = pickle.load(f)
+            if cond_key not in results:
+                results[cond_key] = []
+            results[cond_key].append(cm['cm'])
+
+    results['categories'] = cm['categories']
+    return results
+
+
+def agg_and_plot(layout, results, decode_type):
+    import numpy as np
+    # Stack all matrices into a 3D array
+    plot_dir = os.path.join(layout.root, 'derivatives', 'decoding', decode_type, 'cm', 'Aggregate')
+    os.makedirs(plot_dir, exist_ok=True)
+
+    agg_results = {}
+    cats =results['categories']
+    for cond_key, matrices in results.items():
+        if cond_key == 'condition' or cond_key == 'categories':
+            continue
+        cond = get_cond(cond_key)
+        agg_results[cond_key] = np.mean(matrices, axis=0)
+        print(f"Key: {cond_key}, Cats: {cats}, Cond: {cond}, plot_dir: {plot_dir}")
+        plot_cm(agg_results[cond_key], cats, cond, plot_dir)
+
+
+def get_cond(cond_key):
+    # Right now just gets the part before the v
+    cond = cond_key.split("_v_")[0]
+    return cond
+
+
+def main():
+    layout = get_data("PictureNaming", root=config.LAB_root)
+    results = load_results(layout, 'single_cond')
+    agg_and_plot(layout, results, 'single_cond')
+
+
+if __name__ == '__main__':
+    main()
