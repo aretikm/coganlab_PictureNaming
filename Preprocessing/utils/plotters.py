@@ -151,60 +151,60 @@ def get_conjunctions(sig):
 
 
 ##################### PLOT BRAINS #####################
-def SM_split_conditions(layout, data_orig, sig):
+def SM_split_conditions(layout, data_orig, sig, directory=None):
     # #################### SENSORIMOTOR ##########################
     fig = group.plot_brain(data_orig, sig['sound_SM'], group.get_color('sound'))
-    group.save_brain_plots(layout, fig, 'sound_SM')
+    group.save_brain_plots(layout, fig, 'sound_SM', directory)
 
     fig = group.plot_brain(data_orig, sig['image_SM'], group.get_color('image'))
-    group.save_brain_plots(layout, fig, 'image_SM')
+    group.save_brain_plots(layout, fig, 'image_SM', directory)
 
     fig = group.plot_brain(data_orig, sig['text_SM'], group.get_color('text'))
-    group.save_brain_plots(layout, fig, 'text_SM')
+    group.save_brain_plots(layout, fig, 'text_SM', directory)
 
     fig = group.plot_brain(data_orig, sig['visual_SM'], group.get_color('visual'))
-    group.save_brain_plots(layout, fig, 'visual_SM')
+    group.save_brain_plots(layout, fig, 'visual_SM', directory)
 
 
-def SM_uniq_conditions(layout, data_orig, sig):
+def SM_uniq_conditions(layout, data_orig, sig, directory=None):
     # # UNIQUES: electrodes unique to specific modality - plotting all on brain
     fig = group.plot_brain(data_orig, sig['sound_SM_AIT'], group.get_color('sound')) 
     group.plot_brain(data_orig, sig['image_SM_AIT'], group.get_color('image'), fig=fig) 
     group.plot_brain(data_orig, sig['text_SM_AIT'], group.get_color('text'), fig=fig)
-    group.save_brain_plots(layout, fig, 'SM_uniqs_AIT')
+    group.save_brain_plots(layout, fig, 'SM_uniqs_AIT', directory)
 
     # # UNIQUES: plotting sound vs visual
     fig = group.plot_brain(data_orig, sig['sound_SM_AV'], group.get_color('sound'))
     group.plot_brain(data_orig, sig['visual_SM_AV'], group.get_color('visual'), fig=fig)
-    group.save_brain_plots(layout, fig, 'SM_uniqs_AV')
+    group.save_brain_plots(layout, fig, 'SM_uniqs_AV', directory)
 
 
-def SM_common_all(layout, data_orig, sig):
+def SM_common_all(layout, data_orig, sig, directory=None):
     # # Common to all sensorimotor conditions
     fig = group.plot_brain(data_orig, sig['SM_common_AV'], group.get_color_old('sensorimotor'))
-    group.save_brain_plots(layout, fig, 'SM_common_AV')
+    group.save_brain_plots(layout, fig, 'SM_common_AV', directory)
 
     fig = group.plot_brain(data_orig, sig['SM_common_AV'], group.get_color_old('sensorimotor'))
     group.plot_brain(data_orig, sig['sound_SM_AV'], group.get_color('sound'), fig=fig)
     group.plot_brain(data_orig, sig['visual_SM_AV'], group.get_color('visual'), fig=fig)
-    group.save_brain_plots(layout, fig, 'SM_uniqs_AV_Common')
+    group.save_brain_plots(layout, fig, 'SM_uniqs_AV_Common', directory)
 
     fig = group.plot_brain(data_orig, sig['SM_all'], group.get_color('sensorimotor'))
-    group.save_brain_plots(layout, fig, 'SM_all')
+    group.save_brain_plots(layout, fig, 'SM_all', directory)
 
 
-def stims_split_conditions(layout, data_orig, sig):
+def stims_split_conditions(layout, data_orig, sig, directory=None):
     fig = group.plot_brain(data_orig, sig['stim_sound_LS'], group.get_color('sound'))
-    group.save_brain_plots(layout, fig, 'stim_sound')
+    group.save_brain_plots(layout, fig, 'stim_sound', directory)
     
     fig = group.plot_brain(data_orig, sig['stim_image_LS'], group.get_color('image'))
-    group.save_brain_plots(layout, fig, 'stim_image')
+    group.save_brain_plots(layout, fig, 'stim_image', directory)
 
     fig = group.plot_brain(data_orig, sig['stim_text_LS'], group.get_color('text'))
-    group.save_brain_plots(layout, fig, 'stim_text')
+    group.save_brain_plots(layout, fig, 'stim_text', directory)
 
     fig = group.plot_brain(data_orig, sig['stim_visual_LS'], group.get_color('visual'))
-    group.save_brain_plots(layout, fig, 'stim_visual')
+    group.save_brain_plots(layout, fig, 'stim_visual', directory)
 
 
 def plot_sigs(layout,data_orig, sig, total):
@@ -216,18 +216,18 @@ def plot_sigs(layout,data_orig, sig, total):
     group.save_brain_plots(layout, fig, 'all_elecs')
 
 
-def sensory_split_conditions(layout, data_orig, sig):
+def sensory_split_conditions(layout, data_orig, sig, directory=None):
     fig = group.plot_brain(data_orig, sig['sensory_sound'], group.get_color("sound"))
-    group.save_brain_plots(layout, fig, 'sensory_sound')
+    group.save_brain_plots(layout, fig, 'sensory_sound', directory)
 
     fig = group.plot_brain(data_orig, sig['sensory_image'], group.get_color("image"))
-    group.save_brain_plots(layout, fig, 'sensory_image')
+    group.save_brain_plots(layout, fig, 'sensory_image', directory)
 
     fig = group.plot_brain(data_orig, sig['sensory_text'], group.get_color("text"))
-    group.save_brain_plots(layout, fig, 'sensory_text')
+    group.save_brain_plots(layout, fig, 'sensory_text', directory)
 
     fig = group.plot_brain(data_orig, sig['sensory_visual'], group.get_color("visual"))
-    group.save_brain_plots(layout, fig, 'sensory_visual')
+    group.save_brain_plots(layout, fig, 'sensory_visual', directory)
 
 
 def motor_split_conditions(layout, data_orig, sig):
@@ -428,7 +428,7 @@ def plot_traces(layout, epo_dict, sig_list, cond_suffixes,
             ylim = group.get_ylim(stim_epos + resp_epos, stim_sig + resp_sig)
         else:
             ylim = group.get_ylim(stim_epos, stim_sig)
-
+    
     # plot stim_aligned
     fig_stim = None
     for i, key in enumerate(stim_keys):
@@ -713,6 +713,29 @@ def plot_SM_LS_JL(layout, epo, sig):
                 plot_resp=False,
                 ylim=ylim
                 )
+    
+    ylim = plot_traces(layout=layout,
+                       epo_dict=epo,
+                       sig_list = [sig['sound_SM']] * 4,
+                       cond_suffixes = ['sound_LS', 'sound_JL'],
+                       title_stim='All Sound SM electrodes - LS vs JL',
+                       title_resp='All Sound SM electrodes - LS vs JL',
+                       fig_title='sound_SM_LS_JL',
+                       labels=['sound SM - LS', 'sound SM - JL'],
+                       colors=[group.get_color('LS'), group.get_color('JL')],
+                       plot_resp=False
+                       )
+    plot_traces(layout=layout,
+                       epo_dict=epo,
+                       sig_list = [sig['visual_SM']] * 4,
+                       cond_suffixes = ['visual_LS', 'visual_JL'],
+                       title_stim='All Visual SM electrodes - LS vs JL',
+                       title_resp='All Visual SM electrodes - LS vs JL',
+                       fig_title='visual_SM_LS_JL',
+                       labels=['visual SM - LS', 'visual SM - JL'],
+                       colors=[group.get_color('LS'), group.get_color('JL')],
+                       plot_resp=False
+                       )
 
 
 ########## DELAYS ################

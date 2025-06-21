@@ -42,7 +42,9 @@ plot_avg_HG_on_brain = False
 plot_onsets = False
 brains = False 
 traces = False
-histograms = True
+histograms = False
+plot_outliers = False
+remove_a1 = True
 
 # CONDS
 epochs = tuple(
@@ -184,6 +186,47 @@ if histograms:
         group.plot_hist(layout, roi_counts, group.get_color(cond), f"{cond}")
 
 
+if remove_a1:
+    
+    ch_labels_roi,ch_labels_clean = group.chs2atlas(data_orig.labels[0])
+    sig_no_a1 = group.remove_A1(data_orig, ch_labels_roi, sig)
+    
+    do = False
+    if do:
+        for cond in list(names):
+            epo[cond] = group.load_stats(layout, 'zscore', cond)
+        plot_sensory_motor(layout, epo, sig_no_a1)
+
+        # sensorimotor electrodes in stimulus-aligned and motor-aligned
+        plot_sensorimotor_sep(layout, epo, sig_no_a1)
+
+        # unique by modality sensorimotor electrodes in stimulus-aligned and motor-aligned
+        plot_sensorimotor_unique(layout, epo, sig_no_a1)
+
+        # common sensorimotor electrodes in stimulus-aligned and motor-aligned
+        plot_sensorimotor_common(layout, epo, sig_no_a1)
+
+        # split each modality and plot sensory, SM, and motor
+        plot_by_modality(layout, epo, sig_no_a1)
+
+        # split each modality and plot sensory, SM unique, SM common, and motor
+        plot_by_modality_2(layout, epo, sig_no_a1)
+
+        # split by LS and JL
+        plot_SM_LS_JL(layout, epo, sig_no_a1)
+        plot_common_v_uniq(layout, epo, sig_no_a1)
+
+        delay_overlaps_modality_trace(layout, epo, sig_no_a1)
+        delay_traces(layout, epo, sig_no_a1)
+        plot_delay_common_v_uniq(layout, epo, sig_no_a1)
+
+    # SM_split_conditions(layout, data_orig, sig_no_a1, directory='no_A1')
+    # SM_uniq_conditions(layout, data_orig, sig_no_a1, directory='no_A1')
+    # SM_common_all(layout, data_orig, sig_no_a1, directory='no_A1')
+    # stims_split_conditions(layout, data_orig, sig_no_a1, directory='no_A1')
+    # sensory_split_conditions(layout, data_orig, sig_no_a1, directory='no_A1')
+
+
 ##############################################################################################
 #####################    Split subs in half to check subs   ##################################
 ##############################################################################################
@@ -220,11 +263,11 @@ if check_half_subs:
                                 fig=fig)
 
 
+if plot_outliers:
+    outliers = set([1760, 1761, 714, 1804, 1581, 1805, 1808, 732])
+    group.plot_brain(data_orig, outliers, group.get_color('delay'))
+    print("done")
 
-outliers = set([1760, 1761, 714, 1804, 1581, 1805, 1808, 732])
-group.plot_brain(data_orig, outliers, group.get_color('delay'))
-print("done")
-
-delay_overlaps_modality_brain(layout, data_orig, sig)
-delay_overlaps_modality_trace(layout, epo, sig)
-delay_traces(layout, epo, sig)
+    delay_overlaps_modality_brain(layout, data_orig, sig)
+    delay_overlaps_modality_trace(layout, epo, sig)
+    delay_traces(layout, epo, sig)

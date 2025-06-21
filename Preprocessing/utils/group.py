@@ -700,7 +700,8 @@ def plot_wave(data_epo, sig_idx, cond, color, line_style=None, fig=None, title=N
         ax.set_title(title)
 
     if ylim:
-        ax.set_ylim(ylim)
+        #ax.set_ylim(ylim)
+        ax.set_ylim((-0.1, 1.6))
 
     if len(outliers) != 0:
         return fig, outliers
@@ -1170,9 +1171,25 @@ def plot_on_average_AM(sigs: Signal | str | mne.Info | list[Signal | str],
     return fig
 
 
-def remove_A1():
-    pass
-        
+def remove_A1(data_inp, ch_labels_roi, sig):
+    # get the indices of stg electrodes
+    subjs_s, chans = format_chans(data_inp.labels[0], skip=False)
+    a1 = []
+    # get all STG electrodes
+    for i, ch in enumerate(chans):
+        try:
+            label = ch_labels_roi[ch]
+            if 'STG' in label:
+                a1.append(i)
+        except KeyError as e:
+            print(ch)
+    
+    # remove from sig
+    sig_no_a1 = {}
+    for key in sig.keys():
+        sig_no_a1[key] = sig[key] - set(a1)
+
+    return sig_no_a1        
 
 
 
