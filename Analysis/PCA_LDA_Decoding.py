@@ -150,7 +150,10 @@ def subselect_elecs(data, sig_idx, cond, sub, arr):
     global_chan_labels = data.labels[0]
 
     # Get set of significant global indices for this condition
-    sig_indices = sig_idx if isinstance(sig_idx, set) else sig_idx[cond]
+    try:
+        sig_indices = sig_idx if isinstance(sig_idx, set) else sig_idx[cond]
+    except KeyError:
+        return None
     sig_chans = [global_chan_labels[i] for i in sig_indices]
     sub_chans = arr.labels[1]
 
@@ -256,7 +259,7 @@ def decode(layout, sub, ep, use_sig_elecs):
     for i, o in enumerate(out):
         cond = names[i]
         logging.info(f"Running decoding for {sub}: {cond}")
-        if 'Start' in o.labels[0][0]: # Don't want to decode start cue
+        if 'Start' in o.labels[0][0] or ('resp' in cond and use_sig_elecs): # Don't want to decode start cue
             continue
         if use_sig_elecs: # subselect significant electrodes to use
             selected_data = subselect_elecs(data, sig_idx, cond, sub, o)
