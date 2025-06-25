@@ -116,9 +116,9 @@ def zip_epochs(epochs):
     'visual' is split into 'Stimulus/image' and 'Stimulus/text' with appropriate names.
     """
     special_cases = {
-        'StartCue': {'times': (-1, 0.5), 'name': 'start'},
-        'GoCue':       {'times': (-1, 2), 'name': 'go'},
-        'Response':     {'times': (-1, 2), 'name': 'resp'},
+        'StartCue': {'times': (-1, 1), 'name': 'start'},
+        'GoCue':       {'times': (-2, 2), 'name': 'go'},
+        'Response':     {'times': (-2, 2), 'name': 'resp'},
     }
     out_epochs, t_s, names = [], [], []
     for epoch in epochs:
@@ -136,7 +136,7 @@ def zip_epochs(epochs):
                 out_epochs.append(list(['Stimulus/image/JustListen', 'Stimulus/text/JustListen']))
             else:
                 out_epochs.append(list(['Stimulus/image/ListenSpeak', 'Stimulus/text/ListenSpeak']))            
-            t_s.append((-0.5, 1.5))
+            t_s.append((-2, 5))
             names.append(cond)
         elif 'visual' in epoch and 'Response' in epoch:
             # Maybe split later
@@ -147,21 +147,21 @@ def zip_epochs(epochs):
                 out_epochs.append(list(['Response/image/JustListen', 'Response/text/JustListen']))
             else:
                 out_epochs.append(list(['Response/image/ListenSpeak', 'Response/text/ListenSpeak']))            
-            t_s.append((-1, 2))
+            t_s.append((-2, 2))
             names.append(cond)
         elif "Stimulus" in epoch:
             n = epoch.split('/')[1]
             cond = f"stim_{n}"
             cond += "_JL" if "JustListen" in epoch else "_LS"
             out_epochs.append(epoch)
-            t_s.append((-0.5, 1.5))
+            t_s.append((-2, 5))
             names.append(cond)
         elif "Response" in epoch:
             n = epoch.split('/')[1]
             cond = f"resp_{n}"
             cond += "_JL" if "JustListen" in epoch else "_LS"
             out_epochs.append(epoch)
-            t_s.append((-1, 2))
+            t_s.append((-2, 2))
             names.append(cond)
     print(f"Epochs: {out_epochs}, Times: {t_s}, Conds: {names}")
     return zip(out_epochs, t_s, names)
