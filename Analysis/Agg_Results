@@ -31,7 +31,6 @@ def load_results(layout, decode_type, contrast):
     ''' Loads dictionaries of results and returns as a dictionary of dictionaries (results)
     '''
     cm_dir = os.path.join(layout.root, 'derivatives', 'decoding', decode_type, contrast, 'cm')
-
     results={}
     for fname in os.listdir(cm_dir):
         if fname.endswith('.pkl'):
@@ -52,6 +51,7 @@ def agg_and_plot(layout, results, decode_type, contrast):
     import numpy as np
     # Stack all matrices into a 3D array
     plot_dir = os.path.join(layout.root, 'derivatives', 'decoding', decode_type, contrast, 'cm', 'Aggregate')
+
     os.makedirs(plot_dir, exist_ok=True)
 
     agg_results = {}
