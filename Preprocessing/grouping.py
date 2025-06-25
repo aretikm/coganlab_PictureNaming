@@ -44,7 +44,7 @@ brains = False
 traces = False
 histograms = False
 plot_outliers = False
-remove_a1 = True
+remove_a1 = False
 
 # CONDS
 epochs = tuple(
