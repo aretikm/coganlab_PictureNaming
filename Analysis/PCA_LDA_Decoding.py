@@ -310,7 +310,7 @@ def run_decoding(layout, subjects, task_list, ep, debug):
 
             try:
                 if sub_task == 'single_cond':
-                    decode(layout, sub, ep, use_sig_elecs=True)
+                    decode(layout, sub, ep, use_sig_elecs=False)
                 else:
                     msg = f"Unknown task specified: {sub_task}"
                     logging.warning(msg)

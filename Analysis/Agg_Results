@@ -27,10 +27,17 @@ def plot_cm(cm, cats, cond, plot_dir):
     plt.close(fig)
 
 
-def load_results(layout, decode_type):
+def load_results(layout, decode_type, use_sig_elecs):
     ''' Loads dictionaries of results and returns as a dictionary of dictionaries (results)
     '''
-    cm_dir = os.path.join(layout.root, 'derivatives', 'decoding', decode_type, 'cm')
+    out_dir = os.path.join(layout.root, "derivatives", "decoding", decode_type)
+
+    if use_sig_elecs:
+        out_dir = os.path.join(out_dir, 'sig_elecs')
+    else:
+        out_dir = os.path.join(out_dir, 'all_elecs')
+    
+    cm_dir = os.path.join(out_dir, 'cm')
 
     results={}
     for fname in os.listdir(cm_dir):
@@ -48,10 +55,18 @@ def load_results(layout, decode_type):
     return results
 
 
-def agg_and_plot(layout, results, decode_type):
+def agg_and_plot(layout, results, decode_type, use_sig_elecs):
     import numpy as np
     # Stack all matrices into a 3D array
-    plot_dir = os.path.join(layout.root, 'derivatives', 'decoding', decode_type, 'cm', 'Aggregate')
+
+    out_dir = os.path.join(layout.root, "derivatives", "decoding", decode_type)
+
+    if use_sig_elecs:
+        out_dir = os.path.join(out_dir, 'sig_elecs')
+    else:
+        out_dir = os.path.join(out_dir, 'all_elecs')
+
+    plot_dir = os.path.join(out_dir, 'cm', 'Aggregate')
     os.makedirs(plot_dir, exist_ok=True)
 
     agg_results = {}
@@ -73,8 +88,8 @@ def get_cond(cond_key):
 
 def main():
     layout = get_data("PictureNaming", root=config.LAB_root)
-    results = load_results(layout, 'single_cond')
-    agg_and_plot(layout, results, 'single_cond')
+    results = load_results(layout, 'single_cond', use_sig_elecs=True)
+    agg_and_plot(layout, results, 'single_cond', use_sig_elecs=True)
 
 
 if __name__ == '__main__':
