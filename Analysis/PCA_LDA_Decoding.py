@@ -76,6 +76,8 @@ def get_subject_list(layout, allowed_subjects=None):
 def get_epoch_config(general_mode):
     if general_mode == 0:
         return ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
+    if general_mode == 1:
+        return ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound')
 
 
 def load_idx(layout):
@@ -238,7 +240,7 @@ class Decoder(PcaLdaClassification, MinimumNaNSplit):
         return matk / divisor
 
 
-def decode(layout, sub, ep, use_sig_elecs):
+def decode(layout, sub, ep, use_sig_elecs, use_match_cond):
     epochs, t, names = zip(*(ph.zip_epochs(ep)))
     out = load_and_reformat_data(layout, sub, ep)
 
@@ -258,11 +260,15 @@ def decode(layout, sub, ep, use_sig_elecs):
     os.makedirs(plot_dir, exist_ok=True)
     for i, o in enumerate(out):
         cond = names[i]
+        if use_match_cond==None:
+            elecs = cond
+        else:
+            elecs = use_match_cond
         logging.info(f"Running decoding for {sub}: {cond}")
         if 'Start' in o.labels[0][0] or ('resp' in cond and use_sig_elecs): # Don't want to decode start cue
             continue
         if use_sig_elecs: # subselect significant electrodes to use
-            selected_data = subselect_elecs(data, sig_idx, cond, sub, o)
+            selected_data = subselect_elecs(data, sig_idx, elecs, sub, o)
         else:
             selected_data = o
 
@@ -279,19 +285,21 @@ def decode(layout, sub, ep, use_sig_elecs):
         result = {
             "subject": sub,
             "condition": cond,
+            "elecs": elecs,
+            "data_shape": selected_data.shape,
             "categories": list(cats.keys()),
             "cm": cm
         }
         
-        with open(os.path.join(out_dir, 'cm', f"{sub}_{cond}_v_{cond}_cm.pkl"), "wb") as f:
+        with open(os.path.join(out_dir, 'cm', f"{sub}_{cond}_{elecs}_cm.pkl"), "wb") as f:
             pickle.dump(result, f)
 
         fig, ax = plt.subplots()
         disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=cats.keys())
         disp.plot(ax=ax)
-        ax.set_title(f"{sub}\n Condition: {cond}")
+        ax.set_title(f"{sub}\n Condition: {cond}, Elecs: {elecs}, Number of electrodes: {selected_data.shape[1]}")
 
-        fig.savefig(os.path.join(plot_dir, f"{cond}_v_{cond}.png"), bbox_inches='tight')
+        fig.savefig(os.path.join(plot_dir, f"{cond}_{elecs}.png"), bbox_inches='tight')
         plt.close(fig)
         logging.info(f"Finished decoding and plotting for {sub}: {cond}")
 
@@ -310,7 +318,7 @@ def run_decoding(layout, subjects, task_list, ep, debug):
 
             try:
                 if sub_task == 'single_cond':
-                    decode(layout, sub, ep, use_sig_elecs=False)
+                    decode(layout, sub, ep, use_sig_elecs=True, use_match_cond='SM_all_AIT')
                 else:
                     msg = f"Unknown task specified: {sub_task}"
                     logging.warning(msg)
