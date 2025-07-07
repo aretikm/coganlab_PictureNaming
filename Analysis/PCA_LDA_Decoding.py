@@ -35,6 +35,8 @@ from sys import platform
 import sys
 if platform == 'linux':
     directory ='/hpc/home/akm87/scripts/coganlab_PictureNaming/Preprocessing/utils/'
+elif platform == 'darwin':
+    directory = '/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming/Preprocessing/utils/'
 else:
     directory ='C:\\Users\\akm87.DHE\\Documents\\github\\coganlab_PictureNaming\\Preprocessing\\utils\\'
 sys.path.append(directory)

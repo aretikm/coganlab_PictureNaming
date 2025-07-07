@@ -1,7 +1,7 @@
 # me specific
 .vscode/
 .ipynb_checkpoints
-
+.DS_Store
 
 out/
 
