@@ -18,8 +18,11 @@ print("Got Layout")
 sub = sys.argv[1]
 print("Running subject {}".format(sub))
 
-ep = tuple(e for e in ["StartCue"] + list(map("/".join, product(["Stimulus", "GoCue/ListenSpeak", "Response"], ["image", "sound", "text"]))))
-
+epochs = tuple( # ALL POSSIBLE
+            ["StartCue", "Response", "GoCue"] +
+            list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'Stimulus/visual'], ['ListenSpeak', 'JustListen']))) +  
+            list(map("/".join, product(['Response/image', 'Response/text', 'Response/sound', 'Response/visual'], ['ListenSpeak'])))
+        )
 
 print('Loading data')
 good = ph.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=False)
