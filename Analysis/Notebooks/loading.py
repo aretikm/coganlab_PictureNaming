@@ -4,13 +4,19 @@ sys.path.append(directory)
 import preproc_helpers as ph
 import group as group
 import config as config
+import json
+import os
+import mne
+
 
 from ieeg.io import get_data
+from itertools import product
 print('Imported modules')
 
 layout = get_data("PictureNaming", root=config.LAB_root)
 print("Got Layout")
-sub = 'D0096'
+sub = sys.argv[1]
+print("Running subject {}".format(sub))
 
 ep = tuple(e for e in ["StartCue"] + list(map("/".join, product(["Stimulus", "GoCue/ListenSpeak", "Response"], ["image", "sound", "text"]))))
 
@@ -19,8 +25,15 @@ print('Loading data')
 good = ph.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=False)
 
 epochs = ph.zip_epochs(ep)
-out = ph.extract_gamma(good, epochs, sub)
-print(out)
+out = ph.extract_gamma(good, epochs, sub) # out is a dictionary
 
-print('\n\n\n')
-print(type(out))
+print('gamma extracted')
+
+gamma_dir = os.path.join(layout.root, 'derivatives', 'gamma', sub)
+
+if not os.path.exists(gamma_dir):
+    os.makedirs(gamma_dir)
+
+for key, item in out.items():
+    print(f"Saving Key: {key}, Item: {item}")
+    item.save(os.path.join(gamma_dir, key + '_gamma.fif'), overwrite=True)
