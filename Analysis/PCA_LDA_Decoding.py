@@ -95,7 +95,7 @@ def load_idx(layout):
     return data, sig_idx
 
 
-def load_and_reformat_data(layout, sub, ep, base_epoch: str = 'start'):
+def load_and_reformat_data_old(layout, sub, ep, base_epoch: str = 'start'):
     from ieeg.calc.scaling import rescale
     from ieeg.calc.mat import LabeledArray
     good = ph.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=False)
@@ -108,6 +108,28 @@ def load_and_reformat_data(layout, sub, ep, base_epoch: str = 'start'):
 
     return out
 
+
+def load_and_reformat_data(layout, sub, ep, base_epoch: str = 'start'):
+    '''Loads in extracted gamma stored as .fif files in gamma folder of derivatives
+    And formats them to work with current pipeline where out is a dictionary with keys
+    as event names (ex. stim_sound_LS) and item is the extracted gamma data of MNE object
+    type EpochsFIF
+    '''
+    from ieeg.calc.scaling import rescale
+    from ieeg.calc.mat import LabeledArray
+    gam_path = os.path.join(layout.root, 'derivatives', 'gamma', sub)
+
+    epochs = ph.zip_epochs(ep)
+    out=[]
+    for ep, t, name in epochs:
+        fname = os.path.join(gam_path, f"{name}_gamma.fif")
+        current = mne.read_epochs(fname, False, preload=True)
+        if 'start' in name:
+            base = current
+            continue
+        rescale(current, base, mode='zscore', copy=False)
+        out.append(LabeledArray.from_signal(current))
+    return out
 
 def flatten_features(arr: np.ndarray, obs_axs: int = -2) -> np.ndarray:
     obs_axs = arr.ndim + obs_axs if obs_axs < 0 else obs_axs
