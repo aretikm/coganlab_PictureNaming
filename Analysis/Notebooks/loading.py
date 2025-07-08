@@ -18,7 +18,7 @@ print("Got Layout")
 sub = sys.argv[1]
 print("Running subject {}".format(sub))
 
-epochs = tuple( # ALL POSSIBLE
+ep = tuple( # ALL POSSIBLE
             ["StartCue", "Response", "GoCue"] +
             list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'Stimulus/visual'], ['ListenSpeak', 'JustListen']))) +  
             list(map("/".join, product(['Response/image', 'Response/text', 'Response/sound', 'Response/visual'], ['ListenSpeak'])))
