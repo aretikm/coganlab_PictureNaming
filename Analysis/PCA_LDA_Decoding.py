@@ -8,9 +8,10 @@ import traceback
 def parse_args():
     parser = argparse.ArgumentParser(description="Decoding pipeline for PictureNaming")
     parser.add_argument('--subjects', nargs='+', help='List of subjects to run (e.g., D0080 D0081)', default=None)
-    parser.add_argument('--tasks', type=str, help='Comma-separated list of decoding conditions (options: single_cond)')
+    parser.add_argument('--task', type=str, help='decoding condition as str (options: single_cond)')
     parser.add_argument('--debug', type=int, choices=[0, 1], default=0)
-    parser.add_argument('--general', type=int, default=0)
+    parser.add_argument('--epochs', type=int, default=0)
+    parser.add_argument('--idx', type=str, help='list of comma-separated strings of names of sig index dictionary keys to use to extract significant electrodes in various conditions. Check sig_indices.pkl for list of options.')
 
     return parser.parse_args()
 
@@ -75,13 +76,20 @@ def get_subject_list(layout, allowed_subjects=None):
     return subjects
 
 
-def get_epoch_config(general_mode):
-    if general_mode == 0:
+def get_epoch_config(epoch_mode):
+    if epoch_mode == 0:
         return ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
-    if general_mode == 1:
+    if epoch_mode == 1:
         return ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound')
-    if general_mode == 3:
+    if epoch_mode == 3:
         return tuple(e for e in ["StartCue"] + list(map("/".join, product(["Stimulus", "GoCue/ListenSpeak", "Response"], ["image", "sound", "text"]))))
+
+
+def reformat_indices(idx_list):
+    for i, val in enumerate(idx_list):
+        if val == 'None':
+            idx_list[i] = None
+    return idx_list
 
 
 def get_times(name):
@@ -98,6 +106,7 @@ def get_times(name):
         tmin = -0.5
         tmax = 1
     return tmin, tmax
+
 
 def load_idx(layout):
     import pickle
@@ -149,6 +158,7 @@ def load_and_reformat_data(layout, sub, ep, base_epoch: str = 'start'):
         rescale(current, base, mode='zscore', copy=False)
         out.append(LabeledArray.from_signal(current))
     return out
+
 
 def flatten_features(arr: np.ndarray, obs_axs: int = -2) -> np.ndarray:
     '''Reshapes multidimensional array into 2D array where each row represents an observation(trial)
@@ -354,32 +364,32 @@ def decode(layout, sub, ep, use_sig_elecs, use_match_cond):
         logging.info(f"Finished decoding and plotting for {sub}: {cond}")
 
 
-def run_decoding(layout, subjects, task_list, ep, debug):
+def run_decoding(layout, subjects, task, idx_list, ep, debug):
     for sub in subjects:
         if config.env_var is not None and int(sub[1:]) != int(config.env_var):
             continue
         logging.info(f"RUNNING PATIENT {sub}")
 
-        for sub_task in task_list:
-            logging.info(f"RUNNING TASK {sub_task}")
+        for idx in idx_list:
+            logging.info(f"RUNNING TASK {task} COND {idx}")
             if sub == 'Test':
                 ph.test_logger()
                 continue
 
             try:
-                if sub_task == 'single_cond':
-                    decode(layout, sub, ep, use_sig_elecs=True, use_match_cond='SM_all_AIT')
+                if task == 'single_cond':
+                    decode(layout, sub, ep, use_sig_elecs=True, use_match_cond=idx)
                 else:
-                    msg = f"Unknown task specified: {sub_task}"
+                    msg = f"Unknown task specified: {task}"
                     logging.warning(msg)
                     if debug:
                         raise ValueError(msg)
 
-                logging.info(f"SUB {sub} TASK {sub_task} DONE")
+                logging.info(f"SUB {sub} TASK {task} COND {idx} DONE")
 
             except Exception as e:
                 tb = traceback.format_exc()
-                logging.error(f"\n\n\nSub: {sub}, Task: {sub_task}\n\tError: {e}\n\tTraceback:\n{tb}")
+                logging.error(f"\n\n\nSub: {sub}, Task: {task}, Cond: {idx} \n\tError: {e}\n\tTraceback:\n{tb}")
                 if debug:
                     raise e
                 else:
@@ -393,17 +403,19 @@ def main():
     layout = get_data("PictureNaming", root=config.LAB_root)
 
     subjects = get_subject_list(layout, args.subjects)
-    task_list = args.tasks.split(',')
+    task = args.task
+    idx_list = args.idx.split(',')
+    idx_list = reformat_indices(idx_list)
     opt = {
         "Debug": args.debug,
-        "General": args.general,
-        "Subjects": {sub: task_list for sub in subjects},
+        "Epochs": args.epochs,
+        "Subjects": {sub: idx_list for sub in subjects},
     }
     if config.env_var is None:
         logging.info(f"Running Decoding with options: {opt}")
     
-    epochs = get_epoch_config(opt["General"])
-    run_decoding(layout, subjects, task_list, epochs, opt['Debug'])
+    epochs = get_epoch_config(opt["Epochs"])
+    run_decoding(layout, subjects, task, idx_list, epochs, opt['Debug'])
 
 if __name__ == '__main__':
     main()
