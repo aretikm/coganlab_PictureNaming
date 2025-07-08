@@ -80,7 +80,24 @@ def get_epoch_config(general_mode):
         return ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
     if general_mode == 1:
         return ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound')
+    if general_mode == 3:
+        return tuple(e for e in ["StartCue"] + list(map("/".join, product(["Stimulus", "GoCue/ListenSpeak", "Response"], ["image", "sound", "text"]))))
 
+
+def get_times(name):
+    '''Times to use in decoding
+    Time is used as a feature in our decoding
+    '''
+    if 'stim' in name:
+        tmin = -0.5
+        tmax = 1
+    elif 'resp' in name:
+        tmin = -1
+        tmax = 1
+    else:
+        tmin = -0.5
+        tmax = 1
+    return tmin, tmax
 
 def load_idx(layout):
     import pickle
@@ -122,16 +139,25 @@ def load_and_reformat_data(layout, sub, ep, base_epoch: str = 'start'):
     epochs = ph.zip_epochs(ep)
     out=[]
     for ep, t, name in epochs:
+        tmin, tmax = get_times(name)
         fname = os.path.join(gam_path, f"{name}_gamma.fif")
         current = mne.read_epochs(fname, False, preload=True)
         if 'start' in name:
             base = current
             continue
+        current.crop(tmin=tmin, tmax=tmax) # in place crop
         rescale(current, base, mode='zscore', copy=False)
         out.append(LabeledArray.from_signal(current))
     return out
 
 def flatten_features(arr: np.ndarray, obs_axs: int = -2) -> np.ndarray:
+    '''Reshapes multidimensional array into 2D array where each row represents an observation(trial)
+    and each column represents a feature (collapsing of remaining dimensions)
+    Default is -2 which is used for data structured as (trials, channels, time) 
+
+    Output:
+        With n trials, m timepoints and k channels, output is of n rows and m*k columns (trials, channel*time)
+    '''
     obs_axs = arr.ndim + obs_axs if obs_axs < 0 else obs_axs
     if obs_axs != 0:
         out = arr.swapaxes(0, obs_axs)
@@ -237,8 +263,8 @@ class Decoder(PcaLdaClassification, MinimumNaNSplit):
             x_test[is_nan] = np.random.normal(0, 1, np.sum(is_nan))
 
             # feature selection
-            train_in = flatten_features(x_train, obs_axs)
-            test_in = flatten_features(x_test, obs_axs)
+            train_in = flatten_features(x_train, obs_axs) # TRAINING SET: rows=trials, columns: each corresponds to a feature (combo of chan x time)
+            test_in = flatten_features(x_test, obs_axs) #TESTING SET: rows=trials, columns: each corresponds to a feature (combo of chan x time)
             if train_in.shape[1] > self.max_features:
                 tidx = np.random.choice(train_in.shape[1], self.max_features,
                                         replace=False)
@@ -266,7 +292,7 @@ class Decoder(PcaLdaClassification, MinimumNaNSplit):
 
 def decode(layout, sub, ep, use_sig_elecs, use_match_cond):
     epochs, t, names = zip(*(ph.zip_epochs(ep)))
-    out = load_and_reformat_data(layout, sub, ep)
+    out = load_and_reformat_data(layout, sub, ep) ### FIX TIMING
 
     logging.info(f'{sub}: Starting decoding')
     out_dir = os.path.join(layout.root, "derivatives", "decoding", "single_cond")
@@ -283,7 +309,7 @@ def decode(layout, sub, ep, use_sig_elecs, use_match_cond):
     plot_dir = os.path.join(out_dir, sub)
     os.makedirs(plot_dir, exist_ok=True)
     for i, o in enumerate(out):
-        cond = names[i]
+        cond = names[i + 1] # start is not in out
         if use_match_cond==None:
             elecs = cond
         else:
