@@ -7,6 +7,8 @@ from sys import platform
 import sys
 if platform == 'linux':
     directory ='/hpc/home/akm87/scripts/coganlab_PictureNaming/Preprocessing/utils/'
+elif platform == 'darwin':
+    directory = '/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming/Preprocessing/utils/'
 else:
     directory ='C:\\Users\\akm87.DHE\\Documents\\github\\coganlab_PictureNaming\\Preprocessing\\utils\\'
 sys.path.append(directory)
@@ -34,14 +36,20 @@ def load_results(layout, decode_type, contrast):
     results={}
     for fname in os.listdir(cm_dir):
         if fname.endswith('.pkl'):
-            parts = fname.replace('.pkl', '').split('_', 1)
+            parts = fname.replace('.pkl', '').split('-')
 
-            cond_key = parts[1]
+            cond_key = parts[1]   # e.g. 'stim_sound_LS'
+            elec_key = parts[2]   # e.g. 'sound_SM'
+
             with open(os.path.join(cm_dir, fname), 'rb') as f:
                 cm = pickle.load(f)
+
             if cond_key not in results:
-                results[cond_key] = []
-            results[cond_key].append(cm['cm'])
+                results[cond_key] = {}
+            if elec_key not in results[cond_key]:
+                results[cond_key][elec_key] = []
+
+            results[cond_key][elec_key].append(cm['cm'])
 
     results['categories'] = cm['categories']
     return results
