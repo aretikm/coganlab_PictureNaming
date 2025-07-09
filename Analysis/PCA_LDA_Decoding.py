@@ -300,35 +300,79 @@ class Decoder(PcaLdaClassification, MinimumNaNSplit):
         return matk / divisor
 
 
-def decode(layout, sub, ep, use_sig_elecs, use_match_cond):
+def decode(selected_data, sub, cond, elecs, out_dir):
+    cats, labels = classes_from_labels(selected_data.labels[0])
+    decoder = Decoder(cats, 0.80, oversample=True, n_splits=5, n_repeats=100)
+    cm = decoder.cv_cm(selected_data.__array__().swapaxes(0, 1), labels, normalize='true')
+    cm = np.mean(cm, axis=0)
+
+    # Save cm as a pickle
+    result = {
+        "subject": sub,
+        "condition": cond,
+        "elecs": elecs,
+        "data_shape": selected_data.shape,
+        "categories": list(cats.keys()),
+        "cm": cm
+    }
+    
+    with open(os.path.join(out_dir, 'cm', f"{sub}-{cond}-{elecs}-cm.pkl"), "wb") as f:
+        pickle.dump(result, f)
+    
+    return cm, cats
+
+
+def plot_cm(cm, selected_data, sub, cond, elecs, cats, plot_dir):
+    fig, ax = plt.subplots()
+    disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=cats.keys())
+    disp.plot(ax=ax)
+    ax.set_title(f"{sub}\n Condition: {cond}, Elecs: {elecs}, Number of electrodes: {selected_data.shape[1]}")
+
+    fig.savefig(os.path.join(plot_dir, f"{cond}_{elecs}.png"), bbox_inches='tight')
+    plt.close(fig)
+    logging.info(f"Finished decoding and plotting for {sub}: {cond}")
+
+
+def single_cond(layout, sub, ep, use_match_cond, use_sig_elecs=True):
+    ''' Does the simplest decoding where we are training and testing on same dataset
+
+    Args:
+        layout (BIDSLayout)
+        sub (str): subject id
+        ep (tuple of str): data to run decoding on
+        use_match_cond (None or str):
+            - if None, uses significant electrodes in the event
+            - if str, str corresponds to keys in sig_indices.pkl to grab electrodes that are significant in certain conditions
+        use_sig_elecs (bool): defaults to true. If false, uses ALL electrodes
+    '''
     epochs, t, names = zip(*(ph.zip_epochs(ep)))
-    out = load_and_reformat_data(layout, sub, ep)
+    out = load_and_reformat_data(layout, sub, ep) # loads in extracted gamma data from .fif files
 
     logging.info(f'{sub}: Starting decoding')
-    out_dir = os.path.join(layout.root, "derivatives", "decoding", "single_cond")
+    out_dir = os.path.join(layout.root, "derivatives", "decoding", "single_cond") # output directory, saves .png and result .pkls
 
-    if use_sig_elecs:
+    if use_sig_elecs: # use electrodes that are significant in a certain condition as given by grouping
         data, sig_idx = load_idx(layout)
         out_dir = os.path.join(out_dir, 'sig_elecs')
-    else:
+    else: # use all electrodes
         out_dir = os.path.join(out_dir, 'all_elecs')
     
-    cm_dir = os.path.join(out_dir, 'cm')
+    cm_dir = os.path.join(out_dir, 'cm') # saving confusion matrices as .pkl in cm dir
     os.makedirs(cm_dir, exist_ok=True)
 
-    plot_dir = os.path.join(out_dir, sub)
+    plot_dir = os.path.join(out_dir, sub) # saving plotted confusion matrices here
     os.makedirs(plot_dir, exist_ok=True)
     for i, o in enumerate(out):
-        cond = names[i + 1] # start is not in out
-        if use_match_cond==None:
+        cond = names[i + 1] # start is not in out list
+        if use_match_cond==None: # if we want to use all the significant electrodes that have matching name to event (ex. use stim_sound_LS electrodes in stim_sound_LS event)
             elecs = cond
         else:
-            elecs = use_match_cond
+            elecs = use_match_cond # if we want to use the significant electrodes from something else (like sensorimotor electrodes)
         logging.info(f"Running decoding for {sub}: {cond}")
         if 'Start' in o.labels[0][0] or ('resp' in cond and use_sig_elecs): # Don't want to decode start cue
             continue
         if use_sig_elecs: # subselect significant electrodes to use
-            selected_data = subselect_elecs(data, sig_idx, elecs, sub, o)
+            selected_data = subselect_elecs(data, sig_idx, elecs, sub, o) # actually subselects electrodes
         else:
             selected_data = o
 
@@ -336,35 +380,27 @@ def decode(layout, sub, ep, use_sig_elecs, use_match_cond):
             logging.info(f"Skipped decoding and plotting for {sub}: {cond}")
             continue
 
-        cats, labels = classes_from_labels(selected_data.labels[0])
-        decoder = Decoder(cats, 0.80, oversample=True, n_splits=5, n_repeats=100)
-        cm = decoder.cv_cm(selected_data.__array__().swapaxes(0, 1), labels, normalize='true')
-        cm = np.mean(cm, axis=0)
-
-        # Save cm as a pickle
-        result = {
-            "subject": sub,
-            "condition": cond,
-            "elecs": elecs,
-            "data_shape": selected_data.shape,
-            "categories": list(cats.keys()),
-            "cm": cm
-        }
-        
-        with open(os.path.join(out_dir, 'cm', f"{sub}-{cond}-{elecs}-cm.pkl"), "wb") as f:
-            pickle.dump(result, f)
-
-        fig, ax = plt.subplots()
-        disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=cats.keys())
-        disp.plot(ax=ax)
-        ax.set_title(f"{sub}\n Condition: {cond}, Elecs: {elecs}, Number of electrodes: {selected_data.shape[1]}")
-
-        fig.savefig(os.path.join(plot_dir, f"{cond}_{elecs}.png"), bbox_inches='tight')
-        plt.close(fig)
-        logging.info(f"Finished decoding and plotting for {sub}: {cond}")
+        cm, cats = decode(selected_data, sub, cond, elecs, out_dir, plot_dir)
+        plot_cm(cm, selected_data, sub, cond, elecs, cats, plot_dir)
 
 
 def sliding_window(layout, sub, ep, use_sig_elecs, use_match_cond):
+    ''' Does the sliding window decoding - training and testing on same dataset
+
+    Args:
+        layout (BIDSLayout)
+        sub (str): subject id
+        ep (tuple of str): data to run decoding on
+        use_match_cond (None or str):
+            - if None, uses significant electrodes in the event
+            - if str, str corresponds to keys in sig_indices.pkl to grab electrodes that are significant in certain conditions
+        use_sig_elecs (bool): defaults to true. If false, uses ALL electrodes
+    '''
+    epochs, t, names = zip(*(ph.zip_epochs(ep)))
+    out = load_and_reformat_data(layout, sub, ep)
+
+    logging.info(f'{sub}: Starting decoding')
+    out_dir = os.path.join(layout.root, "derivatives", "decoding", "sliding_window")
 
 
 
@@ -382,9 +418,9 @@ def run_decoding(layout, subjects, task, idx_list, ep, debug):
 
             try:
                 if task == 'single_cond':
-                    decode(layout, sub, ep, use_sig_elecs=True, use_match_cond=idx)
+                    single_cond(layout, sub, ep, use_match_cond=idx)
                 elif task == 'sliding_window':
-                    sliding_window(layout, sub, ep, use_sig_elecs=True, use_match_cond=idx)
+                    sliding_window(layout, sub, ep, use_match_cond=idx)
                 else:
                     msg = f"Unknown task specified: {task}"
                     logging.warning(msg)
