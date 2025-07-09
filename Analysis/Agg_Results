@@ -64,20 +64,13 @@ def agg_and_plot(layout, results, decode_type, contrast):
 
     agg_results = {}
     cats = results['categories']
-    for cond_key, matrices in results.items():
+    for cond_key in results.keys():
         if cond_key == 'condition' or cond_key == 'categories':
             continue
-        cond, elecs = get_cond(cond_key)
-        agg_results[cond_key] = np.mean(matrices, axis=0)
-        print(f"Key: {cond_key}, Cats: {cats}, Cond: {cond}, plot_dir: {plot_dir}")
-        plot_cm(agg_results[cond_key], cats, cond, elecs, plot_dir)
-
-
-def get_cond(cond_key):
-    # CHANGING bc naming is now sub-cond-elecs-cm.pkl
-    cond = cond_key.split("-")[1] # CHECK
-    elecs = cond_key.split("-")[2]
-    return cond
+        for elec_key, mat in results[cond_key].items():
+            avg = np.mean(mat, axis=0)
+            print(f"Key: {cond_key}, Cats: {cats},Elecs: {elec_key} plot_dir: {plot_dir}")
+            plot_cm(avg, cats, cond_key, elec_key, plot_dir)
 
 
 def main():
