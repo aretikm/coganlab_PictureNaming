@@ -302,7 +302,7 @@ class Decoder(PcaLdaClassification, MinimumNaNSplit):
 
 def decode(layout, sub, ep, use_sig_elecs, use_match_cond):
     epochs, t, names = zip(*(ph.zip_epochs(ep)))
-    out = load_and_reformat_data(layout, sub, ep) ### FIX TIMING
+    out = load_and_reformat_data(layout, sub, ep)
 
     logging.info(f'{sub}: Starting decoding')
     out_dir = os.path.join(layout.root, "derivatives", "decoding", "single_cond")
@@ -364,6 +364,10 @@ def decode(layout, sub, ep, use_sig_elecs, use_match_cond):
         logging.info(f"Finished decoding and plotting for {sub}: {cond}")
 
 
+def sliding_window(layout, sub, ep, use_sig_elecs, use_match_cond):
+
+
+
 def run_decoding(layout, subjects, task, idx_list, ep, debug):
     for sub in subjects:
         if config.env_var is not None and int(sub[1:]) != int(config.env_var):
@@ -379,6 +383,8 @@ def run_decoding(layout, subjects, task, idx_list, ep, debug):
             try:
                 if task == 'single_cond':
                     decode(layout, sub, ep, use_sig_elecs=True, use_match_cond=idx)
+                elif task == 'sliding_window':
+                    sliding_window(layout, sub, ep, use_sig_elecs=True, use_match_cond=idx)
                 else:
                     msg = f"Unknown task specified: {task}"
                     logging.warning(msg)
@@ -405,9 +411,7 @@ def main():
     subjects = get_subject_list(layout, args.subjects)
     task = args.task
     idx_list = args.idx.split(' ')
-    print(f"Raw IDX input: {args.idx}")
     idx_list = reformat_indices(idx_list)
-    print(f"Parsed IDX list: {idx_list}")
 
     opt = {
         "Debug": args.debug,
@@ -419,6 +423,7 @@ def main():
     
     epochs = get_epoch_config(opt["Epochs"])
     run_decoding(layout, subjects, task, idx_list, epochs, opt['Debug'])
+
 
 if __name__ == '__main__':
     main()

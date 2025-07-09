@@ -23,7 +23,7 @@ def plot_cm(cm, cats, cond, elecs_used, plot_dir):
     fig, ax = plt.subplots()
     disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=cats)
     disp.plot(ax=ax)
-    ax.set_title(f"Epoch: {cond}, Electrodes Used: {elecs_used}")
+    ax.set_title(f"Event: {cond}, Electrodes Used: {elecs_used}")
     print(cond)
     fig.savefig(os.path.join(plot_dir, f"{cond}-{elecs_used}-agg.png"), bbox_inches='tight')
     plt.close(fig)
