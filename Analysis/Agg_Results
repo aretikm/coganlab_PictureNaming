@@ -13,7 +13,7 @@ sys.path.append(directory)
 import config as config
 
 
-def plot_cm(cm, cats, cond, plot_dir):
+def plot_cm(cm, cats, cond, elecs_used, plot_dir):
     from sklearn.metrics import ConfusionMatrixDisplay, confusion_matrix
     import matplotlib.pyplot as plt
     import numpy as np
@@ -21,9 +21,9 @@ def plot_cm(cm, cats, cond, plot_dir):
     fig, ax = plt.subplots()
     disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=cats)
     disp.plot(ax=ax)
-    ax.set_title(f"{cond}")
+    ax.set_title(f"Epoch: {cond}, Electrodes Used: {elecs_used}")
     print(cond)
-    fig.savefig(os.path.join(plot_dir, f"{cond}_agg.png"), bbox_inches='tight')
+    fig.savefig(os.path.join(plot_dir, f"{cond}-{elecs_used}-agg.png"), bbox_inches='tight')
     plt.close(fig)
 
 
@@ -55,19 +55,20 @@ def agg_and_plot(layout, results, decode_type, contrast):
     os.makedirs(plot_dir, exist_ok=True)
 
     agg_results = {}
-    cats =results['categories']
+    cats = results['categories']
     for cond_key, matrices in results.items():
         if cond_key == 'condition' or cond_key == 'categories':
             continue
-        cond = get_cond(cond_key)
+        cond, elecs = get_cond(cond_key)
         agg_results[cond_key] = np.mean(matrices, axis=0)
         print(f"Key: {cond_key}, Cats: {cats}, Cond: {cond}, plot_dir: {plot_dir}")
-        plot_cm(agg_results[cond_key], cats, cond, plot_dir)
+        plot_cm(agg_results[cond_key], cats, cond, elecs, plot_dir)
 
 
 def get_cond(cond_key):
-    # Right now just gets the part before the v
-    cond = cond_key.split("_v_")[0]
+    # CHANGING bc naming is now sub-cond-elecs-cm.pkl
+    cond = cond_key.split("-")[1] # CHECK
+    elecs = cond_key.split("-")[2]
     return cond
 
 

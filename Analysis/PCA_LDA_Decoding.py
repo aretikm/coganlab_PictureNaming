@@ -11,7 +11,7 @@ def parse_args():
     parser.add_argument('--task', type=str, help='decoding condition as str (options: single_cond)')
     parser.add_argument('--debug', type=int, choices=[0, 1], default=0)
     parser.add_argument('--epochs', type=int, default=0)
-    parser.add_argument('--idx', type=str, help='list of comma-separated strings of names of sig index dictionary keys to use to extract significant electrodes in various conditions. Check sig_indices.pkl for list of options.')
+    parser.add_argument('--idx', type=str, help='list of space-separated strings of names of sig index dictionary keys to use to extract significant electrodes in various conditions. Check sig_indices.pkl for list of options.')
 
     return parser.parse_args()
 
@@ -351,7 +351,7 @@ def decode(layout, sub, ep, use_sig_elecs, use_match_cond):
             "cm": cm
         }
         
-        with open(os.path.join(out_dir, 'cm', f"{sub}_{cond}_{elecs}_cm.pkl"), "wb") as f:
+        with open(os.path.join(out_dir, 'cm', f"{sub}-{cond}-{elecs}-cm.pkl"), "wb") as f:
             pickle.dump(result, f)
 
         fig, ax = plt.subplots()
@@ -404,8 +404,11 @@ def main():
 
     subjects = get_subject_list(layout, args.subjects)
     task = args.task
-    idx_list = args.idx.split(',')
+    idx_list = args.idx.split(' ')
+    print(f"Raw IDX input: {args.idx}")
     idx_list = reformat_indices(idx_list)
+    print(f"Parsed IDX list: {idx_list}")
+
     opt = {
         "Debug": args.debug,
         "Epochs": args.epochs,
