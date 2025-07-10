@@ -280,7 +280,7 @@ def decoding_wrapper(layout, sub, task, ep, use_match_cond, window=None, use_sig
             logging.info(f"Skipped decoding and plotting for {sub}: {cond}")
             continue
 
-        cm, cats = decode(selected_data, sub, cond, elecs, out_dir, window=window)
+        cm, cats = decode(selected_data, sub, cond, elecs, out_dir, window=float(window))
         plot_cm(cm, selected_data, sub, cond, elecs, cats, plot_dir)
 
 
