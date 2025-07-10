@@ -230,7 +230,28 @@ def plot_cm(cm, selected_data, sub, cond, elecs, cats, plot_dir):
 
     fig.savefig(os.path.join(plot_dir, f"{cond}_{elecs}.png"), bbox_inches='tight')
     plt.close(fig)
-    logging.info(f"Finished decoding and plotting for {sub}: {cond}")
+
+
+def plot_sliding_window(cm, selected_data, sub, cond, elecs, plot_dir, window):
+    '''Calculates accuracy and plots accuracy as a time trace
+    '''
+    acc = [np.trace(t) / np.sum(t) for t in cm]
+    window_centers = np.arange(selected_data.shape[-1] - window + 1) + window // 2
+    times = np.array([float(t) for t in selected_data.labels[2]])
+    plot_times = times[window_centers]
+
+    fig, ax = plt.subplots()
+    ax.plot(plot_times, acc, label=cond)
+    ax.set_title(f"{sub}\n Condition: {cond}, Elecs: {elecs}, Number of electrodes: {selected_data.shape[1]}, Window Size: {window}")
+    ax.set_xlabel("Time (s)")
+    ax.set_ylabel("Decoding Accuracy")
+    ax.axvline(0, color='k', linestyle='--')
+    ax.axhline(.25, color='pink', linestyle='--')
+    ax.set_ylim(0, 1)
+
+
+    fig.savefig(os.path.join(plot_dir, f"{cond}_{elecs}.png"), bbox_inches='tight')
+    plt.close(fig)
 
 
 def decoding_wrapper(layout, sub, task, ep, use_match_cond, window=None, use_sig_elecs=True):
@@ -280,8 +301,13 @@ def decoding_wrapper(layout, sub, task, ep, use_match_cond, window=None, use_sig
             logging.info(f"Skipped decoding and plotting for {sub}: {cond}")
             continue
 
-        cm, cats = decode(selected_data, sub, cond, elecs, out_dir, window=float(window))
-        plot_cm(cm, selected_data, sub, cond, elecs, cats, plot_dir)
+        cm, cats = decode(selected_data, sub, cond, elecs, out_dir, window=int(window))
+        if window is not None:
+            plot_sliding_window(cm, selected_data, sub, cond, elecs, plot_dir, int(window))
+        else:
+            plot_cm(cm, selected_data, sub, cond, elecs, cats, plot_dir)
+        logging.info(f"Finished decoding and plotting for {sub}: {cond}")
+
 
 
 def run_decoding(layout, subjects, task, idx_list, ep, debug, window=None):

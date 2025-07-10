@@ -93,7 +93,7 @@ def agg_and_plot(layout, results, decode_type, contrast):
             try:
                 plot_cm(avg, cats, cond_key, elec_key, plot_dir)
             except Exception as e:
-                logging.error(f"NOT SUCCESSFUL: Key: {cond_key}, Cats: {cats},Elecs: {elec_key}")
+                logging.error(f"NOT SUCCESSFUL: Key: {cond_key}, Cats: {cats},Elecs: {elec_key}, error: {e}")
 
 
 
