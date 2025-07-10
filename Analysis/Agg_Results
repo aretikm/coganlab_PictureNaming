@@ -1,4 +1,21 @@
+import logging  # FIGURE OUT LOGGING
 import os
+def setup_logging(debug):
+    logs_dir = os.path.join(os.path.dirname(__file__), "logs")
+    os.makedirs(logs_dir, exist_ok=True)
+    log_path = os.path.join(logs_dir, "pca_lda_decoding.log")
+    lev = logging.DEBUG if debug else logging.INFO
+    # Remove all handlers associated with the root logger object
+    for handler in logging.root.handlers[:]:
+        logging.root.removeHandler(handler)
+
+    file_handler = logging.FileHandler(log_path)
+    file_handler.setLevel(lev)
+    formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
+    file_handler.setFormatter(formatter)
+    logging.getLogger().addHandler(file_handler)
+    logging.getLogger().setLevel(lev)
+setup_logging(0)
 import pickle
 from ieeg.arrays.label import LabeledArray
 from ieeg.io import get_data
@@ -69,8 +86,16 @@ def agg_and_plot(layout, results, decode_type, contrast):
             continue
         for elec_key, mat in results[cond_key].items():
             avg = np.mean(mat, axis=0)
-            print(f"Key: {cond_key}, Cats: {cats},Elecs: {elec_key} plot_dir: {plot_dir}")
-            plot_cm(avg, cats, cond_key, elec_key, plot_dir)
+            print(len(mat))
+            print(avg.shape)
+            print(avg)
+            print(f"Key: {cond_key}, Cats: {cats},Elecs: {elec_key}")
+            try:
+                plot_cm(avg, cats, cond_key, elec_key, plot_dir)
+            except Exception as e:
+                logging.error(f"NOT SUCCESSFUL: Key: {cond_key}, Cats: {cats},Elecs: {elec_key}")
+
+
 
 
 def main():

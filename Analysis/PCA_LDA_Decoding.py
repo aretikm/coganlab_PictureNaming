@@ -201,7 +201,7 @@ def decode(selected_data, sub, cond, elecs, out_dir):
     cats, labels = classes_from_labels(selected_data.labels[0], delim='/', which=1, crop=slice(-4))
     decoder = Decoder(cats, explained_variance=0.80, n_splits=5, n_repeats=10, da_type='lda')
     cm = decoder.cv_cm(selected_data.__array__().swapaxes(0,1), labels, normalize='true')
-    cm = np.mean(cm, axis=0)
+    # cm = np.mean(cm, axis=0)
 
     # Save cm as a pickle
     result = {
@@ -298,7 +298,6 @@ def sliding_window(layout, sub, ep, use_sig_elecs, use_match_cond):
 
     logging.info(f'{sub}: Starting decoding')
     out_dir = os.path.join(layout.root, "derivatives", "decoding", "sliding_window")
-
 
 
 def run_decoding(layout, subjects, task, idx_list, ep, debug):
