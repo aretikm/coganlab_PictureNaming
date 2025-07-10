@@ -12,7 +12,7 @@ def parse_args():
     parser.add_argument('--debug', type=int, choices=[0, 1], default=0)
     parser.add_argument('--epochs', type=int, default=0)
     parser.add_argument('--idx', type=str, help='list of space-separated strings of names of sig index dictionary keys to use to extract significant electrodes in various conditions. Check sig_indices.pkl for list of options.')
-
+    parser.add_argument('--win', type=str, default=None)
     return parser.parse_args()
 
 
@@ -197,10 +197,10 @@ def subselect_elecs(data, sig_idx, cond, sub, arr):
     return selected
 
 
-def decode(selected_data, sub, cond, elecs, out_dir):
+def decode(selected_data, sub, cond, elecs, out_dir, window=None):
     cats, labels = classes_from_labels(selected_data.labels[0], delim='/', which=1, crop=slice(-4))
     decoder = Decoder(cats, explained_variance=0.80, n_splits=5, n_repeats=10, da_type='lda')
-    cm = decoder.cv_cm(selected_data.__array__().swapaxes(0,1), labels, normalize='true')
+    cm = decoder.cv_cm(selected_data.__array__().swapaxes(0,1), labels, normalize='true', window=window)
     # cm = np.mean(cm, axis=0)
 
     # Save cm as a pickle
@@ -212,6 +212,9 @@ def decode(selected_data, sub, cond, elecs, out_dir):
         "categories": list(cats.keys()),
         "cm": cm
     }
+    if window is not None:
+        result["window"] = window
+
     
     with open(os.path.join(out_dir, 'cm', f"{sub}-{cond}-{elecs}-cm.pkl"), "wb") as f:
         pickle.dump(result, f)
@@ -230,7 +233,7 @@ def plot_cm(cm, selected_data, sub, cond, elecs, cats, plot_dir):
     logging.info(f"Finished decoding and plotting for {sub}: {cond}")
 
 
-def single_cond(layout, sub, ep, use_match_cond, use_sig_elecs=True):
+def decoding_wrapper(layout, sub, task, ep, use_match_cond, window=None, use_sig_elecs=True):
     ''' Does the simplest decoding where we are training and testing on same dataset
 
     Args:
@@ -246,7 +249,7 @@ def single_cond(layout, sub, ep, use_match_cond, use_sig_elecs=True):
     out = load_and_reformat_data(layout, sub, ep) # loads in extracted gamma data from .fif files
 
     logging.info(f'{sub}: Starting decoding')
-    out_dir = os.path.join(layout.root, "derivatives", "decoding", "single_cond") # output directory, saves .png and result .pkls
+    out_dir = os.path.join(layout.root, "derivatives", "decoding", task) # output directory, saves .png and result .pkls
 
     if use_sig_elecs: # use electrodes that are significant in a certain condition as given by grouping
         data, sig_idx = load_idx(layout)
@@ -277,30 +280,11 @@ def single_cond(layout, sub, ep, use_match_cond, use_sig_elecs=True):
             logging.info(f"Skipped decoding and plotting for {sub}: {cond}")
             continue
 
-        cm, cats = decode(selected_data, sub, cond, elecs, out_dir)
+        cm, cats = decode(selected_data, sub, cond, elecs, out_dir, window=window)
         plot_cm(cm, selected_data, sub, cond, elecs, cats, plot_dir)
 
 
-def sliding_window(layout, sub, ep, use_sig_elecs, use_match_cond):
-    ''' Does the sliding window decoding - training and testing on same dataset
-
-    Args:
-        layout (BIDSLayout)
-        sub (str): subject id
-        ep (tuple of str): data to run decoding on
-        use_match_cond (None or str):
-            - if None, uses significant electrodes in the event
-            - if str, str corresponds to keys in sig_indices.pkl to grab electrodes that are significant in certain conditions
-        use_sig_elecs (bool): defaults to true. If false, uses ALL electrodes
-    '''
-    epochs, t, names = zip(*(ph.zip_epochs(ep)))
-    out = load_and_reformat_data(layout, sub, ep)
-
-    logging.info(f'{sub}: Starting decoding')
-    out_dir = os.path.join(layout.root, "derivatives", "decoding", "sliding_window")
-
-
-def run_decoding(layout, subjects, task, idx_list, ep, debug):
+def run_decoding(layout, subjects, task, idx_list, ep, debug, window=None):
     for sub in subjects:
         if config.env_var is not None and int(sub[1:]) != int(config.env_var):
             continue
@@ -313,15 +297,7 @@ def run_decoding(layout, subjects, task, idx_list, ep, debug):
                 continue
 
             try:
-                if task == 'single_cond':
-                    single_cond(layout, sub, ep, use_match_cond=idx)
-                elif task == 'sliding_window':
-                    sliding_window(layout, sub, ep, use_match_cond=idx)
-                else:
-                    msg = f"Unknown task specified: {task}"
-                    logging.warning(msg)
-                    if debug:
-                        raise ValueError(msg)
+                decoding_wrapper(layout, sub, task, ep, use_match_cond=idx, window=window)
 
                 logging.info(f"SUB {sub} TASK {task} COND {idx} DONE")
 
@@ -349,12 +325,13 @@ def main():
         "Debug": args.debug,
         "Epochs": args.epochs,
         "Subjects": {sub: idx_list for sub in subjects},
+        "Window": args.win
     }
     if config.env_var is None:
         logging.info(f"Running Decoding with options: {opt}")
     
     epochs = get_epoch_config(opt["Epochs"])
-    run_decoding(layout, subjects, task, idx_list, epochs, opt['Debug'])
+    run_decoding(layout, subjects, task, idx_list, epochs, opt['Debug'], window=opt['Window'])
 
 
 if __name__ == '__main__':
