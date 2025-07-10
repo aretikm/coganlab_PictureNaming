@@ -46,16 +46,11 @@ import group as group
 import config as config
 import preproc_helpers as ph
 import pickle
-from ieeg.calc.mat import LabeledArray
-
-import mne
-mne.viz.set_3d_backend('pyvistaqt')
-debug = False
-
 from itertools import product
-from ieeg.decoding.decoders import PcaLdaClassification
-from ieeg.calc.mat import LabeledArray
+from ieeg.decoding.models import PcaLdaClassification
+from ieeg.arrays.label import LabeledArray
 from sklearn.metrics import ConfusionMatrixDisplay, confusion_matrix
+from ieeg.decoding.decode import Decoder, classes_from_labels
 from ieeg.calc.oversample import MinimumNaNSplit
 from ieeg.calc.fast import mixup
 from ieeg.navigate import channel_outlier_marker, trial_ieeg, outliers_to_nan
@@ -66,6 +61,10 @@ from ieeg.mt_filter import line_filter
 import mne
 import numpy as np
 import matplotlib.pyplot as plt
+
+import mne
+mne.viz.set_3d_backend('pyvistaqt')
+debug = False
 
 
 def get_subject_list(layout, allowed_subjects=None):
@@ -142,7 +141,6 @@ def load_and_reformat_data(layout, sub, ep, base_epoch: str = 'start'):
     type EpochsFIF
     '''
     from ieeg.calc.scaling import rescale
-    from ieeg.calc.mat import LabeledArray
     gam_path = os.path.join(layout.root, 'derivatives', 'gamma', sub)
 
     epochs = ph.zip_epochs(ep)
@@ -158,40 +156,6 @@ def load_and_reformat_data(layout, sub, ep, base_epoch: str = 'start'):
         rescale(current, base, mode='zscore', copy=False)
         out.append(LabeledArray.from_signal(current))
     return out
-
-
-def flatten_features(arr: np.ndarray, obs_axs: int = -2) -> np.ndarray:
-    '''Reshapes multidimensional array into 2D array where each row represents an observation(trial)
-    and each column represents a feature (collapsing of remaining dimensions)
-    Default is -2 which is used for data structured as (trials, channels, time) 
-
-    Output:
-        With n trials, m timepoints and k channels, output is of n rows and m*k columns (trials, channel*time)
-    '''
-    obs_axs = arr.ndim + obs_axs if obs_axs < 0 else obs_axs
-    if obs_axs != 0:
-        out = arr.swapaxes(0, obs_axs)
-    else:
-        out = arr.copy()
-    return out.reshape(out.shape[0], -1)
-
-
-def classes_from_labels(labels: np.ndarray, delim: str = '-', which: int = 0,
-                        crop: slice = slice(None)) -> tuple[dict, np.ndarray]:
-    label_classes = []
-    for lab in labels:
-        if 'apple' in lab:
-            label_classes.append('apple')
-        elif 'umbrella' in lab:
-            label_classes.append('umbrella')
-        elif 'star' in lab:
-            label_classes.append('star')
-        elif 'duck' in lab:
-            label_classes.append('duck')
-
-    class_ids = np.array([k.split(delim)[which][crop] for k in label_classes])
-    classes = {k: i for i, k in enumerate(np.unique(class_ids))}
-    return classes, np.array([classes[k] for k in class_ids])
 
 
 def subselect_elecs(data, sig_idx, cond, sub, arr):
@@ -231,79 +195,12 @@ def subselect_elecs(data, sig_idx, cond, sub, arr):
     
     selected = arr[:,subj_idx, :]
     return selected
-    
-
-class Decoder(PcaLdaClassification, MinimumNaNSplit):
-
-    def __init__(self, categories: dict, *args,
-                 n_splits: int = 5,
-                 n_repeats: int = 10,
-                 oversample: bool = True,
-                 max_features: int = float("inf"),
-                 **kwargs):
-        PcaLdaClassification.__init__(self, *args, **kwargs)
-        MinimumNaNSplit.__init__(self, n_splits, n_repeats)
-        if not oversample:
-            self.oversample = lambda x, func, axis: x
-        self.categories = categories
-        self.max_features = max_features
-
-    def cv_cm(self, x_data: np.ndarray, labels: np.ndarray,
-              normalize: str = None, obs_axs: int = -2):
-        n_cats = len(set(labels))
-        mats = np.zeros((self.n_repeats, self.n_splits, n_cats, n_cats))
-        obs_axs = x_data.ndim + obs_axs if obs_axs < 0 else obs_axs
-        idx = [slice(None) for _ in range(x_data.ndim)]
-        for f, (train_idx, test_idx) in enumerate(self.split(x_data.swapaxes(
-                0, obs_axs), labels)):
-            x_train = np.take(x_data, train_idx, obs_axs)
-            x_test = np.take(x_data, test_idx, obs_axs)
-            y_train = labels[train_idx]
-            y_test = labels[test_idx]
-            for i in set(labels):
-                # fill in train data nans with random combinations of
-                # existing train data trials (mixup)
-                idx[obs_axs] = y_train == i
-                x_train[tuple(idx)] = self.oversample(x_train[tuple(idx)],
-                                                      axis=obs_axs,
-                                                      func=mixup)
-
-            # fill in test data nans with noise from distribution
-            is_nan = np.isnan(x_test)
-            x_test[is_nan] = np.random.normal(0, 1, np.sum(is_nan))
-
-            # feature selection
-            train_in = flatten_features(x_train, obs_axs) # TRAINING SET: rows=trials, columns: each corresponds to a feature (combo of chan x time)
-            test_in = flatten_features(x_test, obs_axs) #TESTING SET: rows=trials, columns: each corresponds to a feature (combo of chan x time)
-            if train_in.shape[1] > self.max_features:
-                tidx = np.random.choice(train_in.shape[1], self.max_features,
-                                        replace=False)
-                train_in = train_in[:, tidx]
-                test_in = test_in[:, tidx]
-
-            # fit model and score results
-            self.fit(train_in, y_train)
-            pred = self.predict(test_in)
-            rep, fold = divmod(f, self.n_splits)
-            mats[rep, fold] = confusion_matrix(y_test, pred)
-
-        # average the repetitions, sum the folds
-        matk = np.sum(mats, axis=1)
-        if normalize == 'true':
-            divisor = np.sum(matk, axis=-1, keepdims=True)
-        elif normalize == 'pred':
-            divisor = np.sum(matk, axis=-2, keepdims=True)
-        elif normalize == 'all':
-            divisor = self.n_repeats
-        else:
-            divisor = 1
-        return matk / divisor
 
 
 def decode(selected_data, sub, cond, elecs, out_dir):
-    cats, labels = classes_from_labels(selected_data.labels[0])
-    decoder = Decoder(cats, 0.80, oversample=True, n_splits=5, n_repeats=100)
-    cm = decoder.cv_cm(selected_data.__array__().swapaxes(0, 1), labels, normalize='true')
+    cats, labels = classes_from_labels(selected_data.labels[0], delim='/', which=1, crop=slice(-4))
+    decoder = Decoder(cats, explained_variance=0.80, n_splits=5, n_repeats=10, da_type='lda')
+    cm = decoder.cv_cm(selected_data.__array__().swapaxes(0,1), labels, normalize='true')
     cm = np.mean(cm, axis=0)
 
     # Save cm as a pickle
@@ -380,7 +277,7 @@ def single_cond(layout, sub, ep, use_match_cond, use_sig_elecs=True):
             logging.info(f"Skipped decoding and plotting for {sub}: {cond}")
             continue
 
-        cm, cats = decode(selected_data, sub, cond, elecs, out_dir, plot_dir)
+        cm, cats = decode(selected_data, sub, cond, elecs, out_dir)
         plot_cm(cm, selected_data, sub, cond, elecs, cats, plot_dir)
 
 
