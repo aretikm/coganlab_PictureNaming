@@ -85,7 +85,7 @@ def get_epoch_config(epoch_mode):
 
 
 def reformat_indices(idx_list):
-    for i, val in enumerate(idx_list):
+    for i, val in enumerate(list(idx_list)):
         if val == 'None':
             idx_list[i] = None
     return idx_list
@@ -316,6 +316,11 @@ def run_decoding(layout, subjects, task, idx_list, ep, debug, window=None):
             continue
         logging.info(f"RUNNING PATIENT {sub}")
 
+        if idx_list =='None':
+            decoding_wrapper(layout, sub, task, ep, use_match_cond=None, window=window)
+            logging.info(f"SUB {sub} TASK {task} COND {idx} DONE")
+            return
+
         for idx in idx_list:
             logging.info(f"RUNNING TASK {task} COND {idx}")
             if sub == 'Test':
@@ -344,7 +349,10 @@ def main():
 
     subjects = get_subject_list(layout, args.subjects)
     task = args.task
-    idx_list = args.idx.split(' ')
+    try:
+        idx_list = args.idx.split(' ')
+    except AttributeError:
+        idx_list = str(args.idx)
     idx_list = reformat_indices(idx_list)
 
     opt = {
