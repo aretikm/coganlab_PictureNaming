@@ -46,7 +46,7 @@ def plot_cm(cm, cats, cond, elecs_used, plot_dir):
     plt.close(fig)
 
 
-def plot_sliding_window(sub_acc, window, cond_key, elec_key, plot_dir, ylim=(0.2, 1)):
+def plot_sliding_window(sub_acc, window, cond_key, elec_key, plot_dir, ylim=(0.2, 0.65)):
     import matplotlib.pyplot as plt
     import numpy as np
     from PCA_LDA_Decoding import get_times
@@ -251,28 +251,43 @@ def run_pairs(layout, results, window=10):
     plot_dir = os.path.join(layout.root, 'derivatives', 'decoding', 'sliding_window', 'group')
     os.makedirs(plot_dir, exist_ok=True)
     cond_elec_pairs = [
-        ('stim_sound_LS', 'stim_sound_LS', 'sound'),
-        ('stim_sound_LS', 'sound_SM', 'SM'),
-        ('stim_sound_LS', 'SM_all_AIT', 'sensorimotor'),
-        ('stim_sound_LS', 'SM_common_AIT', 'both')
+        ('stim_sound_LS', 'stim_sound_LS', 'stim'),
+        ('stim_sound_LS', 'sound_SM_AIT', 'SM'),
+        ('stim_sound_LS', 'SM_common_AIT', 'sensorimotor')
     ]
-    plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_sound-sens_SM.png', title='Event: stim_sound_LS', col_to_use='elec')
+    plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_sound-common_uniq.png', title='Event: stim_sound_LS', col_to_use='elec')
 
     cond_elec_pairs = [
-        ('stim_image_LS', 'stim_image_LS', 'image'),
-        ('stim_image_LS', 'image_SM', 'SM'),
-        ('stim_image_LS', 'SM_all_AIT', 'sensorimotor'),
-        ('stim_image_LS', 'SM_common_AIT', 'both')
+        ('stim_sound_LS', 'stim_sound_LS', 'stim'),
+        ('stim_sound_LS', 'sound_SM', 'both')
     ]
-    plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_image-sens_SM.png', title='Event: stim_image_LS', col_to_use='elec')
+    plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_sound-SM.png', title='Event: stim_sound_LS', col_to_use='elec')
 
     cond_elec_pairs = [
-        ('stim_text_LS', 'stim_text_LS', 'text'),
-        ('stim_text_LS', 'text_SM', 'SM'),
-        ('stim_text_LS', 'SM_all_AIT', 'sensorimotor'),
-        ('stim_text_LS', 'SM_common_AIT', 'both')
+        ('stim_image_LS', 'stim_image_LS', 'stim'),
+        ('stim_image_LS', 'image_SM_AIT', 'SM'),
+        ('stim_image_LS', 'SM_common_AIT', 'sensorimotor')
     ]
-    plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_text-sens_SM.png', title='Event: stim_text_LS', col_to_use='elec')
+    plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_image-common_uniq.png', title='Event: stim_image_LS', col_to_use='elec')
+    
+    cond_elec_pairs = [
+        ('stim_image_LS', 'stim_image_LS', 'stim'),
+        ('stim_image_LS', 'image_SM', 'both')
+    ]
+    plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_image-SM.png', title='Event: stim_image_LS', col_to_use='elec')
+
+    cond_elec_pairs = [
+        ('stim_text_LS', 'stim_text_LS', 'stim'),
+        ('stim_text_LS', 'text_SM_AIT', 'SM'),
+        ('stim_text_LS', 'SM_common_AIT', 'sensorimotor')
+    ]
+    plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_text-common_uniq.png', title='Event: stim_text_LS', col_to_use='elec')
+
+    cond_elec_pairs = [
+        ('stim_text_LS', 'stim_text_LS', 'stim'),
+        ('stim_text_LS', 'text_SM', 'both')
+    ]
+    plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_text-SM.png', title='Event: stim_text_LS', col_to_use='elec')
 
     cond_elec_pairs = [
         ('stim_sound_LS', 'stim_sound_LS', 'sound'),
@@ -286,8 +301,9 @@ def run_pairs(layout, results, window=10):
 
 def main():
     layout = get_data("PictureNaming", root=config.LAB_root)
+    results = load_results(layout, 'single_cond', 'sig_elecs')
+    agg_and_plot_single(layout, results, 'single_cond', 'sig_elecs')
     results = load_results(layout, 'sliding_window', 'sig_elecs')
-    # agg_and_plot(layout, results, 'single_cond', 'sig_elecs')
     agg_and_plot_sliding(layout, results, 'sliding_window', 'sig_elecs')
     
 
