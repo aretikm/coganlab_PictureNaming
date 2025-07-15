@@ -362,6 +362,10 @@ def main():
         "Subjects": {sub: idx_list for sub in subjects},
         "Window": args.win
     }
+
+    if opt['Window'] == '':
+        opt['Window'] = None
+
     if config.env_var is None:
         logging.info(f"Running Decoding with options: {opt}")
     
