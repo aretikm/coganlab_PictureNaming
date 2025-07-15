@@ -301,10 +301,11 @@ def decoding_wrapper(layout, sub, task, ep, use_match_cond, window=None, use_sig
             logging.info(f"Skipped decoding and plotting for {sub}: {cond}")
             continue
 
-        cm, cats = decode(selected_data, sub, cond, elecs, out_dir, window=int(window))
         if window is not None:
+            cm, cats = decode(selected_data, sub, cond, elecs, out_dir, window=int(window))
             plot_sliding_window(cm, selected_data, sub, cond, elecs, plot_dir, int(window))
         else:
+            cm, cats = decode(selected_data, sub, cond, elecs, out_dir)
             plot_cm(cm, selected_data, sub, cond, elecs, cats, plot_dir)
         logging.info(f"Finished decoding and plotting for {sub}: {cond}")
 
