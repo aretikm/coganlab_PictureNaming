@@ -66,6 +66,46 @@ import mne
 mne.viz.set_3d_backend('pyvistaqt')
 debug = False
 
+def zip_epochs_decode(epochs):
+    """
+    Returns a zip object of (epoch, times, name) tuples.
+    'visual' is split into 'Stimulus/image' and 'Stimulus/text' with appropriate names.
+    """
+    special_cases = {
+        'StartCue': {'times': (-1, 1), 'name': 'start'},
+        'GoCue':       {'times': (-2, 2), 'name': 'go'},
+        'Response':     {'times': (-2, 2), 'name': 'resp'},
+    }
+    out_epochs, t_s, names = [], [], []
+    for epoch in epochs:
+        if epoch in special_cases:
+            case = special_cases[epoch]
+            out_epochs.append(epoch)
+            t_s.append(case['times'])
+            names.append(case['name'])
+        elif "Stimulus" in epoch:
+            n = epoch.split('/')[1]
+            cond = f"stim_{n}"
+            if 'JustListen' in epoch:
+                cond += 'JL'
+            elif 'ListenSpeak' in epoch:
+                cond += 'LS'
+            out_epochs.append(epoch)
+            t_s.append((-2, 5))
+            names.append(cond)
+        elif "Response" in epoch:
+            n = epoch.split('/')[1]
+            cond = f"resp_{n}"
+            if 'JustListen' in epoch:
+                cond += 'JL'
+            elif 'ListenSpeak' in epoch:
+                cond += 'LS'
+            out_epochs.append(epoch)
+            t_s.append((-2, 2))
+            names.append(cond)
+    print(f"Epochs: {out_epochs}, Times: {t_s}, Conds: {names}")
+    return zip(out_epochs, t_s, names)
+
 
 def get_subject_list(layout, allowed_subjects=None):
     all_subjects = layout.get(return_type="id", target="subject")

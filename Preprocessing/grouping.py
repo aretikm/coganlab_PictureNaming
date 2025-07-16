@@ -23,7 +23,7 @@ import utils.config as config
 import utils.preproc_helpers as ph
 from utils.plotters import *
 import pickle
-from ieeg.calc.mat import LabeledArray
+from ieeg.arrays.label import LabeledArray
 from ieeg.io import get_data
 import os
 
