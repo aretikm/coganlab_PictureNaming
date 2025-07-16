@@ -1,5 +1,6 @@
 import sys
-directory ='/hpc/home/akm87/scripts/coganlab_PictureNaming/Preprocessing/utils/'
+#directory ='/hpc/home/akm87/scripts/coganlab_PictureNaming/Preprocessing/utils/'
+directory='/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming/Preprocessing/utils/'
 sys.path.append(directory)
 import preproc_helpers as ph
 import group as group
@@ -28,7 +29,7 @@ ep = tuple(["StartCue", "Stimulus/image", "Stimulus/text", "Stimulus/sound"])
 
 print('Loading data')
 good = ph.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=False)
-
+# epochs, t, names = zip(*(ph.zip_epochs(ep)))
 epochs = ph.zip_epochs(ep)
 out = ph.extract_gamma(good, epochs, sub) # out is a dictionary
 

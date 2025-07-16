@@ -153,9 +153,9 @@ def zip_epochs(epochs):
             n = epoch.split('/')[1]
             cond = f"stim_{n}"
             if 'JustListen' in epoch:
-                cond += 'JL'
+                cond += '_JL'
             elif 'ListenSpeak' in epoch:
-                cond += 'LS'
+                cond += '_LS'
             out_epochs.append(epoch)
             t_s.append((-2, 5))
             names.append(cond)
@@ -163,9 +163,9 @@ def zip_epochs(epochs):
             n = epoch.split('/')[1]
             cond = f"resp_{n}"
             if 'JustListen' in epoch:
-                cond += 'JL'
+                cond += '_JL'
             elif 'ListenSpeak' in epoch:
-                cond += 'LS'
+                cond += '_LS'
             out_epochs.append(epoch)
             t_s.append((-2, 2))
             names.append(cond)
