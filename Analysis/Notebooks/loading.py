@@ -1,6 +1,6 @@
 import sys
-#directory ='/hpc/home/akm87/scripts/coganlab_PictureNaming/Preprocessing/utils/'
-directory='/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming/Preprocessing/utils/'
+directory ='/hpc/home/akm87/scripts/coganlab_PictureNaming/Preprocessing/utils/'
+#directory='/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming/Preprocessing/utils/'
 sys.path.append(directory)
 import preproc_helpers as ph
 import group as group
