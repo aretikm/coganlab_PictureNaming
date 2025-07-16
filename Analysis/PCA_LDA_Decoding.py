@@ -78,10 +78,12 @@ def get_subject_list(layout, allowed_subjects=None):
 def get_epoch_config(epoch_mode):
     if epoch_mode == 0:
         return ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
-    if epoch_mode == 1:
+    elif epoch_mode == 1:
         return ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound')
-    if epoch_mode == 3:
+    elif epoch_mode == 2:
         return tuple(e for e in ["StartCue"] + list(map("/".join, product(["Stimulus", "GoCue/ListenSpeak", "Response"], ["image", "sound", "text"]))))
+    elif epoch_mode == 3:
+        return ('StartCue', 'Stimulus/text')
 
 
 def reformat_indices(idx_list):
