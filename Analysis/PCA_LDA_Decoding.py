@@ -197,8 +197,8 @@ def subselect_elecs(data, sig_idx, cond, sub, arr):
     return selected
 
 
-def decode(selected_data, sub, cond, elecs, out_dir, window=None):
-    cats, labels = classes_from_labels(selected_data.labels[0], delim='/', which=1, crop=slice(-4))
+def decode(selected_data, sub, cond, elecs, out_dir, crop, window=None):
+    cats, labels = classes_from_labels(selected_data.labels[0], delim='/', which=1, crop=slice(crop))
     decoder = Decoder(cats, explained_variance=0.80, n_splits=5, n_repeats=10, da_type='lda')
     cm = decoder.cv_cm(selected_data.__array__().swapaxes(0,1), labels, normalize='true', window=window)
     # cm = np.mean(cm, axis=0)
@@ -285,6 +285,10 @@ def decoding_wrapper(layout, sub, task, ep, use_match_cond, window=None, use_sig
     os.makedirs(plot_dir, exist_ok=True)
     for i, o in enumerate(out):
         cond = names[i + 1] # start is not in out list
+        if 'text' in cond:
+            crop = None
+        else:
+            crop = -4
         if use_match_cond==None: # if we want to use all the significant electrodes that have matching name to event (ex. use stim_sound_LS electrodes in stim_sound_LS event)
             elecs = cond
         else:
@@ -302,10 +306,10 @@ def decoding_wrapper(layout, sub, task, ep, use_match_cond, window=None, use_sig
             continue
 
         if window is not None:
-            cm, cats = decode(selected_data, sub, cond, elecs, out_dir, window=int(window))
+            cm, cats = decode(selected_data, sub, cond, elecs, out_dir, crop=crop, window=int(window))
             plot_sliding_window(cm, selected_data, sub, cond, elecs, plot_dir, int(window))
         else:
-            cm, cats = decode(selected_data, sub, cond, elecs, out_dir)
+            cm, cats = decode(selected_data, sub, cond, elecs, out_dir, crop=crop)
             plot_cm(cm, selected_data, sub, cond, elecs, cats, plot_dir)
         logging.info(f"Finished decoding and plotting for {sub}: {cond}")
 
