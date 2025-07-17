@@ -66,46 +66,6 @@ import mne
 mne.viz.set_3d_backend('pyvistaqt')
 debug = False
 
-def zip_epochs_decode(epochs):
-    """
-    Returns a zip object of (epoch, times, name) tuples.
-    'visual' is split into 'Stimulus/image' and 'Stimulus/text' with appropriate names.
-    """
-    special_cases = {
-        'StartCue': {'times': (-1, 1), 'name': 'start'},
-        'GoCue':       {'times': (-2, 2), 'name': 'go'},
-        'Response':     {'times': (-2, 2), 'name': 'resp'},
-    }
-    out_epochs, t_s, names = [], [], []
-    for epoch in epochs:
-        if epoch in special_cases:
-            case = special_cases[epoch]
-            out_epochs.append(epoch)
-            t_s.append(case['times'])
-            names.append(case['name'])
-        elif "Stimulus" in epoch:
-            n = epoch.split('/')[1]
-            cond = f"stim_{n}"
-            if 'JustListen' in epoch:
-                cond += 'JL'
-            elif 'ListenSpeak' in epoch:
-                cond += 'LS'
-            out_epochs.append(epoch)
-            t_s.append((-2, 5))
-            names.append(cond)
-        elif "Response" in epoch:
-            n = epoch.split('/')[1]
-            cond = f"resp_{n}"
-            if 'JustListen' in epoch:
-                cond += 'JL'
-            elif 'ListenSpeak' in epoch:
-                cond += 'LS'
-            out_epochs.append(epoch)
-            t_s.append((-2, 2))
-            names.append(cond)
-    print(f"Epochs: {out_epochs}, Times: {t_s}, Conds: {names}")
-    return zip(out_epochs, t_s, names)
-
 
 def get_subject_list(layout, allowed_subjects=None):
     all_subjects = layout.get(return_type="id", target="subject")
@@ -239,7 +199,7 @@ def subselect_elecs(data, sig_idx, cond, sub, arr):
     return selected
 
 
-def decode(selected_data, sub, cond, elecs, out_dir, crop, window=None):
+def PCA_LDA(selected_data, sub, cond, elecs, out_dir, crop, window=None):
     cats, labels = classes_from_labels(selected_data.labels[0], delim='/', which=1, crop=slice(crop))
     decoder = Decoder(cats, explained_variance=0.80, n_splits=5, n_repeats=10, da_type='lda')
     cm = decoder.cv_cm(selected_data.__array__().swapaxes(0,1), labels, normalize='true', window=window)
@@ -296,7 +256,7 @@ def plot_sliding_window(cm, selected_data, sub, cond, elecs, plot_dir, window):
     plt.close(fig)
 
 
-def decoding_wrapper(layout, sub, task, ep, use_match_cond, window=None, use_sig_elecs=True):
+def decoding_wrapper(decode_method, layout, sub, task, ep, use_match_cond, window=None, use_sig_elecs=True):
     ''' Does the simplest decoding where we are training and testing on same dataset
 
     Args:
@@ -308,6 +268,12 @@ def decoding_wrapper(layout, sub, task, ep, use_match_cond, window=None, use_sig
             - if str, str corresponds to keys in sig_indices.pkl to grab electrodes that are significant in certain conditions
         use_sig_elecs (bool): defaults to true. If false, uses ALL electrodes
     '''
+    match decode_method:
+        case 'PCA_LDA':
+            decode = PCA_LDA
+        case 'TDCA_SVM':
+            pass
+            #decode = TDCA_SVM
     epochs, t, names = zip(*(ph.zip_epochs(ep)))
     out = load_and_reformat_data(layout, sub, ep) # loads in extracted gamma data from .fif files
 
@@ -348,13 +314,12 @@ def decoding_wrapper(layout, sub, task, ep, use_match_cond, window=None, use_sig
             continue
 
         if window is not None:
-            cm, cats = decode(selected_data, sub, cond, elecs, out_dir, crop=crop, window=int(window))
+            cm, cats = PCA_LDA(selected_data, sub, cond, elecs, out_dir, crop=crop, window=int(window))
             plot_sliding_window(cm, selected_data, sub, cond, elecs, plot_dir, int(window))
         else:
-            cm, cats = decode(selected_data, sub, cond, elecs, out_dir, crop=crop)
+            cm, cats = PCA_LDA(selected_data, sub, cond, elecs, out_dir, crop=crop)
             plot_cm(cm, selected_data, sub, cond, elecs, cats, plot_dir)
         logging.info(f"Finished decoding and plotting for {sub}: {cond}")
-
 
 
 def run_decoding(layout, subjects, task, idx_list, ep, debug, window=None):
