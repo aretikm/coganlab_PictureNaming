@@ -154,9 +154,13 @@ def zip_epochs(epochs):
             cond = f"stim_{n}"
             if 'JustListen' in epoch:
                 cond += '_JL'
+                out_epochs.append(epoch)
             elif 'ListenSpeak' in epoch:
                 cond += '_LS'
-            out_epochs.append(epoch)
+                out_epochs.append(epoch)
+            else:
+                out_epochs.append(list([f'Stimulus/{n}/JustListen', f'Stimulus/{n}/ListenSpeak']))
+            
             t_s.append((-2, 5))
             names.append(cond)
         elif "Response" in epoch:
