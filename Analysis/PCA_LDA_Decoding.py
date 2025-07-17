@@ -307,14 +307,15 @@ def decoding_wrapper(decode_method, layout, sub, task, ep, use_match_cond, windo
             continue
         if use_sig_elecs: # subselect significant electrodes to use
             selected_data = subselect_elecs(data, sig_idx, elecs, sub, o) # actually subselects electrodes
-            logging.info(f"Selected_data.shape={selected_data.shape}")
+            
         else:
             selected_data = o
 
         if selected_data is None:
             logging.info(f"Skipped decoding and plotting for {sub}: {cond}")
             continue
-
+        
+        logging.info(f"Selected_data.shape={selected_data.shape}")
         if window is not None:
             cm, cats = decode(selected_data, sub, cond, elecs, out_dir, crop=crop, window=int(window))
             plot_sliding_window(cm, selected_data, sub, cond, elecs, plot_dir, int(window))
