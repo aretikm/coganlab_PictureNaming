@@ -341,7 +341,7 @@ def run_decoding(decode_method, layout, subjects, task, idx_list, ep, debug, win
                 continue
 
             try:
-                decoding_wrapper(layout, sub, task, ep, use_match_cond=idx, window=window)
+                decoding_wrapper(decode_method, layout, sub, task, ep, use_match_cond=idx, window=window)
 
                 logging.info(f"SUB {sub} TASK {task} COND {idx} DONE")
 
@@ -373,7 +373,7 @@ def main():
     opt = {
         "Debug": args.debug,
         "Epochs": args.epochs,
-        "Subjects": {sub: idx_list for sub in subjects},
+        "Subject": {sub: idx_list for sub in subjects},
         "Decode": decode_method,
         "Window": args.win
     }
