@@ -1,6 +1,6 @@
 import sys
-directory ='/hpc/home/akm87/scripts/coganlab_PictureNaming/Preprocessing/utils/'
-#directory='/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming/Preprocessing/utils/'
+#directory ='/hpc/home/akm87/scripts/coganlab_PictureNaming/Preprocessing/utils/'
+directory='/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming/Preprocessing/utils/'
 sys.path.append(directory)
 import preproc_helpers as ph
 import group as group
@@ -29,17 +29,27 @@ ep = tuple(["StartCue", "Stimulus/image", "Stimulus/text", "Stimulus/sound"])
 
 print('Loading data')
 good = ph.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=False)
-# epochs, t, names = zip(*(ph.zip_epochs(ep)))
-epochs = ph.zip_epochs(ep)
-out = ph.extract_gamma(good, epochs, sub) # out is a dictionary
+# Step 1: Extract events from annotations
+events, event_id = mne.events_from_annotations(good)
 
-print('gamma extracted')
+# Step 2: Epoch the data (example: 0 to 1 sec around each event)
+epochs = mne.Epochs(good, events, event_id=event_id, tmin=0.0, tmax=1.0, baseline=None)
 
-gamma_dir = os.path.join(layout.root, 'derivatives', 'gamma', sub)
+# Step 3: Count trials
+n_trials = len(epochs)
+print(f"Number of trials: {n_trials}")
 
-if not os.path.exists(gamma_dir):
-    os.makedirs(gamma_dir)
+# # epochs, t, names = zip(*(ph.zip_epochs(ep)))
+# epochs = ph.zip_epochs(ep)
+# out = ph.extract_gamma(good, epochs, sub) # out is a dictionary
 
-for key, item in out.items():
-    print(f"Saving Key: {key}, Item: {item}")
-    item.save(os.path.join(gamma_dir, key + '_gamma.fif'), overwrite=True)
+# print('gamma extracted')
+
+# gamma_dir = os.path.join(layout.root, 'derivatives', 'gamma', sub)
+
+# if not os.path.exists(gamma_dir):
+#     os.makedirs(gamma_dir)
+
+# for key, item in out.items():
+#     print(f"Saving Key: {key}, Item: {item}")
+#     item.save(os.path.join(gamma_dir, key + '_gamma.fif'), overwrite=True)
