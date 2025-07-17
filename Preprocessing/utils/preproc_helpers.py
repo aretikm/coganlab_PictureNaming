@@ -456,5 +456,5 @@ if __name__ == "__main__":
     # testing funcs
     from itertools import product
     ep = ('Stimulus/text', 'Stimulus/image', 'Stimulus/sound')
-    epochs, t, names = zip(*(zip_epochs(ep)))    
+    epochs, t, names = zip(*(zip_epochs(ep)))
     
