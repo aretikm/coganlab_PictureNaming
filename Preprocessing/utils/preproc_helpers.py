@@ -455,10 +455,6 @@ def plot_gamma_mask(mask, epoch_mask, gamma_dir, fname):
 if __name__ == "__main__":
     # testing funcs
     from itertools import product
-
-    layout = get_bids_layout('PictureNaming', 1.3)
-    subjects = layout.get(return_type="id", target="subject")
-    sub = 'D0096'
-    ep = tuple(e for e in ["StartCue"] + list(map("/".join, product(["Stimulus", "GoCue/ListenSpeak", "Response"], ["image", "sound", "text"]))))    
-    good = load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=False)
-    run_gamma_perm(layout, sub, good, ep)
+    ep = ('Stimulus/text', 'Stimulus/image', 'Stimulus/sound')
+    epochs, t, names = zip(*(zip_epochs(ep)))    
+    
