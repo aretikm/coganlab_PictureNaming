@@ -455,6 +455,13 @@ def plot_gamma_mask(mask, epoch_mask, gamma_dir, fname):
 if __name__ == "__main__":
     # testing funcs
     from itertools import product
+    from ieeg.io import get_data
+    import config as config
+    layout = get_data("PictureNaming", root=config.LAB_root)
+    sub='D0077'
     ep = ('Stimulus/text', 'Stimulus/image', 'Stimulus/sound')
     epochs, t, names = zip(*(zip_epochs(ep)))
+    good = load_data_wrapper(layout, sub, deriv="clean", car=False, mark_chans=False)
+    out = extract_gamma(good, epochs, sub)
+
     
