@@ -9,6 +9,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description="Decoding pipeline for PictureNaming")
     parser.add_argument('--subjects', nargs='+', help='List of subjects to run (e.g., D0080 D0081)', default=None)
     parser.add_argument('--task', type=str, help='decoding condition as str (options: single_cond)')
+    parser.add_argument('--decode', type=str, help='decoding algorithm to use as str (options: PCA_LDA, TDCA_SVM)', default='PCA_LDA')
     parser.add_argument('--debug', type=int, choices=[0, 1], default=0)
     parser.add_argument('--epochs', type=int, default=0)
     parser.add_argument('--idx', type=str, help='list of space-separated strings of names of sig index dictionary keys to use to extract significant electrodes in various conditions. Check sig_indices.pkl for list of options.')
@@ -278,12 +279,11 @@ def decoding_wrapper(decode_method, layout, sub, task, ep, use_match_cond, windo
     out = load_and_reformat_data(layout, sub, ep) # loads in extracted gamma data from .fif files
 
     logging.info(f'{sub}: Starting decoding')
-    # ADD DECODE TYPE TO PATH
-    out_dir = os.path.join(layout.root, "derivatives", "decoding", task) # output directory, saves .png and result .pkls
+    out_dir = os.path.join(layout.root, "derivatives", "decoding", decode_method) # output directory, saves .png and result .pkls
 
     if use_sig_elecs: # use electrodes that are significant in a certain condition as given by grouping
         data, sig_idx = load_idx(layout)
-        out_dir = os.path.join(out_dir, 'sig_elecs')
+        # out_dir = os.path.join(out_dir, 'sig_elecs')
     else: # use all electrodes
         out_dir = os.path.join(out_dir, 'all_elecs')
     
@@ -315,22 +315,22 @@ def decoding_wrapper(decode_method, layout, sub, task, ep, use_match_cond, windo
             continue
 
         if window is not None:
-            cm, cats = PCA_LDA(selected_data, sub, cond, elecs, out_dir, crop=crop, window=int(window))
+            cm, cats = decode(selected_data, sub, cond, elecs, out_dir, crop=crop, window=int(window))
             plot_sliding_window(cm, selected_data, sub, cond, elecs, plot_dir, int(window))
         else:
-            cm, cats = PCA_LDA(selected_data, sub, cond, elecs, out_dir, crop=crop)
+            cm, cats = decode(selected_data, sub, cond, elecs, out_dir, crop=crop)
             plot_cm(cm, selected_data, sub, cond, elecs, cats, plot_dir)
         logging.info(f"Finished decoding and plotting for {sub}: {cond}")
 
 
-def run_decoding(layout, subjects, task, idx_list, ep, debug, window=None):
+def run_decoding(decode_method, layout, subjects, task, idx_list, ep, debug, window=None):
     for sub in subjects:
         if config.env_var is not None and int(sub[1:]) != int(config.env_var):
             continue
         logging.info(f"RUNNING PATIENT {sub}")
 
         if idx_list =='None':
-            decoding_wrapper(layout, sub, task, ep, use_match_cond=None, window=window)
+            decoding_wrapper(decode_method, layout, sub, task, ep, use_match_cond=None, window=window)
             logging.info(f"SUB {sub} TASK {task} COND {idx} DONE")
             return
 
@@ -341,7 +341,7 @@ def run_decoding(layout, subjects, task, idx_list, ep, debug, window=None):
                 continue
 
             try:
-                decoding_wrapper(layout, sub, task, ep, use_match_cond=idx, window=window)
+                decoding_wrapper(decode_method, layout, sub, task, ep, use_match_cond=idx, window=window)
 
                 logging.info(f"SUB {sub} TASK {task} COND {idx} DONE")
 
@@ -368,10 +368,13 @@ def main():
         idx_list = str(args.idx)
     idx_list = reformat_indices(idx_list)
 
+    decode_method = args.decode
+
     opt = {
         "Debug": args.debug,
         "Epochs": args.epochs,
-        "Subjects": {sub: idx_list for sub in subjects},
+        "Subject": {sub: idx_list for sub in subjects},
+        "Decode": decode_method,
         "Window": args.win
     }
 
@@ -382,7 +385,7 @@ def main():
         logging.info(f"Running Decoding with options: {opt}")
     
     epochs = get_epoch_config(opt["Epochs"])
-    run_decoding(layout, subjects, task, idx_list, epochs, opt['Debug'], window=opt['Window'])
+    run_decoding(opt['Decode'], layout, subjects, task, idx_list, epochs, opt['Debug'], window=opt['Window'])
 
 
 if __name__ == '__main__':
