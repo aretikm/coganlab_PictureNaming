@@ -125,7 +125,7 @@ def load_idx(layout):
 
 def load_and_reformat_data_old(layout, sub, ep, base_epoch: str = 'start'):
     from ieeg.calc.scaling import rescale
-    from ieeg.calc.mat import LabeledArray
+    from ieeg.arrays.label import LabeledArray
     good = ph.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=False)
     epochs = ph.zip_epochs(ep)
     gam = ph.extract_gamma(good, epochs, sub)
@@ -231,7 +231,7 @@ def plot_cm(cm, selected_data, sub, cond, elecs, cats, plot_dir):
     disp.plot(ax=ax)
     ax.set_title(f"{sub}\n Condition: {cond}, Elecs: {elecs}, Number of electrodes: {selected_data.shape[1]}")
 
-    fig.savefig(os.path.join(plot_dir, f"{cond}_{elecs}.png"), bbox_inches='tight')
+    
     plt.close(fig)
 
 
@@ -315,7 +315,7 @@ def decoding_wrapper(decode_method, layout, sub, task, ep, use_match_cond, windo
             logging.info(f"Skipped decoding and plotting for {sub}: {cond}")
             continue
         
-        logging.info(f"Selected_data.shape={selected_data.shape}")
+        #logging.info(f"Selected_data.shape={selected_data.shape}")
         if window is not None:
             cm, cats = decode(selected_data, sub, cond, elecs, out_dir, crop=crop, window=int(window))
             plot_sliding_window(cm, selected_data, sub, cond, elecs, plot_dir, int(window))
@@ -354,6 +354,8 @@ def run_decoding(decode_method, layout, subjects, task, idx_list, ep, debug, win
                     raise e
                 else:
                     continue
+
+
 
 
 def main():

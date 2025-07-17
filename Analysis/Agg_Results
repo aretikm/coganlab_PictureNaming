@@ -49,7 +49,7 @@ def plot_cm(cm, cats, cond, elecs_used, plot_dir):
 def plot_sliding_window(sub_acc, window, cond_key, elec_key, plot_dir, ylim=(0.2, 0.65)):
     import matplotlib.pyplot as plt
     import numpy as np
-    from PCA_LDA_Decoding import get_times
+    from Decode import get_times
     from group import get_color
     tbounds = get_times(cond_key)
     fs = 100
@@ -116,7 +116,7 @@ def load_results(layout, decode_type, contrast):
             results[cond_key][elec_key].append(cm['cm'])
 
     results['categories'] = cm['categories']
-    if decode_type == 'sliding_window':
+    if contrast == 'sliding_window':
         results['window'] = cm['window']
     return results
 
@@ -193,7 +193,7 @@ def plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title, tit
     '''
     import matplotlib.pyplot as plt
     import numpy as np
-    from PCA_LDA_Decoding import get_times
+    from Decode import get_times
     from group import get_color
     fig, ax = plt.subplots(figsize=figsize)
     
@@ -248,52 +248,52 @@ def plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title, tit
     plt.close(fig)
 
 
-def run_pairs(layout, results, window=10):
-    plot_dir = os.path.join(layout.root, 'derivatives', 'decoding', 'sliding_window', 'group')
+def run_pairs(layout, results, decode_type, window=10):
+    plot_dir = os.path.join(layout.root, 'derivatives', 'decoding', decode_type, 'group')
     os.makedirs(plot_dir, exist_ok=True)
     cond_elec_pairs = [
-        ('stim_sound_LS', 'stim_sound_LS', 'stim'),
-        ('stim_sound_LS', 'sound_SM_AIT', 'SM'),
-        ('stim_sound_LS', 'SM_common_AIT', 'sensorimotor')
+        ('stim_sound', 'stim_sound', 'stim'),
+        ('stim_sound', 'sound_SM_AIT', 'SM'),
+        ('stim_sound', 'SM_common_AIT', 'sensorimotor')
     ]
     plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_sound-common_uniq.png', title='Event: stim_sound_LS', col_to_use='elec')
 
     cond_elec_pairs = [
-        ('stim_sound_LS', 'stim_sound_LS', 'stim'),
-        ('stim_sound_LS', 'sound_SM', 'both')
+        ('stim_sound', 'stim_sound', 'stim'),
+        ('stim_sound', 'sound_SM', 'both')
     ]
     plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_sound-SM.png', title='Event: stim_sound_LS', col_to_use='elec')
 
     cond_elec_pairs = [
-        ('stim_image_LS', 'stim_image_LS', 'stim'),
-        ('stim_image_LS', 'image_SM_AIT', 'SM'),
-        ('stim_image_LS', 'SM_common_AIT', 'sensorimotor')
+        ('stim_image', 'stim_image', 'stim'),
+        ('stim_image', 'image_SM_AIT', 'SM'),
+        ('stim_image', 'SM_common_AIT', 'sensorimotor')
     ]
     plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_image-common_uniq.png', title='Event: stim_image_LS', col_to_use='elec')
     
     cond_elec_pairs = [
-        ('stim_image_LS', 'stim_image_LS', 'stim'),
-        ('stim_image_LS', 'image_SM', 'both')
+        ('stim_image', 'stim_image', 'stim'),
+        ('stim_image', 'image_SM', 'both')
     ]
     plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_image-SM.png', title='Event: stim_image_LS', col_to_use='elec')
 
     cond_elec_pairs = [
-        ('stim_text_LS', 'stim_text_LS', 'stim'),
-        ('stim_text_LS', 'text_SM_AIT', 'SM'),
-        ('stim_text_LS', 'SM_common_AIT', 'sensorimotor')
+        ('stim_text', 'stim_text', 'stim'),
+        ('stim_text', 'text_SM_AIT', 'SM'),
+        ('stim_text', 'SM_common_AIT', 'sensorimotor')
     ]
     plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_text-common_uniq.png', title='Event: stim_text_LS', col_to_use='elec')
 
     cond_elec_pairs = [
-        ('stim_text_LS', 'stim_text_LS', 'stim'),
-        ('stim_text_LS', 'text_SM', 'both')
+        ('stim_text', 'stim_text', 'stim'),
+        ('stim_text', 'text_SM', 'both')
     ]
     plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_text-SM.png', title='Event: stim_text_LS', col_to_use='elec')
 
     cond_elec_pairs = [
-        ('stim_sound_LS', 'stim_sound_LS', 'sound'),
-        ('stim_image_LS', 'stim_image_LS', 'image'),
-        ('stim_text_LS', 'stim_text_LS', 'text')
+        ('stim_sound', 'stim_sound', 'sound'),
+        ('stim_image', 'stim_image', 'image'),
+        ('stim_text', 'stim_text', 'text')
     ]
     plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_AIT.png', col_to_use='both')
     
@@ -303,10 +303,11 @@ def run_pairs(layout, results, window=10):
 def main():
     ## TO DO: add number of electrodes to titles of figures - use from sig_indices
     layout = get_data("PictureNaming", root=config.LAB_root)
-    results = load_results(layout, 'single_cond', 'sig_elecs')
-    agg_and_plot_single(layout, results, 'single_cond', 'sig_elecs')
-    results = load_results(layout, 'sliding_window', 'sig_elecs')
-    agg_and_plot_sliding(layout, results, 'sliding_window', 'sig_elecs')
+    decode_type = 'PCA_LDA'
+    results = load_results(layout, decode_type, 'single_cond')
+    agg_and_plot_single(layout, results, decode_type, 'single_cond')
+    results = load_results(layout, decode_type, 'sliding_window')
+    agg_and_plot_sliding(layout, results, decode_type, 'sliding_window')
     
 
 
