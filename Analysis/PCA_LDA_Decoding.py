@@ -279,7 +279,7 @@ def decoding_wrapper(decode_method, layout, sub, task, ep, use_match_cond, windo
     out = load_and_reformat_data(layout, sub, ep) # loads in extracted gamma data from .fif files
 
     logging.info(f'{sub}: Starting decoding')
-    out_dir = os.path.join(layout.root, "derivatives", "decoding", decode_method) # output directory, saves .png and result .pkls
+    out_dir = os.path.join(layout.root, "derivatives", "decoding", decode_method, task) # output directory, saves .png and result .pkls
 
     if use_sig_elecs: # use electrodes that are significant in a certain condition as given by grouping
         data, sig_idx = load_idx(layout)
