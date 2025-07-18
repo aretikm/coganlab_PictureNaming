@@ -417,6 +417,7 @@ def load_sub_cond(layout, sub, cond, stat_type, avg=False, contrast: str = 'star
         if stat_type == 'zscore':
             for ev, id in epoch.event_id.items():
                 ev = ev.split('/')[1]
+                ev = ev.split('.')[0]
                 out_cond.setdefault(ev, {}).setdefault(ch, {}) # Making a dictionary where event (apple/duck/etc) is outer -> channels -> trials
                 out_cond[ev][ch] = data[epoch.events[:, 2] == id, i]
 
