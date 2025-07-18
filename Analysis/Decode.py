@@ -7,17 +7,15 @@ import traceback
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Decoding pipeline for PictureNaming")
-    parser.add_argument('--subjects', nargs='+', help='List of subjects to run (e.g., D0080 D0081)', default=None)
     parser.add_argument('--task', type=str, help='decoding condition as str (options: single_cond)')
     parser.add_argument('--decode', type=str, help='decoding algorithm to use as str (options: PCA_LDA, TDCA_SVM)', default='PCA_LDA')
-    parser.add_argument('--debug', type=int, choices=[0, 1], default=0)
-    parser.add_argument('--epochs', type=int, default=0)
+    parser.add_argument('--conds', type=int, default=0)
     parser.add_argument('--idx', type=str, help='list of space-separated strings of names of sig index dictionary keys to use to extract significant electrodes in various conditions. Check sig_indices.pkl for list of options.')
     parser.add_argument('--win', type=str, default=None)
     return parser.parse_args()
 
 
-def setup_logging(debug):
+def setup_logging(debug=False):
     logs_dir = os.path.join(os.path.dirname(__file__), "logs")
     os.makedirs(logs_dir, exist_ok=True)
     log_path = os.path.join(logs_dir, "pca_lda_decoding.log")
@@ -161,7 +159,7 @@ def load_and_reformat_data(layout, sub, ep, base_epoch: str = 'start'):
     return out
 
 
-def subselect_elecs(data, sig_idx, cond, sub, arr):
+def subselect_elecs_old(data, sig_idx, cond, sub, arr):
     """
     Subselect significant electrodes for the current subject and condition.
 
@@ -198,6 +196,23 @@ def subselect_elecs(data, sig_idx, cond, sub, arr):
     
     selected = arr[:,subj_idx, :]
     return selected
+
+
+def subselect_elecs(data, sig_idx, cond):
+    '''Given the full data array (all subs), select certain chans
+
+    Args:
+        data (LabeledArray): zscored data of shape 
+            [epochs (eg. stim_image_LS), condition (eg. star.png), channels ('sub-chan' format), trials, times]
+        sig_idx (dictionary): dictionary of signficant indices given a certain condition
+        cond (string): condition to find signficiant idx in
+    Returns:
+        out (LabeledArray): of shape
+            [channels ('sub-chan' format), condition (eg. star.png), trials, times]
+    '''
+    out = data[cond, :, sig_idx[cond], :, :]
+    logging.debug(f"selected data shape: {out.shape}")
+    return out
 
 
 def PCA_LDA(selected_data, sub, cond, elecs, out_dir, crop, window=None):
@@ -356,15 +371,20 @@ def run_decoding(decode_method, layout, subjects, task, idx_list, ep, debug, win
                     continue
 
 
+def load_data(layout, subjects, c, idx_list):
+    # REWORK THIS
+    out = load_and_reformat_data(layout, subjects, c) # SUBJECTS NOW A LIST
+
+    data, sig_idx = load_idx(layout)
+
+
 
 
 def main():
     args = parse_args()
-    setup_logging(args.debug)
-
     layout = get_data("PictureNaming", root=config.LAB_root)
-
-    subjects = get_subject_list(layout, args.subjects)
+    data = group.load_stats(layout, 'zscore', 'stim_sound_LS', avg=False)
+    subjects = get_subject_list(layout)
     task = args.task
     try:
         idx_list = args.idx.split(' ')
@@ -372,13 +392,21 @@ def main():
         idx_list = str(args.idx)
     idx_list = reformat_indices(idx_list)
 
-    decode_method = args.decode
+    # load data in
+
+
+    # call decoding wrapper
+
+
+    
+
+    algo = args.decode
 
     opt = {
         "Debug": args.debug,
-        "Epochs": args.epochs,
+        "Conds": args.conds,
         "Subject": {sub: idx_list for sub in subjects},
-        "Decode": decode_method,
+        "Decode": algo,
         "Window": args.win
     }
 
@@ -388,8 +416,8 @@ def main():
     if config.env_var is None:
         logging.info(f"Running Decoding with options: {opt}")
     
-    epochs = get_epoch_config(opt["Epochs"])
-    run_decoding(opt['Decode'], layout, subjects, task, idx_list, epochs, opt['Debug'], window=opt['Window'])
+    conds = get_epoch_config(opt["Conds"])
+    run_decoding(opt['Decode'], layout, subjects, task, idx_list, conds, opt['Debug'], window=opt['Window'])
 
 
 if __name__ == '__main__':

@@ -1,13 +1,23 @@
 import logging
 logger = logging.getLogger(__name__)
 # Helper functions for running grouping electrode stuff
-
+import os
 try:
     import utils.config as config
 except ModuleNotFoundError:
     import sys
-    directory ='C:\\Users\\akm87.DHE\\Documents\\github\\coganlab_PictureNaming\\Preprocessing\\utils\\'
-    sys.path.append(directory)
+    from sys import platform
+    if platform == 'linux':
+        directory ='/hpc/home/akm87/scripts/coganlab_PictureNaming'
+    elif platform == 'darwin':
+        directory = '/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming'
+    else:
+        directory ='C:\\Users\\akm87.DHE\\Documents\\github\\coganlab_PictureNaming'
+    
+    utils_path = os.path.join(directory, 'Preprocessing/utils/')
+    analysis_path = os.path.join(directory, 'Analysis')
+    sys.path.append(utils_path)
+    sys.path.append(analysis_path)
     import config as config
     
 
@@ -227,7 +237,7 @@ def stat_loader_wrapper(layout, conds, directory, append=False):
         pickle.dump(data_dict, f)
 
 
-def load_stats(layout, stat_type, cond, contrast: str = 'start', exclude: list=[], include=None):
+def load_stats_old(layout, stat_type, cond, contrast: str = 'start', avg = True, exclude: list=[], include=None):
     '''Loads ALL patient stats files into a Labeled Array to be used for data analysis
     
     Args:
@@ -246,7 +256,7 @@ def load_stats(layout, stat_type, cond, contrast: str = 'start', exclude: list=[
     import os
     import numpy as np
     import mne
-    from ieeg.calc.mat import LabeledArray
+    from ieeg.arrays.label import LabeledArray
     if 'resp' in cond and 'JL' in cond:
         return
     logging.info(f"Loading {stat_type} for {cond} || contrast: {contrast}, exclude: {exclude}")
@@ -300,7 +310,10 @@ def load_stats(layout, stat_type, cond, contrast: str = 'start', exclude: list=[
         match stat_type:
             case "zscore":
                 sub_data_epo = sub_dataset._data
-                sub_data = np.mean(sub_data_epo, axis=0)
+                if avg:
+                    sub_data = np.mean(sub_data_epo, axis=0)
+                else:
+                    sub_data = sub_data_epo
                 sub_chans = sub_dataset.ch_names
                 if i == 0:
                     times = sub_dataset.times
@@ -348,6 +361,100 @@ def load_stats(layout, stat_type, cond, contrast: str = 'start', exclude: list=[
     labels = [chans, times] # create labels. data is data_raw
     data = LabeledArray(data_raw, labels)
     return data
+
+
+def get_reader_suffix(stat_type):
+    suffix = stat_type
+    if stat_type == "power" or stat_type == "zscore" or stat_type == "percent":
+        suffix += "-epo.fif"
+    else:
+        suffix += "-ave.fif"
+    match stat_type:
+        case "zscore":
+            fif_read = lambda f: mne.read_epochs(f, False, preload=True)
+        case "power":
+            fif_read = lambda f: mne.read_epochs(f, False, preload=True)
+        case 'percent':
+            fif_read = lambda f: mne.read_epochs(f, False, preload=True)
+        case "significance":
+            fif_read = mne.read_evokeds
+        case "pval":
+            fif_read = mne.read_evokeds
+        case "mask":
+            fif_read = mne.read_evokeds
+    return fif_read, suffix
+
+
+def load_sub_cond(layout, sub, cond, stat_type, avg=False):
+    from collections import OrderedDict
+
+    fif_read, suffix = get_reader_suffix(stat_type)
+
+    out_cond = OrderedDict()
+    stats_dir = os.path.join(layout.root, "derivatives", "stats")
+    sub_stats_dir = os.path.join(stats_dir, sub, f'{cond}_v_{contrast}_{suffix}')
+    try:
+        epoch = fif_read(sub_stats_dir)
+    except FileNotFoundError:
+        sub_stats_dir = os.path.join(stats_dir, sub, f'{cond}_{suffix}')
+        epoch = fif_read(sub_stats_dir)
+
+    
+    tmin, tmax = get_times(cond)
+
+    match stat_type:
+        case 'zscore':
+            times = epoch.times
+            data = epoch._data[..., np.searchsorted(times, tmin):np.searchsorted(times, tmax)]
+            if avg:
+                data = np.mean(data, axis=0)
+        case 'mask':
+            epoch = epoch[0]
+            data = epoch.get_data(tmin=tmin, tmax=tmax)
+    
+    for i, ch in enumerate(epoch.ch_names):
+        if stat_type == 'zscore':
+            for ev, id in epoch.event_id.items():
+                ev = ev.split('/')[1]
+                out_cond.setdefault(ev, {}).setdefault(ch, {}) # Making a dictionary where event (apple/duck/etc) is outer -> channels -> trials
+                out_cond[ev][ch] = data[epoch.events[:, 2] == id, i]
+
+        elif stat_type == 'mask':
+            out_cond[ch] = data[i]
+    return sub, cond, out_cond
+
+
+def load_dict(subjects, conds, to_load, **kwargs):
+    '''
+    Args:
+        subjects (list): list of subjects from subjects = layout.get(return_type='id', target="subject")
+        conds (list): names of conditions, if using epochs, t, names = zip(*(ph.zip_epochs(ep))), pass in names
+    '''
+    from itertools import product
+    from joblib import Parallel, delayed
+    from tqdm import tqdm
+    from collections import OrderedDict
+
+    out = OrderedDict()
+    combos = product(subjects, conds, [to_load])
+
+    # joblib settings with some defaults
+    kwargs.setdefault("n_jobs", 1) # cpu_count())
+    kwargs.setdefault("return_as", "generator")
+    kwargs.setdefault("backend", "loky")
+    kwargs.setdefault("verbose", 0)
+
+    proc = Parallel(**kwargs)(delayed(load_sub_cond)(
+        subject, cond, data_type) for subject, cond, data_type in combos)
+    for subject, cond, result in tqdm(
+            proc,
+            total=len(subjects) * len(conds),
+            desc=f"(n_jobs={kwargs['n_jobs']}) Loading {to_load}",
+            unit="files"):
+        if result is not None:
+            out.setdefault(subject, OrderedDict())[cond] = result
+
+    return out
 
 
 def sort_onsets(data_inp, time_range: bool = False, wide_win: bool = False):
