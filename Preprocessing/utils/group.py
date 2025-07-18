@@ -165,7 +165,7 @@ def get_color_old(cond):
         return(0.569, 0.561, 1)
 
 
-def stat_loader_wrapper(layout, conds, directory, append=False):
+def stat_loader_wrapper_old(layout, conds, directory, append=False):
     '''Loads mask data for all specified conditions, determines significant electrodes,
     and saves these significant index sets to a file.
     Args:
@@ -385,8 +385,9 @@ def get_reader_suffix(stat_type):
     return fif_read, suffix
 
 
-def load_sub_cond(layout, sub, cond, stat_type, avg=False):
+def load_sub_cond(layout, sub, cond, stat_type, avg=False, contrast: str = 'start'):
     from collections import OrderedDict
+    from Decode import get_times
 
     fif_read, suffix = get_reader_suffix(stat_type)
 
@@ -424,11 +425,23 @@ def load_sub_cond(layout, sub, cond, stat_type, avg=False):
     return sub, cond, out_cond
 
 
-def load_dict(subjects, conds, to_load, **kwargs):
+def load_dict(layout, subjects, conds, to_load, **kwargs):
     '''
+    Usage:
+        ep = ('Stimulus/image/ListenSpeak', 'Stimulus/text/ListenSpeak', 'Stimulus/sound/ListenSpeak')
+        epochs, t, names = zip(*(ph.zip_epochs(ep)))
+
+        zscore = load_dict(subjects, names, 'zscore')
+        mask = load_dict(subjects, names, 'mask')
+    
     Args:
         subjects (list): list of subjects from subjects = layout.get(return_type='id', target="subject")
         conds (list): names of conditions, if using epochs, t, names = zip(*(ph.zip_epochs(ep))), pass in names
+    
+    Returns:
+        out (dictionary): structure depends on input but it'll output something split by subjects/channels/trials(if applicable)/condition(if applicable)
+            check the structure before playing around.
+
     '''
     from itertools import product
     from joblib import Parallel, delayed
@@ -436,7 +449,7 @@ def load_dict(subjects, conds, to_load, **kwargs):
     from collections import OrderedDict
 
     out = OrderedDict()
-    combos = product(subjects, conds, [to_load])
+    combos = product([layout], subjects, conds, [to_load])
 
     # joblib settings with some defaults
     kwargs.setdefault("n_jobs", 1) # cpu_count())
@@ -445,7 +458,7 @@ def load_dict(subjects, conds, to_load, **kwargs):
     kwargs.setdefault("verbose", 0)
 
     proc = Parallel(**kwargs)(delayed(load_sub_cond)(
-        subject, cond, data_type) for subject, cond, data_type in combos)
+        layout, subject, cond, data_type) for layout, subject, cond, data_type in combos)
     for subject, cond, result in tqdm(
             proc,
             total=len(subjects) * len(conds),
