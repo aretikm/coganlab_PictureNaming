@@ -138,13 +138,34 @@ def subselect_elecs(data, sig_idx, cond):
         out (LabeledArray): of shape
             [channels ('sub-chan' format), condition (eg. star.png), trials, times]
     '''
-    out = data[cond, :, sig_idx[cond], :, :]
-    logging.debug(f"selected data shape: {out.shape}")
-    return out
+    chans = [c for c in data.labels[2][list(sig_idx[cond])]] # find the electrodes to use
+
+    data_split = {}
+
+    for stim in data.labels[1]: # iterating through stimuli (apple, duck, umbrella, star) and adding sig chans data to a dict with keys that are stim
+        data_split[stim] = data[cond,stim,chans,:,:]
+
+    X_list = []
+    y_list = []
+
+    for stim, arr in data_split.items():
+        data_np = arr.data  # shape: channels × trials × time
+        logging.debug(f"{stim}: {data_np.shape}")
+        n_trials = data_np.shape[1]
+        
+        # Add to the big array list
+        X_list.append(data_np)  # will stack along trial axis
+        y_list.extend([stim] * n_trials)
+
+    # Stack along trial axis: shape becomes (channels, total_trials, time)
+    X = np.concatenate(X_list, axis=1)  # shape: channels × total_trials × time
+    y = np.array(y_list)                # shape: total_trials
+    logging.debug(f"selected data shape: {X.shape}")
+    return X, y
 
 
 def PCA_LDA(selected_data, cond, elecs, out_dir, crop, window=None):
-    cats, labels = classes_from_labels(selected_data.labels[0], delim='/', which=1, crop=slice(crop))
+    cats, labels = classes_from_labels(selected_data.labels[0])
     decoder = Decoder(cats, explained_variance=0.80, n_splits=5, n_repeats=10, da_type='lda')
     cm = decoder.cv_cm(selected_data.__array__().swapaxes(0,1), labels, normalize='true', window=window)
 
