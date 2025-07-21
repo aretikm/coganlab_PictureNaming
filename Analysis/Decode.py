@@ -18,7 +18,7 @@ def parse_args():
 def setup_logging(debug=False):
     logs_dir = os.path.join(os.path.dirname(__file__), "logs")
     os.makedirs(logs_dir, exist_ok=True)
-    log_path = os.path.join(logs_dir, "pca_lda_decoding.log")
+    log_path = os.path.join(logs_dir, "decoding.log")
     lev = logging.DEBUG if debug else logging.INFO
     # Remove all handlers associated with the root logger object
     for handler in logging.root.handlers[:]:
@@ -249,7 +249,7 @@ def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond,
     if 'Start' in cond or ('resp' in cond and use_sig_elecs):
         logging.info(f"Skipping {cond} due to cue or response")
         return
-
+    
     X, y = subselect_elecs(data, sig_idx, cond, elecs)
 
     if window is not None:
@@ -274,6 +274,7 @@ def decoding_wrapper(algo, data, sig_idx, root, task, idx_list, epochs, window=N
         return
 
     combos = list(itertools.product(epochs, idx_list))
+    logging.info(f"Running combinations: {combos}")
     if debug:
         for epoch, idx in combos:
             run_decoding(algo,root,task,epoch,data,sig_idx,idx,window,use_sig_elecs)
