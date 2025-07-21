@@ -199,17 +199,17 @@ def plot_cm(cm, selected_data, cond, elecs, cats, plot_dir):
     plt.close(fig)
 
 
-def plot_sliding_window(cm, selected_data, cond, elecs, plot_dir, window):
+def plot_sliding_window(cm, selected_data, time_window, cond, elecs, plot_dir, window):
     '''Calculates accuracy and plots accuracy as a time trace
     '''
     acc = [np.trace(t) / np.sum(t) for t in cm]
     window_centers = np.arange(selected_data.shape[-1] - window + 1) + window // 2
-    times = np.array([float(t) for t in selected_data.labels[2]])
+    times = np.array([float(t) for t in time_window])
     plot_times = times[window_centers]
 
     fig, ax = plt.subplots()
     ax.plot(plot_times, acc, label=cond)
-    ax.set_title(f"Condition: {cond}, Elecs: {elecs}, Number of electrodes: {selected_data.shape[1]}, Window Size: {window}")
+    ax.set_title(f"Condition: {cond}, Elecs: {elecs}, Number of electrodes: {selected_data.shape[0]}, Window Size: {window}")
     ax.set_xlabel("Time (s)")
     ax.set_ylabel("Decoding Accuracy")
     ax.axvline(0, color='k', linestyle='--')
@@ -254,10 +254,10 @@ def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond,
 
     if window is not None:
         cm, cats = decode(X, y, cond, elecs, out_dir, window=int(window))
-        plot_sliding_window(cm, X, cond, elecs, plot_dir, int(window))
+        plot_sliding_window(cm, X, data.labels[4], cond, elecs, plot_dir, int(window))
     else:
         cm, cats = decode(X, y, cond, elecs, out_dir)
-        plot_cm(cm, X,  cond, elecs, cats, plot_dir)
+        plot_cm(cm, X, cond, elecs, cats, plot_dir)
 
     logging.info(f"Finished decoding for {cond}")
 
@@ -308,7 +308,7 @@ def main():
 
     data, sig_idx = load_data(layout, 'zscore')
 
-    decoding_wrapper(algo, data, sig_idx, root, task, idx_list, names, window)
+    decoding_wrapper(algo, data, sig_idx, root, task, idx_list, names, window, debug=True)
 
 
 if __name__ == '__main__':
