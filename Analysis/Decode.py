@@ -126,7 +126,7 @@ def load_data(layout, data_type):
     return out, sig_idx
 
 
-def subselect_elecs(data, sig_idx, cond):
+def subselect_elecs(data, sig_idx, cond, elecs):
     '''Given the full data array (all subs), select certain chans
 
     Args:
@@ -138,7 +138,7 @@ def subselect_elecs(data, sig_idx, cond):
         out (LabeledArray): of shape
             [channels ('sub-chan' format), condition (eg. star.png), trials, times]
     '''
-    chans = [c for c in data.labels[2][list(sig_idx[cond])]] # find the electrodes to use
+    chans = [c for c in data.labels[2][list(sig_idx[elecs])]] # find the electrodes to use
 
     data_split = {}
 
@@ -164,16 +164,16 @@ def subselect_elecs(data, sig_idx, cond):
     return X, y
 
 
-def PCA_LDA(selected_data, cond, elecs, out_dir, crop, window=None):
-    cats, labels = classes_from_labels(selected_data.labels[0])
+def PCA_LDA(X, y, cond, elecs, out_dir, window=None):
+    cats, labels = classes_from_labels(y)
     decoder = Decoder(cats, explained_variance=0.80, n_splits=5, n_repeats=10, da_type='lda')
-    cm = decoder.cv_cm(selected_data.__array__().swapaxes(0,1), labels, normalize='true', window=window)
+    cm = decoder.cv_cm(X.swapaxes(0,1), labels, normalize='true', obs_axs=0, window=window)
 
     # Save cm as a pickle
     result = {
         "condition": cond,
         "elecs": elecs,
-        "data_shape": selected_data.shape,
+        "data_shape": X.shape,
         "categories": list(cats.keys()),
         "cm": cm
     }
@@ -191,7 +191,9 @@ def plot_cm(cm, selected_data, cond, elecs, cats, plot_dir):
     fig, ax = plt.subplots()
     disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=cats.keys())
     disp.plot(ax=ax)
-    ax.set_title(f"Condition: {cond}, Elecs: {elecs}, Number of electrodes: {selected_data.shape[1]}")
+    ax.set_title(f"Condition: {cond}, Elecs: {elecs}, Number of electrodes: {selected_data.shape[0]}")
+    fname = os.path.join(plot_dir, f"{cond}-elecs_{elecs}.png")
+    fig.savefig(fname, dpi=300, bbox_inches='tight')
 
     
     plt.close(fig)
@@ -237,11 +239,6 @@ def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond,
     os.makedirs(cm_dir, exist_ok=True)
     os.makedirs(plot_dir, exist_ok=True)
 
-    if 'text' in cond:
-        crop = None
-    else:
-        crop = -4
-
     if use_match_cond is None:
         elecs = cond
     else:
@@ -253,14 +250,14 @@ def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond,
         logging.info(f"Skipping {cond} due to cue or response")
         return
 
-    selected_data = subselect_elecs(data, sig_idx, cond)
+    X, y = subselect_elecs(data, sig_idx, cond, elecs)
 
     if window is not None:
-        cm, cats = decode(selected_data, cond, elecs, out_dir, crop=crop, window=int(window))
-        plot_sliding_window(cm, selected_data, cond, elecs, plot_dir, int(window))
+        cm, cats = decode(X, y, cond, elecs, out_dir, window=int(window))
+        plot_sliding_window(cm, X, cond, elecs, plot_dir, int(window))
     else:
-        cm, cats = decode(selected_data, cond, elecs, out_dir, crop=crop)
-        plot_cm(cm, selected_data,  cond, elecs, cats, plot_dir)
+        cm, cats = decode(X, y, cond, elecs, out_dir)
+        plot_cm(cm, X,  cond, elecs, cats, plot_dir)
 
     logging.info(f"Finished decoding for {cond}")
 
@@ -310,7 +307,7 @@ def main():
 
     data, sig_idx = load_data(layout, 'zscore')
 
-    decoding_wrapper(algo, data, sig_idx, root, task, idx_list, names, window, debug=True)
+    decoding_wrapper(algo, data, sig_idx, root, task, idx_list, names, window)
 
 
 if __name__ == '__main__':

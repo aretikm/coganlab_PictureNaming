@@ -23,5 +23,3 @@ for fold_index, (train_index, test_index) in enumerate(fold.split(X, y)):
     predicted = model.predict(test_X)
     acc = model.score(test_X, y)
 
-
-
