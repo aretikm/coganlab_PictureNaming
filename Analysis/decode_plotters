@@ -59,7 +59,7 @@ def load_results(layout, algo, decode_type):
 
 
 def plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title, title=None, subtitle=None, figsize=(10, 6),
-                      linewidth=2, alpha=0.2, legend_loc='upper right', col_to_use=None, ylim=(0.2, 0.65)):
+                      linewidth=3, alpha=0.2, legend_loc='upper right', col_to_use=None, ylim=(0.2, 1)):
     '''Plot decoding traces with SEM for multiple (condition, electrode) pairs.
     
     Args:
@@ -137,52 +137,52 @@ def plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title, tit
     plt.close(fig)
 
 
-def run_pairs(layout, results, decode_type, window=10):
+def run_pairs(layout, results, decode_type, post_fix = '', window=10):
     plot_dir = os.path.join(layout.root, 'derivatives', 'decoding', decode_type, 'group')
     os.makedirs(plot_dir, exist_ok=True)
     cond_elec_pairs = [
-        ('stim_sound', 'stim_sound', 'stim'),
-        ('stim_sound', 'sound_SM_AIT', 'SM'),
-        ('stim_sound', 'SM_common_AIT', 'sensorimotor')
+        ('stim_sound' + post_fix, 'stim_sound'+ post_fix, 'stim'),
+        ('stim_sound'+ post_fix, 'sound_SM_AIT', 'SM'),
+        ('stim_sound'+ post_fix, 'SM_common_AIT', 'sensorimotor')
     ]
     plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_sound-common_uniq.png', title='Event: stim_sound_LS', col_to_use='elec')
 
     cond_elec_pairs = [
-        ('stim_sound', 'stim_sound', 'stim'),
-        ('stim_sound', 'sound_SM', 'both')
+        ('stim_sound'+ post_fix, 'stim_sound'+ post_fix, 'stim'),
+        ('stim_sound'+ post_fix, 'sound_SM', 'both')
     ]
     plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_sound-SM.png', title='Event: stim_sound_LS', col_to_use='elec')
 
     cond_elec_pairs = [
-        ('stim_image', 'stim_image', 'stim'),
-        ('stim_image', 'image_SM_AIT', 'SM'),
-        ('stim_image', 'SM_common_AIT', 'sensorimotor')
+        ('stim_image'+ post_fix, 'stim_image'+ post_fix, 'stim'),
+        ('stim_image'+ post_fix, 'image_SM_AIT', 'SM'),
+        ('stim_image'+ post_fix, 'SM_common_AIT', 'sensorimotor')
     ]
     plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_image-common_uniq.png', title='Event: stim_image_LS', col_to_use='elec')
     
     cond_elec_pairs = [
-        ('stim_image', 'stim_image', 'stim'),
-        ('stim_image', 'image_SM', 'both')
+        ('stim_image'+ post_fix, 'stim_image'+ post_fix, 'stim'),
+        ('stim_image'+ post_fix, 'image_SM', 'both')
     ]
     plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_image-SM.png', title='Event: stim_image_LS', col_to_use='elec')
 
     cond_elec_pairs = [
-        ('stim_text', 'stim_text', 'stim'),
-        ('stim_text', 'text_SM_AIT', 'SM'),
-        ('stim_text', 'SM_common_AIT', 'sensorimotor')
+        ('stim_text'+ post_fix, 'stim_text'+ post_fix, 'stim'),
+        ('stim_text'+ post_fix, 'text_SM_AIT', 'SM'),
+        ('stim_text'+ post_fix, 'SM_common_AIT', 'sensorimotor')
     ]
     plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_text-common_uniq.png', title='Event: stim_text_LS', col_to_use='elec')
 
     cond_elec_pairs = [
-        ('stim_text', 'stim_text', 'stim'),
-        ('stim_text', 'text_SM', 'both')
+        ('stim_text'+ post_fix, 'stim_text'+ post_fix, 'stim'),
+        ('stim_text'+ post_fix, 'text_SM', 'both')
     ]
     plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_text-SM.png', title='Event: stim_text_LS', col_to_use='elec')
 
     cond_elec_pairs = [
-        ('stim_sound', 'stim_sound', 'sound'),
-        ('stim_image', 'stim_image', 'image'),
-        ('stim_text', 'stim_text', 'text')
+        ('stim_sound'+ post_fix, 'stim_sound'+ post_fix, 'sound'),
+        ('stim_image'+ post_fix, 'stim_image'+ post_fix, 'image'),
+        ('stim_text'+ post_fix, 'stim_text'+ post_fix, 'text')
     ]
     plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_AIT.png', col_to_use='both')
     
@@ -193,7 +193,7 @@ def main():
     ## TO DO: add number of electrodes to titles of figures - use from sig_indices
     layout = get_data("PictureNaming", root=config.LAB_root)
     decode_type = 'PCA_LDA'
-    results = load_results(layout, decode_type, 'single_cond')
+    # results = load_results(layout, decode_type, 'single_cond')
     results = load_results(layout, decode_type, 'sliding_window')
     
 
