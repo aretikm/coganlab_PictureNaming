@@ -194,7 +194,7 @@ def plot_cm(cm, selected_data, cond, elecs, cats, var, plot_dir):
     disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=cats.keys())
     disp.plot(ax=ax)
     ax.set_title(f"Condition: {cond}, Elecs: {elecs}, Number of electrodes: {selected_data.shape[0]}")
-    var_dir = os.path.join(plot_dir, var)
+    var_dir = os.path.join(plot_dir, f"{int(float(var) * 100)}")
     os.makedirs(var_dir, exist_ok=True)
     fname = os.path.join(var_dir, f"{cond}-elecs_{elecs}.png")
     fig.savefig(fname, dpi=300, bbox_inches='tight')
@@ -220,7 +220,7 @@ def plot_sliding_window(cm, selected_data, time_window, cond, elecs, var, plot_d
     ax.axhline(.25, color='pink', linestyle='--')
     ax.set_ylim(0, 1)
 
-    var_dir = os.path.join(plot_dir, var)
+    var_dir = os.path.join(plot_dir, f"{int(float(var) * 100)}")
     os.makedirs(var_dir, exist_ok=True)
     fig.savefig(os.path.join(var_dir, f"{cond}_{elecs}.png"), bbox_inches='tight')
     plt.close(fig)
@@ -273,11 +273,12 @@ def decoding_wrapper(algo, data, sig_idx, root, task, idx_list, epochs, variance
     import itertools
 
     if len(variances) > 1: # RUN VARIANCE TESTING
+        print(f'Running variance testing on {variances}')
         combs = (('stim_sound_LS', 'stim_sound_LS'), ('stim_image_LS', 'stim_image_LS'), ('stim_text_LS', 'stim_text_LS'))
         combos = list(itertools.product(combs, variances))
         Parallel(n_jobs=-1)(
             delayed(run_decoding)(algo,root,task,epoch,data,sig_idx,idx,var,window,use_sig_elecs)
-            for (epoch, idx), var in tqdm(combos, desc="Decoding epoch-idx pairs")
+            for (epoch, idx), var in tqdm(combos, desc="Decoding variance pairs")
         )   
 
     if idx_list is None or idx_list == 'None' or idx_list == [None]: # RUNNING ONLY NONE
@@ -312,7 +313,7 @@ def main():
     algo = args.decode
     window = args.win or None
     variances = args.variance
-
+    print(variances)
     try:
         idx_list = args.idx.split(' ')
     except AttributeError:
