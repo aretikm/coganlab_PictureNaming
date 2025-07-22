@@ -12,6 +12,7 @@ def parse_args():
     parser.add_argument('--conds', type=int, default=0)
     parser.add_argument('--idx', type=str, help='list of space-separated strings of names of sig index dictionary keys to use to extract significant electrodes in various conditions. Check sig_indices.pkl for list of options.')
     parser.add_argument('--win', type=str, default=None)
+    parser.add_argument('--variance', type=float, nargs='+', help='explained variance values to try (e.g. --variance 0.6 0.7 0.8)', default=[0.80])
     return parser.parse_args()
 
 
@@ -164,9 +165,9 @@ def subselect_elecs(data, sig_idx, cond, elecs):
     return X, y
 
 
-def PCA_LDA(X, y, cond, elecs, out_dir, window=None):
+def PCA_LDA(X, y, cond, elecs, out_dir, var, window=None):
     cats, labels = classes_from_labels(y)
-    decoder = Decoder(cats, explained_variance=0.80, n_splits=5, n_repeats=10, da_type='lda')
+    decoder = Decoder(cats, explained_variance=var, n_splits=5, n_repeats=10, da_type='lda')
     cm = decoder.cv_cm(X.swapaxes(0,1), labels, normalize='true', obs_axs=0, window=window)
 
     # Save cm as a pickle
@@ -175,31 +176,34 @@ def PCA_LDA(X, y, cond, elecs, out_dir, window=None):
         "elecs": elecs,
         "data_shape": X.shape,
         "categories": list(cats.keys()),
+        "variance_explained": var,
         "cm": cm
     }
     if window is not None:
         result["window"] = window
 
     
-    with open(os.path.join(out_dir, 'cm', f"{cond}-{elecs}-cm.pkl"), "wb") as f:
+    with open(os.path.join(out_dir, 'cm', f"{cond}-{elecs}-{str(float(var)*100)}-cm.pkl"), "wb") as f:
         pickle.dump(result, f)
     
     return cm, cats
 
 
-def plot_cm(cm, selected_data, cond, elecs, cats, plot_dir):
+def plot_cm(cm, selected_data, cond, elecs, cats, var, plot_dir):
     fig, ax = plt.subplots()
     disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=cats.keys())
     disp.plot(ax=ax)
     ax.set_title(f"Condition: {cond}, Elecs: {elecs}, Number of electrodes: {selected_data.shape[0]}")
-    fname = os.path.join(plot_dir, f"{cond}-elecs_{elecs}.png")
+    var_dir = os.path.join(plot_dir, var)
+    os.makedirs(var_dir, exist_ok=True)
+    fname = os.path.join(var_dir, f"{cond}-elecs_{elecs}.png")
     fig.savefig(fname, dpi=300, bbox_inches='tight')
 
     
     plt.close(fig)
 
 
-def plot_sliding_window(cm, selected_data, time_window, cond, elecs, plot_dir, window):
+def plot_sliding_window(cm, selected_data, time_window, cond, elecs, var, plot_dir, window):
     '''Calculates accuracy and plots accuracy as a time trace
     '''
     acc = [np.trace(t) / np.sum(t) for t in cm]
@@ -216,12 +220,13 @@ def plot_sliding_window(cm, selected_data, time_window, cond, elecs, plot_dir, w
     ax.axhline(.25, color='pink', linestyle='--')
     ax.set_ylim(0, 1)
 
-
-    fig.savefig(os.path.join(plot_dir, f"{cond}_{elecs}.png"), bbox_inches='tight')
+    var_dir = os.path.join(plot_dir, var)
+    os.makedirs(var_dir, exist_ok=True)
+    fig.savefig(os.path.join(var_dir, f"{cond}_{elecs}.png"), bbox_inches='tight')
     plt.close(fig)
 
 
-def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond, window=None, use_sig_elecs=True):
+def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond, var, window=None, use_sig_elecs=True):
     '''
     Decode a single condition for a single condition.
     '''
@@ -253,21 +258,29 @@ def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond,
     X, y = subselect_elecs(data, sig_idx, cond, elecs)
 
     if window is not None:
-        cm, cats = decode(X, y, cond, elecs, out_dir, window=int(window))
-        plot_sliding_window(cm, X, data.labels[4], cond, elecs, plot_dir, int(window))
+        cm, cats = decode(X, y, cond, elecs, out_dir, var, window=int(window))
+        plot_sliding_window(cm, X, data.labels[4], cond, elecs, var, plot_dir, int(window))
     else:
-        cm, cats = decode(X, y, cond, elecs, out_dir)
-        plot_cm(cm, X, cond, elecs, cats, plot_dir)
+        cm, cats = decode(X, y, cond, elecs, out_dir, var)
+        plot_cm(cm, X, cond, elecs, cats, var, plot_dir)
 
     logging.info(f"Finished decoding for {cond}")
 
 
-def decoding_wrapper(algo, data, sig_idx, root, task, idx_list, epochs, window=None, use_sig_elecs=True, debug=False):
+def decoding_wrapper(algo, data, sig_idx, root, task, idx_list, epochs, variances, window=None, use_sig_elecs=True, debug=False):
     from joblib import Parallel, delayed
     from tqdm import tqdm
     import itertools
 
-    if idx_list is None or idx_list == 'None' or idx_list == [None]:
+    if len(variances) > 1: # RUN VARIANCE TESTING
+        combs = (('stim_sound_LS', 'stim_sound_LS'), ('stim_image_LS', 'stim_image_LS'), ('stim_text_LS', 'stim_text_LS'))
+        combos = list(itertools.product(combs, variances))
+        Parallel(n_jobs=-1)(
+            delayed(run_decoding)(algo,root,task,epoch,data,sig_idx,idx,var,window,use_sig_elecs)
+            for (epoch, idx), var in tqdm(combos, desc="Decoding epoch-idx pairs")
+        )   
+
+    if idx_list is None or idx_list == 'None' or idx_list == [None]: # RUNNING ONLY NONE
         # Decode every condition in every epoch
         for ep in tqdm(epochs, desc="Decoding all"):
             run_decoding(algo, root, task, ep, data, sig_idx, None, window, use_sig_elecs)
@@ -276,7 +289,7 @@ def decoding_wrapper(algo, data, sig_idx, root, task, idx_list, epochs, window=N
     combos = list(itertools.product(epochs, idx_list))
     logging.info(f"Running combinations: {combos}")
     if debug:
-        for epoch, idx in combos:
+        for epoch, idx in combos: # RUNNING COMBOS 1 AT A TIME TO DEBUG
             run_decoding(algo,root,task,epoch,data,sig_idx,idx,window,use_sig_elecs)
         return
 
@@ -298,6 +311,7 @@ def main():
     e, t, names = zip(*(ph.zip_epochs(ep)))
     algo = args.decode
     window = args.win or None
+    variances = args.variance
 
     try:
         idx_list = args.idx.split(' ')
@@ -308,7 +322,7 @@ def main():
 
     data, sig_idx = load_data(layout, 'zscore')
 
-    decoding_wrapper(algo, data, sig_idx, root, task, idx_list, names, window, debug=True)
+    decoding_wrapper(algo, data, sig_idx, root, task, idx_list, names, variances, window, debug=False)
 
 
 if __name__ == '__main__':
