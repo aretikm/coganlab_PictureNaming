@@ -193,7 +193,7 @@ def main():
     ## TO DO: add number of electrodes to titles of figures - use from sig_indices
     layout = get_data("PictureNaming", root=config.LAB_root)
     decode_type = 'PCA_LDA'
-    # results = load_results(layout, decode_type, 'single_cond')
+    results = load_results(layout, decode_type, 'single_cond')
     results = load_results(layout, decode_type, 'sliding_window')
     
 
