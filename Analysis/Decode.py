@@ -24,7 +24,7 @@ import decode_plotters as dp
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Decoding pipeline for PictureNaming")
-    parser.add_argument('--task', type=str, help='decoding condition as str (options: single_cond)')
+    parser.add_argument('--task', type=str, help='decoding condition as str (options: single_cond, sliding_window, shuffle)')
     parser.add_argument('--decode', type=str, help='decoding algorithm to use as str (options: PCA_LDA, TDCA_SVM)', default='PCA_LDA')
     parser.add_argument('--conds', type=int, default=0)
     parser.add_argument('--idx', type=str, help='list of space-separated strings of names of sig index dictionary keys to use to extract significant electrodes in various conditions. Check sig_indices.pkl for list of options.')
@@ -177,10 +177,10 @@ def subselect_elecs(data, sig_idx, cond, elecs):
     return X, y
 
 
-def PCA_LDA(X, y, cond, elecs, out_dir, var, window=None):
+def PCA_LDA(X, y, cond, elecs, out_dir, var, window=None, shuffle=False):
     cats, labels = classes_from_labels(y)
     decoder = Decoder(cats, explained_variance=var, n_splits=5, n_repeats=10, da_type='lda')
-    cm = decoder.cv_cm(X.swapaxes(0,1), labels, normalize='true', obs_axs=0, window=window)
+    cm = decoder.cv_cm(X.swapaxes(0,1), labels, normalize='true', obs_axs=0, window=window, shuffle=shuffle)
 
     # Save cm as a pickle
     result = {
@@ -268,7 +268,7 @@ def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond,
     
     X, y = subselect_elecs(data, sig_idx, cond, elecs)
 
-    if window is not None:
+    if task == 'sliding_window':
         cm, cats = decode(X, y, cond, elecs, out_dir, var, window=int(window))
         # plot_sliding_window(cm, X, data.labels[4], cond, elecs, var, plot_dir, int(window))
         dp.plot_window_group(results=cm,
@@ -278,9 +278,25 @@ def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond,
                              fig_title=f"{cond}_{elecs}_{int(var * 100)}.png",
                              var=var,
                              subtitle=f"Event: {cond}, Electrodes: {elecs}")
-    else:
+    elif task == 'single_cond':
         cm, cats = decode(X, y, cond, elecs, out_dir, var)
         dp.plot_cm(cm, cond, elecs, cats, var, plot_dir)
+
+    elif task == 'shuffle':
+        cm, cats = decode(X, y, cond, elecs, out_dir, var, window=int(window), shuffle=True)
+        dp.plot_window_group(results=cm,
+                             cond_elec_pairs=[(cond, elecs, elecs)],
+                             window=int(window),
+                             plot_dir=plot_dir,
+                             fig_title=f"{cond}_{elecs}_{int(var * 100)}.png",
+                             var=var,
+                             subtitle=f"Event: {cond}, Electrodes: {elecs}")
+        cm, cats = decode(X, y, cond, elecs, out_dir, var, shuffle=True)
+        dp.plot_cm(cm, cond, elecs, cats, var, plot_dir)
+
+    else:
+        raise ValueError(f"Unknown task: {task}")
+        
 
     logging.info(f"Finished decoding for {cond}")
 
