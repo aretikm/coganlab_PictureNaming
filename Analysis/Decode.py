@@ -95,7 +95,7 @@ def get_epoch_config(epoch_mode):
     elif epoch_mode == 3:
         return ('StartCue', 'Stimulus/text')
     elif epoch_mode == 4:
-        return ('Stimulus/image/ListenSpeak', 'Stimulus/text/ListenSpeak')
+        return ('Stimulus/image/ListenSpeak')
 
 
 def reformat_indices(idx_list):
@@ -326,7 +326,10 @@ def main():
     root = layout.root
     task = args.task
     ep = get_epoch_config(args.conds)
-    e, t, names = zip(*(ph.zip_epochs(ep)))
+    if len([ep]) == 1:
+        e, t, names = zip(*(ph.zip_epochs([ep])))
+    else:
+        e, t, names = zip(*(ph.zip_epochs(ep)))
     algo = args.decode
     window = args.win or None
     variances = args.variance
