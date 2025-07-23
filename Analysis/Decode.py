@@ -4,6 +4,10 @@ import argparse
 from itertools import product
 from ieeg.io import get_data
 import traceback
+try:
+    import decode_plotters as dp
+except ModuleNotFoundError:
+    pass
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Decoding pipeline for PictureNaming")
@@ -84,6 +88,8 @@ def get_epoch_config(epoch_mode):
         return tuple(e for e in ["StartCue"] + list(map("/".join, product(["Stimulus", "GoCue/ListenSpeak", "Response"], ["image", "sound", "text"]))))
     elif epoch_mode == 3:
         return ('StartCue', 'Stimulus/text')
+    elif epoch_mode == 4:
+        return ('Stimulus/image/ListenSpeak')
 
 
 def reformat_indices(idx_list):
@@ -193,7 +199,7 @@ def plot_cm(cm, selected_data, cond, elecs, cats, var, plot_dir):
     fig, ax = plt.subplots()
     disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=cats.keys())
     disp.plot(ax=ax)
-    ax.set_title(f"Condition: {cond}, Elecs: {elecs}, Number of electrodes: {selected_data.shape[0]}")
+    ax.set_title(f"Condition: {cond}, Elecs: {elecs}, Number of electrodes: {selected_data.shape[0]}, Variance Explained: {int(float(var) * 100)}%")
     var_dir = os.path.join(plot_dir, f"{int(float(var) * 100)}")
     os.makedirs(var_dir, exist_ok=True)
     fname = os.path.join(var_dir, f"{cond}-elecs_{elecs}.png")
@@ -213,7 +219,7 @@ def plot_sliding_window(cm, selected_data, time_window, cond, elecs, var, plot_d
 
     fig, ax = plt.subplots()
     ax.plot(plot_times, acc, label=cond)
-    ax.set_title(f"Condition: {cond}, Elecs: {elecs}, Number of electrodes: {selected_data.shape[0]}, Window Size: {window}")
+    ax.set_title(f"Condition: {cond}, Elecs: {elecs}, Number of electrodes: {selected_data.shape[0]},\nWindow Size: {window}, Variance Explained: {int(float(var) * 100)}%")
     ax.set_xlabel("Time (s)")
     ax.set_ylabel("Decoding Accuracy")
     ax.axvline(0, color='k', linestyle='--')
@@ -260,9 +266,10 @@ def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond,
     if window is not None:
         cm, cats = decode(X, y, cond, elecs, out_dir, var, window=int(window))
         plot_sliding_window(cm, X, data.labels[4], cond, elecs, var, plot_dir, int(window))
+        dp.plot_window_group(cm, (cond, elecs, elecs), int(window), f"{cond}_{elecs}_{int(float(var) * 100)}.png", var)
     else:
         cm, cats = decode(X, y, cond, elecs, out_dir, var)
-        plot_cm(cm, X, cond, elecs, cats, var, plot_dir)
+        dp.plot_cm(cm, cond, elecs, cats, var, plot_dir)
 
     logging.info(f"Finished decoding for {cond}")
 

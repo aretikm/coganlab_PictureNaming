@@ -58,7 +58,85 @@ def load_results(layout, algo, decode_type):
     return results
 
 
-def plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title, title=None, subtitle=None, figsize=(10, 6),
+def load_results_variance(layout, algo, decode_type):
+    ''' Loads dictionaries of results and returns as a dictionary of dictionaries (results)
+    '''
+    cm_dir = os.path.join(layout.root, 'derivatives', 'decoding', algo, decode_type, 'cm')
+    results={}
+    for fname in os.listdir(cm_dir):
+        if fname.endswith('.pkl'):
+            parts = fname.replace('.pkl', '').split('-')
+            cond_key = parts[0]   # e.g. 'stim_sound_LS'
+            elec_key = parts[1]   # e.g. 'sound_SM'
+            try:
+                variance = float(parts[2])
+            except ValueError:
+                continue
+            # print(f"Cond: {cond_key}, Elecs: {elec_key}, Variance Explained: {variance}")
+
+
+            with open(os.path.join(cm_dir, fname), 'rb') as f:
+                cm = pickle.load(f)
+
+            if cond_key not in results:
+                results[cond_key] = {}
+            if elec_key not in results[cond_key]:
+                results[cond_key][elec_key] = {}
+
+            results[cond_key][elec_key][variance] = cm['cm']
+
+    results['categories'] = cm['categories']
+    if decode_type == 'sliding_window':
+        results['window'] = cm['window']
+    return results
+
+
+def filter_sliding_window_accuracies(results_dict):
+    import numpy as np
+    for cond, elec_dict in results_dict.items():
+        if cond == 'categories' or cond == 'window':
+            continue
+        print(f"\nCondition: {cond}")
+        for elecs, var_dict in elec_dict.items():
+            print(f"  Electrodes: {elecs}")
+            max_acc = -1
+            best_var = None
+            best_cm = None
+            for var, cm_list in sorted(var_dict.items()):
+                acc_list = [np.trace(cm) / np.sum(cm) for cm in cm_list]
+                max_window_acc = max(acc_list)
+                if max_window_acc > max_acc:
+                    max_acc = max_window_acc
+                    best_var = var
+                    best_cm = cm_list
+                # print(f"    Variance {var:.2f}: Max Accuracy = {max_window_acc:.3f}")
+            results_dict[cond][elecs] = {best_var: best_cm}
+            print(f"  --> Best Variance: {best_var:.2f} with Max Accuracy = {max_acc:.3f}\n")
+
+
+def filter_single_cond_accuracies(results_dict):
+    import numpy as np
+    for cond, elec_dict in results_dict.items():
+        if cond == 'categories':
+            continue
+        print(f"\nCondition: {cond}")
+        for elecs, var_dict in elec_dict.items():
+            max_acc = -1
+            best_var = None
+            best_cm = None
+            print(f"  Electrodes: {elecs}")
+            for var, cm in sorted(var_dict.items()):
+                acc = np.trace(cm) / np.sum(cm)
+                if acc > max_acc:
+                    max_acc = acc
+                    best_var = var
+                    best_cm = cm
+                # print(f"    Variance {var:.2f}: Accuracy = {acc:.3f}")
+            results_dict[cond][elecs] = {best_var: best_cm}
+            print(f"  --> Best Variance: {best_var:.2f} with Accuracy = {max_acc:.3f}\n")
+
+
+def plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title, var=None, title=None, subtitle=None, figsize=(10, 6),
                       linewidth=3, alpha=0.2, legend_loc='upper right', col_to_use=None, ylim=(0.2, 1)):
     '''Plot decoding traces with SEM for multiple (condition, electrode) pairs.
     
@@ -91,15 +169,23 @@ def plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title, tit
     fig, ax = plt.subplots(figsize=figsize)
     
     for i, (cond_key, elec_key, color) in enumerate(cond_elec_pairs):
-        acc = [np.trace(t)/np.sum(t) for t in results[cond_key][elec_key]]
-        # sub_acc = np.stack(sub_acc, axis=0)
+        if var is None:
+            v = None
+        elif type(var) is list:
+            v = var[i]
+        else:
+            v = var
+
+        if type(results) == dict and v is not None:
+            acc = [np.trace(t)/np.sum(t) for t in results[cond_key][elec_key][v]]
+        elif type(results) == dict and v is None:
+            acc = [np.trace(t)/np.sum(t) for t in results[cond_key][elec_key]]
+        elif type(results) == np.ndarray:
+            acc = [np.trace(t)/np.sum(t) for t in results]
 
         tbounds = get_times(cond_key)
         fs = 100
 
-        # mean_acc = np.mean(sub_acc, axis=0)
-        # std_acc = np.std(sub_acc, axis=0)
-        # n_windows = mean_acc.shape[0]
         n_windows = len(acc)
         
         samples = int((tbounds[1] - tbounds[0]) * fs)
@@ -107,8 +193,10 @@ def plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title, tit
         center = start_indices + window // 2
         center = center[:n_windows]
         plot_times = tbounds[0] + center / fs
-            
-        if 'elec' in col_to_use:
+
+        if col_to_use is None:
+            label = f'Event: {cond_key}, Electrodes: {elec_key}'
+        elif 'elec' in col_to_use:
             label = f"Electrodes: {elec_key}"
         elif 'both' in col_to_use:
             label = f'Event: {cond_key}, Electrodes: {elec_key}'
@@ -119,13 +207,20 @@ def plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title, tit
     ax.axhline(0.25, color='grey', linestyle='--', linewidth=1.5)
     ax.text(x=0.94, y=0.24, s='Chance', va='center', ha='left', weight='bold', color='grey')
     ax.axvline(0, color='k', linestyle='-', linewidth=2)
-    ax.text(x=0, y=0.16, s='Stimulus\nOnset', va='center', ha='left', color='k', fontstyle='italic', fontsize=7)
+    ax.text(x=0, y=0.14, s='Stimulus\nOnset', va='center', ha='left', color='k', fontstyle='italic', fontsize=7)
     ax.set_xlabel("Time (s)")
     ax.set_ylabel("Decoding Accuracy")
     if title is None:
         title = "Decoding Accuracy"
     else:
         title = f"Decoding Accuracy | {title}"
+
+    if var is None:
+        title += f'\nWindow Size: {window}, Variance Explained: 80%'
+    elif type(var) is list:
+        title += f'\nWindow Size: {window}, using variance explained that yields max accuracies'
+    else:
+        title += f'\nWindow Size: {window}, Variance Explained: {var}%'
     ax.set_title(title, fontsize=14, weight='bold')
     if subtitle:
         ax.set_title(subtitle, fontsize=10, loc='right')
@@ -137,9 +232,36 @@ def plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title, tit
     plt.close(fig)
 
 
-def run_pairs(layout, results, decode_type, post_fix = '', window=10):
-    plot_dir = os.path.join(layout.root, 'derivatives', 'decoding', decode_type, 'group')
+def plot_cm(cm, cond, elecs, cats, var, plot_dir):
+    from sklearn.metrics import ConfusionMatrixDisplay
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots()
+    try:
+        disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=cats.keys())
+    except AttributeError:
+        disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=cats)
+    disp.plot(ax=ax)
+    ax.set_title(f"Condition: {cond}, Elecs: {elecs}, Variance Explained: {var}%")
+    var_dir = os.path.join(plot_dir, f"{var}")
+    os.makedirs(var_dir, exist_ok=True)
+    fname = os.path.join(var_dir, f"{cond}-elecs_{elecs}.png")
+    fig.savefig(fname, dpi=300, bbox_inches='tight')
+    
+    plt.close(fig)
+
+
+def run_pairs(layout, results, algo, post_fix = '', window=10):
+    plot_dir = os.path.join(layout.root, 'derivatives', 'decoding', algo, 'group')
     os.makedirs(plot_dir, exist_ok=True)
+
+    cond_elec_pairs = [
+        ('stim_sound'+ post_fix, 'stim_sound'+ post_fix, 'sound'),
+        ('stim_image'+ post_fix, 'stim_image'+ post_fix, 'image'),
+        ('stim_text'+ post_fix, 'stim_text'+ post_fix, 'text')
+    ]
+    plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_AIT.png', col_to_use='both')
+
+
     cond_elec_pairs = [
         ('stim_sound' + post_fix, 'stim_sound'+ post_fix, 'stim'),
         ('stim_sound'+ post_fix, 'sound_SM_AIT', 'SM'),
@@ -179,23 +301,65 @@ def run_pairs(layout, results, decode_type, post_fix = '', window=10):
     ]
     plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_text-SM.png', title='Event: stim_text_LS', col_to_use='elec')
 
-    cond_elec_pairs = [
-        ('stim_sound'+ post_fix, 'stim_sound'+ post_fix, 'sound'),
-        ('stim_image'+ post_fix, 'stim_image'+ post_fix, 'image'),
-        ('stim_text'+ post_fix, 'stim_text'+ post_fix, 'text')
-    ]
-    plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_AIT.png', col_to_use='both')
-    
 
+def plot_best_variances_sliding_window(layout, results, algo, post_fix = '', window=10):
+    plot_dir = os.path.join(layout.root, 'derivatives', 'decoding', algo, 'sliding_window', 'best_variances')
+    os.makedirs(plot_dir, exist_ok=True)
+
+    sound = int(list(results['stim_sound_LS']['stim_sound_LS'].keys())[0])
+    plot_window_group(results, [('stim_sound_LS', 'stim_sound_LS', 'sound')], window, plot_dir, fig_title=f'stim_sound_LS-{var}.png', var=var)
+
+    image = int(list(results['stim_image_LS']['stim_image_LS'].keys())[0])
+    plot_window_group(results, [('stim_image_LS', 'stim_image_LS', 'image')], window, plot_dir, fig_title=f'stim_image_LS-{var}.png', var=var)
+
+    text = int(list(results['stim_text_LS']['stim_text_LS'].keys())[0])
+    plot_window_group(results, [('stim_text_LS', 'stim_text_LS', 'text')], window, plot_dir, fig_title=f'stim_text_LS-{var}.png', var=var)
+
+    combos = [
+        ('stim_sound_LS', 'stim_sound_LS', 'sound'),
+        ('stim_image_LS', 'stim_image_LS', 'image'),
+        ('stim_text_LS', 'stim_text_LS', 'text')
+    ]
+    var = [sound, image, text]
+    plot_dir = os.path.join(layout.root, 'derivatives', 'decoding', algo, 'group')
+    os.makedirs(plot_dir, exist_ok=True)
+    plot_window_group(results, combos, window, plot_dir, fig_title=f'stim_AIT-best_var.png', var=var, col_to_use='both')
+ 
+
+def plot_best_variances_single_cond(layout, results, algo):
+    plot_dir = os.path.join(layout.root, 'derivatives', 'decoding', algo, 'single_cond', 'best_variances')
+    os.makedirs(plot_dir, exist_ok=True)
+    for cond_key in results.keys():
+        if cond_key =='categories':
+            continue
+        for elec_key in results[cond_key].keys():
+            var = int(list(results[cond_key][elec_key].keys())[0])
+            cm = results[cond_key][elec_key][var]
+            plot_cm(cm, cond_key, elec_key, results['categories'], var, plot_dir)
+            
 
 
 def main():
     ## TO DO: add number of electrodes to titles of figures - use from sig_indices
     layout = get_data("PictureNaming", root=config.LAB_root)
-    decode_type = 'PCA_LDA'
-    results = load_results(layout, decode_type, 'single_cond')
-    results = load_results(layout, decode_type, 'sliding_window')
     
+    algo = 'PCA_LDA'
+    
+    results = load_results_variance(layout, algo, 'single_cond')
+    filter_single_cond_accuracies(results)
+
+    results = load_results(layout, algo, 'sliding_window')
+    run_pairs(layout, results, algo, post_fix = '_LS', window=10)
+
+    results = load_results_variance(layout, algo, 'single_cond')
+    filter_single_cond_accuracies(results)
+
+    results = load_results_variance(layout, algo, 'sliding_window')
+    filter_sliding_window_accuracies(results)
+    
+    results = load_results_variance(layout, algo, 'sliding_window')
+    filter_sliding_window_accuracies(results)
+    results = load_results(layout, algo, 'single_cond')
 
 
 if __name__ == '__main__':
