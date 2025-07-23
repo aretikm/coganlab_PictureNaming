@@ -95,7 +95,7 @@ def get_epoch_config(epoch_mode):
     elif epoch_mode == 3:
         return ('StartCue', 'Stimulus/text')
     elif epoch_mode == 4:
-        return ('Stimulus/sound/ListenSpeak')
+        return ('Stimulus/image/ListenSpeak')
 
 
 def get_times(name):
@@ -187,8 +187,10 @@ def PCA_LDA(X, y, cond, elecs, out_dir, var, window=None, shuffle=False):
     if 'sliding_window' in out_dir:
         result["window"] = window
 
+    o_path = os.path.join(out_dir, 'cm')
+    os.makedirs(o_path, exist_ok=True)
     
-    with open(os.path.join(out_dir, 'cm', f"{cond}-{elecs}-{int(var*100)}-cm.pkl"), "wb") as f:
+    with open(os.path.join(o_path, f"{cond}-{elecs}-{int(var*100)}-cm.pkl"), "wb") as f:
         pickle.dump(result, f)
     
     return cm, cats
@@ -234,11 +236,15 @@ def plot_sliding_window(cm, selected_data, time_window, cond, elecs, var, plot_d
 def shuffle_wrapper(X, y, decode, cond, elecs, out_dir, var, window, shuffle=True):
     '''Runs sliding window and single cond with shuffled labels
     '''
+    print('Running single_cond {cond}, {elec}')
     fig_dir = os.path.join(out_dir, 'single_cond')
+    os.makedirs(fig_dir, exist_ok=True)
     cm, cats = decode(X, y, cond, elecs, fig_dir, var, shuffle=True)
     dp.plot_cm(cm, cond, elecs, cats, var, fig_dir)
 
+    print('Running sliding_window {cond}, {elec}')
     fig_dir = os.path.join(out_dir, 'sliding_window')
+    os.makedirs(fig_dir, exist_ok=True)
     cm, cats = decode(X, y, cond, elecs, fig_dir, var, window=int(window), shuffle=True)
     dp.plot_window_group(results=cm,
                             cond_elec_pairs=[(cond, elecs, elecs)],
