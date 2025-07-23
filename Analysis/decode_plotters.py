@@ -252,6 +252,9 @@ def plot_cm(cm, cond, elecs, cats, var, plot_dir):
     from sklearn.metrics import ConfusionMatrixDisplay
     import matplotlib.pyplot as plt
     fig, ax = plt.subplots()
+    if var < 1:
+        var = int(var * 100)
+        
     try:
         disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=cats.keys())
     except AttributeError:

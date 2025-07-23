@@ -170,7 +170,7 @@ def subselect_elecs(data, sig_idx, cond, elecs):
     return X, y
 
 
-def PCA_LDA(X, y, cond, elecs, out_dir, var, window, shuffle=False):
+def PCA_LDA(X, y, cond, elecs, out_dir, var, window=None, shuffle=False):
     cats, labels = classes_from_labels(y)
     decoder = Decoder(cats, explained_variance=var, n_splits=5, n_repeats=10, da_type='lda')
     cm = decoder.cv_cm(X.swapaxes(0,1), labels, normalize='true', obs_axs=0, window=window, shuffle=shuffle)
@@ -188,7 +188,7 @@ def PCA_LDA(X, y, cond, elecs, out_dir, var, window, shuffle=False):
         result["window"] = window
 
     
-    with open(os.path.join(out_dir, 'cm', f"{cond}-{elecs}-{str(float(var)*100)}-cm.pkl"), "wb") as f:
+    with open(os.path.join(out_dir, 'cm', f"{cond}-{elecs}-{int(var*100)}-cm.pkl"), "wb") as f:
         pickle.dump(result, f)
     
     return cm, cats
@@ -229,6 +229,27 @@ def plot_sliding_window(cm, selected_data, time_window, cond, elecs, var, plot_d
     os.makedirs(var_dir, exist_ok=True)
     fig.savefig(os.path.join(var_dir, f"{cond}_{elecs}.png"), bbox_inches='tight')
     plt.close(fig)
+
+
+def shuffle_wrapper(X, y, decode, cond, elecs, out_dir, var, window, shuffle=True):
+    '''Runs sliding window and single cond with shuffled labels
+    '''
+    fig_dir = os.path.join(out_dir, 'single_cond')
+    cm, cats = decode(X, y, cond, elecs, fig_dir, var, shuffle=True)
+    dp.plot_cm(cm, cond, elecs, cats, var, fig_dir)
+
+    fig_dir = os.path.join(out_dir, 'sliding_window')
+    cm, cats = decode(X, y, cond, elecs, fig_dir, var, window=int(window), shuffle=True)
+    dp.plot_window_group(results=cm,
+                            cond_elec_pairs=[(cond, elecs, elecs)],
+                            window=int(window),
+                            plot_dir=fig_dir,
+                            fig_title=f"{cond}_{elecs}_{int(var * 100)}.png",
+                            var=var,
+                            subtitle=f"Event: {cond}, Electrodes: {elecs}")
+    
+    
+
 
 
 def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond, var, window, use_sig_elecs=True):
@@ -276,17 +297,7 @@ def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond,
         dp.plot_cm(cm, cond, elecs, cats, var, plot_dir)
 
     elif task == 'shuffle':
-        cm, cats = decode(X, y, cond, elecs, out_dir, var, window=int(window), shuffle=True)
-        dp.plot_window_group(results=cm,
-                             cond_elec_pairs=[(cond, elecs, elecs)],
-                             window=int(window),
-                             plot_dir=plot_dir,
-                             fig_title=f"{cond}_{elecs}_{int(var * 100)}.png",
-                             var=var,
-                             subtitle=f"Event: {cond}, Electrodes: {elecs}")
-        cm, cats = decode(X, y, cond, elecs, out_dir, var, shuffle=True)
-        dp.plot_cm(cm, cond, elecs, cats, var, plot_dir)
-
+        shuffle_wrapper(X, y, decode, cond, elecs, out_dir, var, window)
     else:
         raise ValueError(f"Unknown task: {task}")
         
@@ -301,7 +312,7 @@ def decoding_wrapper(algo, data, sig_idx, root, task, idx_list, epochs, variance
 
     combos = list(itertools.product(epochs, idx_list))
     combos = [(e, None if i == 'None' else i) for e, i in combos]
-    
+
     if len(variances) > 1: # RUN VARIANCE TESTING
         print(f'Running variance testing on {variances}')
         combs = (('stim_sound_LS', 'stim_sound_LS'), ('stim_image_LS', 'stim_image_LS'), ('stim_text_LS', 'stim_text_LS'))
