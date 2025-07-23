@@ -215,22 +215,33 @@ def plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title, var
     else:
         title = f"Decoding Accuracy | {title}"
 
+    # if var is None:
+    #     title += f'\nWindow Size: {window}, Variance Explained: 80%'
+    # elif type(var) is list:
+    #     title += f'\nWindow Size: {window}, using variance explained that yields max accuracies'
+    # else:
+    #     title += f'\nWindow Size: {window}, Variance Explained: {var}%'
+
     if var is None:
-        title += f'\nWindow Size: {window}, Variance Explained: 80%'
+        win_title = f'Window Size: {window}, Variance Explained: 80%'
     elif type(var) is list:
-        title += f'\nWindow Size: {window}, using variance explained that yields max accuracies'
+        win_title = f'Window Size: {window}, using variance explained that yields max accuracies'
     else:
-        title += f'\nWindow Size: {window}, Variance Explained: {var}%'
+        win_title = f'Window Size: {window}, Variance Explained: {var}%'
+
     ax.set_title(title, fontsize=14, weight='bold')
+    ax.set_title(win_title, fontsize=10, weight='bold', loc='left')
     if subtitle:
         ax.set_title(subtitle, fontsize=10, loc='right')
     ax.legend(loc=legend_loc)
     ax.set_ylim(ylim)
     ax.grid(True)
     plt.tight_layout()
-    fig_path = os.path.join(plot_dir, fig_title)
-    print(f"Printing to {fig_path}")
-    fig.savefig(fig_path, bbox_inches='tight')
+
+    var_dir = os.path.join(plot_dir, f"{var}")
+    os.makedirs(var_dir, exist_ok=True)
+    
+    fig.savefig(os.path.join(var_dir, fig_title), bbox_inches='tight')
     plt.close(fig)
 
 
