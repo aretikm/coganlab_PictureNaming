@@ -299,6 +299,9 @@ def decoding_wrapper(algo, data, sig_idx, root, task, idx_list, epochs, variance
     from tqdm import tqdm
     import itertools
 
+    combos = list(itertools.product(epochs, idx_list))
+    combos = [(e, None if i == 'None' else i) for e, i in combos]
+    
     if len(variances) > 1: # RUN VARIANCE TESTING
         print(f'Running variance testing on {variances}')
         combs = (('stim_sound_LS', 'stim_sound_LS'), ('stim_image_LS', 'stim_image_LS'), ('stim_text_LS', 'stim_text_LS'))
@@ -308,7 +311,7 @@ def decoding_wrapper(algo, data, sig_idx, root, task, idx_list, epochs, variance
             for (epoch, idx), var in tqdm(combos, desc="Decoding variance pairs")
         )   
 
-    combos = list(itertools.product(epochs, idx_list))
+    
     logging.info(f"Running combinations: {combos}")
     if debug:
         for epoch, idx in combos: # RUNNING COMBOS 1 AT A TIME TO DEBUG
