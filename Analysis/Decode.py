@@ -19,10 +19,8 @@ analysis = os.path.join(directory, 'Analysis')
 sys.path.append(utils)
 sys.path.append(analysis)
 
-try:
-    import decode_plotters as dp
-except ModuleNotFoundError:
-    pass
+import decode_plotters as dp
+
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Decoding pipeline for PictureNaming")
