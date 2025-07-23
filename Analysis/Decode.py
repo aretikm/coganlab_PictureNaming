@@ -236,13 +236,13 @@ def plot_sliding_window(cm, selected_data, time_window, cond, elecs, var, plot_d
 def shuffle_wrapper(X, y, decode, cond, elecs, out_dir, var, window, shuffle=True):
     '''Runs sliding window and single cond with shuffled labels
     '''
-    print('Running single_cond {cond}, {elec}')
+    print(f'Running single_cond {cond}, {elec}')
     fig_dir = os.path.join(out_dir, 'single_cond')
     os.makedirs(fig_dir, exist_ok=True)
     cm, cats = decode(X, y, cond, elecs, fig_dir, var, shuffle=True)
     dp.plot_cm(cm, cond, elecs, cats, var, fig_dir)
 
-    print('Running sliding_window {cond}, {elec}')
+    print(f'Running sliding_window {cond}, {elec}')
     fig_dir = os.path.join(out_dir, 'sliding_window')
     os.makedirs(fig_dir, exist_ok=True)
     cm, cats = decode(X, y, cond, elecs, fig_dir, var, window=int(window), shuffle=True)
