@@ -4,6 +4,21 @@ import argparse
 from itertools import product
 from ieeg.io import get_data
 import traceback
+
+from sys import platform
+import sys
+if platform == 'linux':
+    directory ='/hpc/home/akm87/scripts/coganlab_PictureNaming'
+elif platform == 'darwin':
+    directory = '/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming'
+else:
+    directory ='C:\\Users\\akm87.DHE\\Documents\\github\\coganlab_PictureNaming'
+
+utils = os.path.join(directory, 'Preprocessing', 'utils')
+analysis = os.path.join(directory, 'Analysis')
+sys.path.append(utils)
+sys.path.append(analysis)
+
 try:
     import decode_plotters as dp
 except ModuleNotFoundError:
@@ -36,15 +51,7 @@ def setup_logging(debug=False):
     logging.getLogger().addHandler(file_handler)
     logging.getLogger().setLevel(lev)
 
-from sys import platform
-import sys
-if platform == 'linux':
-    directory ='/hpc/home/akm87/scripts/coganlab_PictureNaming/Preprocessing/utils/'
-elif platform == 'darwin':
-    directory = '/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming/Preprocessing/utils/'
-else:
-    directory ='C:\\Users\\akm87.DHE\\Documents\\github\\coganlab_PictureNaming\\Preprocessing\\utils\\'
-sys.path.append(directory)
+
 
 import group as group
 import config as config
@@ -243,7 +250,6 @@ def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond,
         raise NotImplementedError("TDCA_SVM decoder not implemented yet.")
     else:
         raise ValueError(f"Unknown decoder: {decode_method}")
-
     out_dir = os.path.join(root, "derivatives", "decoding", decode_method, task)
     cm_dir = os.path.join(out_dir, 'cm')
     plot_dir = out_dir
@@ -301,10 +307,9 @@ def decoding_wrapper(algo, data, sig_idx, root, task, idx_list, epochs, variance
             run_decoding(algo,root,task,epoch,data,sig_idx,idx,window,use_sig_elecs)
         return
 
-
     # Parallel decoding across all epoch × condition combinations
     Parallel(n_jobs=-1)(
-        delayed(run_decoding)(algo,root,task,epoch,data,sig_idx,idx,window,use_sig_elecs)
+        delayed(run_decoding)(algo,root,task,epoch,data,sig_idx,idx,variances[0],window,use_sig_elecs)
         for epoch, idx in tqdm(combos, desc="Decoding epoch-idx pairs")
     )
 
