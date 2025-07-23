@@ -228,7 +228,9 @@ def plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title, var
     ax.set_ylim(ylim)
     ax.grid(True)
     plt.tight_layout()
-    fig.savefig(os.path.join(plot_dir, fig_title), bbox_inches='tight')
+    fig_path = os.path.join(plot_dir, fig_title)
+    print(f"Printing to {fig_path}")
+    fig.savefig(fig_path, bbox_inches='tight')
     plt.close(fig)
 
 

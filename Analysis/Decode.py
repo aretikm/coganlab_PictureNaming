@@ -30,6 +30,7 @@ def parse_args():
     parser.add_argument('--idx', type=str, help='list of space-separated strings of names of sig index dictionary keys to use to extract significant electrodes in various conditions. Check sig_indices.pkl for list of options.')
     parser.add_argument('--win', type=str, default=None)
     parser.add_argument('--variance', type=float, nargs='+', help='explained variance values to try (e.g. --variance 0.6 0.7 0.8)', default=[0.80])
+    parser.add_argument('--debug', type=bool, default=False)
     return parser.parse_args()
 
 
@@ -94,7 +95,7 @@ def get_epoch_config(epoch_mode):
     elif epoch_mode == 3:
         return ('StartCue', 'Stimulus/text')
     elif epoch_mode == 4:
-        return ('Stimulus/image/ListenSpeak')
+        return ('Stimulus/image/ListenSpeak', 'Stimulus/text/ListenSpeak')
 
 
 def reformat_indices(idx_list):
@@ -269,8 +270,14 @@ def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond,
 
     if window is not None:
         cm, cats = decode(X, y, cond, elecs, out_dir, var, window=int(window))
-        plot_sliding_window(cm, X, data.labels[4], cond, elecs, var, plot_dir, int(window))
-        dp.plot_window_group(cm, (cond, elecs, elecs), int(window), f"{cond}_{elecs}_{int(float(var) * 100)}.png", var)
+        # plot_sliding_window(cm, X, data.labels[4], cond, elecs, var, plot_dir, int(window))
+        dp.plot_window_group(results=cm,
+                             cond_elec_pairs=[(cond, elecs, elecs)],
+                             window=int(window),
+                             plot_dir=plot_dir,
+                             fig_title=f"{cond}_{elecs}_{int(var * 100)}.png",
+                             var=var,
+                             subtitle=f"Event: {cond}, Electrodes: {elecs}")
     else:
         cm, cats = decode(X, y, cond, elecs, out_dir, var)
         dp.plot_cm(cm, cond, elecs, cats, var, plot_dir)
@@ -302,7 +309,7 @@ def decoding_wrapper(algo, data, sig_idx, root, task, idx_list, epochs, variance
     logging.info(f"Running combinations: {combos}")
     if debug:
         for epoch, idx in combos: # RUNNING COMBOS 1 AT A TIME TO DEBUG
-            run_decoding(algo,root,task,epoch,data,sig_idx,idx,window,use_sig_elecs)
+            run_decoding(algo,root,task,epoch,data,sig_idx,idx,variances[0],window,use_sig_elecs)
         return
 
     # Parallel decoding across all epoch × condition combinations
@@ -323,7 +330,7 @@ def main():
     algo = args.decode
     window = args.win or None
     variances = args.variance
-    print(variances)
+    debug = args.debug
     try:
         idx_list = args.idx.split(' ')
     except AttributeError:
@@ -333,7 +340,7 @@ def main():
 
     data, sig_idx = load_data(layout, 'zscore')
 
-    decoding_wrapper(algo, data, sig_idx, root, task, idx_list, names, variances, window, debug=False)
+    decoding_wrapper(algo, data, sig_idx, root, task, idx_list, names, variances, window, debug=debug)
 
 
 if __name__ == '__main__':
