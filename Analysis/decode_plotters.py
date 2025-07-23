@@ -167,6 +167,9 @@ def plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title, var
     from Decode import get_times
     from group import get_color
     fig, ax = plt.subplots(figsize=figsize)
+
+    if var < 1:
+        var = int(var * 100)
     
     for i, (cond_key, elec_key, color) in enumerate(cond_elec_pairs):
         if var is None:
@@ -230,7 +233,7 @@ def plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title, var
         win_title = f'Window Size: {window}, Variance Explained: {var}%'
 
     ax.set_title(title, fontsize=14, weight='bold')
-    ax.set_title(win_title, fontsize=10, weight='bold', loc='left')
+    ax.set_title(win_title, fontsize=10, loc='left')
     if subtitle:
         ax.set_title(subtitle, fontsize=10, loc='right')
     ax.legend(loc=legend_loc)
@@ -357,15 +360,15 @@ def main():
     layout = get_data("PictureNaming", root=config.LAB_root)
     
     algo = 'PCA_LDA'
+
+    results = load_results_variance(layout, algo, 'sliding_window')
+    filter_sliding_window_accuracies(results)
     
     results = load_results_variance(layout, algo, 'single_cond')
     filter_single_cond_accuracies(results)
 
     results = load_results(layout, algo, 'sliding_window')
     run_pairs(layout, results, algo, post_fix = '_LS', window=10)
-
-    results = load_results_variance(layout, algo, 'single_cond')
-    filter_single_cond_accuracies(results)
 
     results = load_results_variance(layout, algo, 'sliding_window')
     filter_sliding_window_accuracies(results)
