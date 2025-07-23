@@ -95,7 +95,7 @@ def get_epoch_config(epoch_mode):
     elif epoch_mode == 3:
         return ('StartCue', 'Stimulus/text')
     elif epoch_mode == 4:
-        return ('Stimulus/image/ListenSpeak')
+        return ('Stimulus/text/ListenSpeak')
 
 
 def reformat_indices(idx_list):
