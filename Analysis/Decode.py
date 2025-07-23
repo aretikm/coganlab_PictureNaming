@@ -27,8 +27,8 @@ def parse_args():
     parser.add_argument('--task', type=str, help='decoding condition as str (options: single_cond, sliding_window, shuffle)')
     parser.add_argument('--decode', type=str, help='decoding algorithm to use as str (options: PCA_LDA, TDCA_SVM)', default='PCA_LDA')
     parser.add_argument('--conds', type=int, default=0)
-    parser.add_argument('--idx', type=str, help='list of space-separated strings of names of sig index dictionary keys to use to extract significant electrodes in various conditions. Check sig_indices.pkl for list of options.')
-    parser.add_argument('--win', type=str, default=None)
+    parser.add_argument('--idx', type=str, nargs='+', help='names of sig index dictionary keys to use to extract significant electrodes in various conditions. Check sig_indices.pkl for list of options.')
+    parser.add_argument('--win', type=int, default=10)
     parser.add_argument('--variance', type=float, nargs='+', help='explained variance values to try (e.g. --variance 0.6 0.7 0.8)', default=[0.80])
     parser.add_argument('--debug', type=bool, default=False)
     return parser.parse_args()
@@ -95,14 +95,7 @@ def get_epoch_config(epoch_mode):
     elif epoch_mode == 3:
         return ('StartCue', 'Stimulus/text')
     elif epoch_mode == 4:
-        return ('Stimulus/text/ListenSpeak')
-
-
-def reformat_indices(idx_list):
-    for i, val in enumerate(list(idx_list)):
-        if val == 'None':
-            idx_list[i] = None
-    return idx_list
+        return ('Stimulus/sound/ListenSpeak')
 
 
 def get_times(name):
@@ -177,7 +170,7 @@ def subselect_elecs(data, sig_idx, cond, elecs):
     return X, y
 
 
-def PCA_LDA(X, y, cond, elecs, out_dir, var, window=None, shuffle=False):
+def PCA_LDA(X, y, cond, elecs, out_dir, var, window, shuffle=False):
     cats, labels = classes_from_labels(y)
     decoder = Decoder(cats, explained_variance=var, n_splits=5, n_repeats=10, da_type='lda')
     cm = decoder.cv_cm(X.swapaxes(0,1), labels, normalize='true', obs_axs=0, window=window, shuffle=shuffle)
@@ -191,7 +184,7 @@ def PCA_LDA(X, y, cond, elecs, out_dir, var, window=None, shuffle=False):
         "variance_explained": var,
         "cm": cm
     }
-    if window is not None:
+    if 'sliding_window' in out_dir:
         result["window"] = window
 
     
@@ -238,7 +231,7 @@ def plot_sliding_window(cm, selected_data, time_window, cond, elecs, var, plot_d
     plt.close(fig)
 
 
-def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond, var, window=None, use_sig_elecs=True):
+def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond, var, window, use_sig_elecs=True):
     '''
     Decode a single condition for a single condition.
     '''
@@ -315,12 +308,6 @@ def decoding_wrapper(algo, data, sig_idx, root, task, idx_list, epochs, variance
             for (epoch, idx), var in tqdm(combos, desc="Decoding variance pairs")
         )   
 
-    if idx_list is None or idx_list == 'None' or idx_list == [None]: # RUNNING ONLY NONE
-        # Decode every condition in every epoch
-        for ep in tqdm(epochs, desc="Decoding all"):
-            run_decoding(algo, root, task, ep, data, sig_idx, None, window, use_sig_elecs)
-        return
-
     combos = list(itertools.product(epochs, idx_list))
     logging.info(f"Running combinations: {combos}")
     if debug:
@@ -350,12 +337,7 @@ def main():
     window = args.win or None
     variances = args.variance
     debug = args.debug
-    try:
-        idx_list = args.idx.split(' ')
-    except AttributeError:
-        idx_list = [str(args.idx)]
-
-    idx_list = reformat_indices(idx_list)
+    idx_list = args.idx
 
     data, sig_idx = load_data(layout, 'zscore')
 
