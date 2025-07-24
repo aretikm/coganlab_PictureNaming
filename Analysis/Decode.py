@@ -255,16 +255,16 @@ def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond,
 
     if task == 'sliding_window':
         cm, cats = decode(X, y, cond, elecs, out_dir, var, window=int(window))
-        dp.plot_window_group(results=cm,
-                             cond_elec_pairs=[(cond, elecs, elecs)],
-                             window=int(window),
-                             plot_dir=plot_dir,
-                             fig_title=f"{cond}_{elecs}_{int(var * 100)}.png",
-                             var=var,
-                             subtitle=f"Event: {cond}, Electrodes: {elecs}")
+        # dp.plot_window_group(results=cm,
+        #                      cond_elec_pairs=[(cond, elecs, elecs)],
+        #                      window=int(window),
+        #                      plot_dir=plot_dir,
+        #                      fig_title=f"{cond}_{elecs}_{int(var * 100)}.png",
+        #                      var=var,
+        #                      subtitle=f"Event: {cond}, Electrodes: {elecs}")
     elif task == 'single_cond':
         cm, cats = decode(X, y, cond, elecs, out_dir, var)
-        dp.plot_cm(cm, cond, elecs, cats, var, plot_dir)
+        # dp.plot_cm(cm, cond, elecs, cats, var, plot_dir)
 
     elif task == 'shuffle':
         shuffle_wrapper(X, y, decode, cond, elecs, out_dir, var, window)
