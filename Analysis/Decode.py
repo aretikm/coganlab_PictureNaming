@@ -288,7 +288,7 @@ def decoding_wrapper(algo, data, sig_idx, root, task, idx_list, epochs, variance
     import itertools
 
     if 'all' in idx_list:
-        combos = get_tuples_to_decode()
+        combos, bv = get_tuples_to_decode()
     else:
         combos = list(itertools.product(epochs, idx_list, [variances[0]]))
         combos = [(e, None if i == 'None' else i, v) for e, i, v in combos]
