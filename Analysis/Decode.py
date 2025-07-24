@@ -111,13 +111,10 @@ def get_tuples_to_decode(percent=False, single_cond=False):
     best_vars = [int(v * 100) for v in best_vars] if percent else best_vars
 
     combos = []
-    # combos += list(itertools.product(['stim_sound_LS'], ['stim_sound_LS', 'sound_SM', 'sound_SM_AIT', 'SM_common_AIT'], [best_vars[0]]))
-    # combos += list(itertools.product(['stim_image_LS'], ['stim_image_LS', 'image_SM', 'image_SM_AIT', 'SM_common_AIT'], [best_vars[1]]))
-    # combos += list(itertools.product(['stim_text_LS'], ['stim_text_LS', 'text_SM', 'text_SM_AIT', 'SM_common_AIT'], [best_vars[2]]))
+    combos += list(itertools.product(['stim_sound_LS'], ['sensory_sound', 'stim_sound_LS', 'sound_SM', 'sound_SM_AIT', 'SM_common_AIT'], [best_vars[0]]))
+    combos += list(itertools.product(['stim_image_LS'], ['sensory_image', 'stim_image_LS', 'image_SM', 'image_SM_AIT', 'SM_common_AIT'], [best_vars[1]]))
+    combos += list(itertools.product(['stim_text_LS'], ['sensory_text', 'stim_text_LS', 'text_SM', 'text_SM_AIT', 'SM_common_AIT'], [best_vars[2]]))
 
-    combos += list(itertools.product(['stim_sound_LS'], ['sensory_sound'], [best_vars[0]]))
-    combos += list(itertools.product(['stim_image_LS'], ['sensory_image'], [best_vars[1]]))
-    combos += list(itertools.product(['stim_text_LS'], ['sensory_text'], [best_vars[2]]))
     return combos, best_vars
 
 
