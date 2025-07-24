@@ -3,7 +3,7 @@ import os
 def setup_logging(debug):
     logs_dir = os.path.join(os.path.dirname(__file__), "logs")
     os.makedirs(logs_dir, exist_ok=True)
-    log_path = os.path.join(logs_dir, "pca_lda_decoding.log")
+    log_path = os.path.join(logs_dir, "decoding.log")
     lev = logging.DEBUG if debug else logging.INFO
     # Remove all handlers associated with the root logger object
     for handler in logging.root.handlers[:]:
@@ -111,7 +111,7 @@ def filter_sliding_window_accuracies(results_dict):
                     best_cm = cm_list
                 # print(f"    Variance {var:.2f}: Max Accuracy = {max_window_acc:.3f}")
             results_dict[cond][elecs] = {best_var: best_cm}
-            print(f"  --> Best Variance: {best_var:.2f} with Max Accuracy = {max_acc:.3f}\n")
+            logging.info(f"  --> Best Variance: {best_var:.2f} with Max Accuracy = {max_acc:.3f}\n")
 
 
 def filter_single_cond_accuracies(results_dict):

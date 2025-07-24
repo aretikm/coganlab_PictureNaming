@@ -459,9 +459,8 @@ if __name__ == "__main__":
     import config as config
     layout = get_data("PictureNaming", root=config.LAB_root)
     sub='D0077'
-    ep = ('Stimulus/text', 'Stimulus/image', 'Stimulus/sound')
+    ep = ('Stimulus/text/ListenSpeak', 'Stimulus/image/ListenSpeak', 'Stimulus/sound/ListenSpeak')
     epochs, t, names = zip(*(zip_epochs(ep)))
     good = load_data_wrapper(layout, sub, deriv="clean", car=False, mark_chans=False)
-    out = extract_gamma(good, epochs, sub)
 
     
