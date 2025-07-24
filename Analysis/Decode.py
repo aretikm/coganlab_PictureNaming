@@ -111,9 +111,13 @@ def get_tuples_to_decode(percent=False, single_cond=False):
     best_vars = [int(v * 100) for v in best_vars] if percent else best_vars
 
     combos = []
-    combos += list(itertools.product(['stim_sound_LS'], ['stim_sound_LS', 'sound_SM', 'sound_SM_AIT', 'SM_common_AIT'], [best_vars[0]]))
-    combos += list(itertools.product(['stim_image_LS'], ['stim_image_LS', 'image_SM', 'image_SM_AIT', 'SM_common_AIT'], [best_vars[1]]))
-    combos += list(itertools.product(['stim_text_LS'], ['stim_text_LS', 'text_SM', 'text_SM_AIT', 'SM_common_AIT'], [best_vars[2]]))
+    # combos += list(itertools.product(['stim_sound_LS'], ['stim_sound_LS', 'sound_SM', 'sound_SM_AIT', 'SM_common_AIT'], [best_vars[0]]))
+    # combos += list(itertools.product(['stim_image_LS'], ['stim_image_LS', 'image_SM', 'image_SM_AIT', 'SM_common_AIT'], [best_vars[1]]))
+    # combos += list(itertools.product(['stim_text_LS'], ['stim_text_LS', 'text_SM', 'text_SM_AIT', 'SM_common_AIT'], [best_vars[2]]))
+
+    combos += list(itertools.product(['stim_sound_LS'], ['sensory_sound'], [best_vars[0]]))
+    combos += list(itertools.product(['stim_image_LS'], ['sensory_image'], [best_vars[1]]))
+    combos += list(itertools.product(['stim_text_LS'], ['sensory_text'], [best_vars[2]]))
     return combos, best_vars
 
 
@@ -295,7 +299,7 @@ def decoding_wrapper(algo, data, sig_idx, root, task, idx_list, epochs, variance
     else:
         single_cond=False
 
-    if 'all' in idx_list:
+    if 'custom' in idx_list:
         combos, bv = get_tuples_to_decode(single_cond=single_cond)
     else:
         combos = list(itertools.product(epochs, idx_list, [variances[0]]))
