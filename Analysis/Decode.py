@@ -97,14 +97,17 @@ def get_epoch_config(epoch_mode):
         return ('Stimulus/image/ListenSpeak')
     
 
-def get_tuples_to_decode():
+def get_tuples_to_decode(percent=False):
     '''Returns all defaults to run decoding on
     '''
     import itertools
+    best_vars = [0.6, 0.7, 0.9] # ORDER: sound, image, text
+    best_vars = [int(v * 100) for v in best_vars] if percent else best_vars
+
     combos = []
-    combos += list(itertools.product(['stim_sound_LS'], ['stim_sound_LS', 'sound_SM', 'sound_SM_AIT', 'SM_common_AIT'], [0.6]))
-    combos += list(itertools.product(['stim_image_LS'], ['stim_image_LS', 'image_SM', 'image_SM_AIT', 'SM_common_AIT'], [0.7]))
-    combos += list(itertools.product(['stim_text_LS'], ['stim_text_LS', 'text_SM', 'text_SM_AIT', 'SM_common_AIT'], [0.9]))
+    combos += list(itertools.product(['stim_sound_LS'], ['stim_sound_LS', 'sound_SM', 'sound_SM_AIT', 'SM_common_AIT'], [best_vars[0]]))
+    combos += list(itertools.product(['stim_image_LS'], ['stim_image_LS', 'image_SM', 'image_SM_AIT', 'SM_common_AIT'], [best_vars[1]]))
+    combos += list(itertools.product(['stim_text_LS'], ['stim_text_LS', 'text_SM', 'text_SM_AIT', 'SM_common_AIT'], [best_vars[2]]))
     return combos
 
 

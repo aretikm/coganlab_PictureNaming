@@ -1,34 +1,31 @@
 import os
-import mne
 import numpy as np
 import logging
-from ieeg.calc import stats, scaling 
+from ieeg.calc import stats
 from decode_plotters import *
+from Decode import *
+from einops import rearrange
 from joblib import Parallel, delayed
+from tqdm import tqdm
 
 
+debug = 1
 layout = get_data("PictureNaming", root=config.LAB_root)
     
 algo = 'PCA_LDA'
 
 # Data paths
-RESULTS_DIR = "/path/to/decoded_results"
+RESULTS_DIR = os.path.join(layout.root, "derivatives", algo, 'sliding_window', 'cm')
+SHUFFLE_DIR = os.path.join(layout.root, 'derivatives', algo, 'shuffle', 'cm')
+SAVE_DIR = os.path.join(layout.root, "derivatives",'decoding', algo, 'stats')
+os.makedirs(SAVE_DIR, exist_ok=True)
 
-SAVE_DIR = "/path/to/save/stats"
+combos = get_tuples_to_decode(percent=True)
 
-COND1 = "stim_sound_LS"
-COND2 = "stim_image_LS"
-EPOCH_INFO_PATH = "/path/to/sample_epoch-ave.fif"  # Example evoked object to copy metadata
-WINDOW_SIZE = 141  # Number of timepoints in the sliding window
 P_THRESH = 0.05
 N_PERM = 1000
 N_JOBS = 4
 
-BEST_VARS = {
-    'stim_sound_LS': 60,
-    'stim_image_LS': 70,
-    'stim_text_LS': 90
-}
 
 def setup_logging(debug):
     logs_dir = os.path.join(os.path.dirname(__file__), "logs")
@@ -45,45 +42,42 @@ def setup_logging(debug):
     file_handler.setFormatter(formatter)
     logging.getLogger().addHandler(file_handler)
     logging.getLogger().setLevel(lev)
-setup_logging(0)
-
-# --------------------- Load Evoked Info Template ---------------------
-epoch = mne.read_evokeds(EPOCH_INFO_PATH)[0]
-times = epoch.times
+setup_logging(debug)
 
 # --------------------- Load Accuracy Traces ---------------------
 results = load_results_variance(layout, algo, 'sliding_window')
-filter_sliding_window_accuracies(results)
 
 # --------------------- Load Shuffle Traces ---------------------
-shuffled = load_results_variance(layout, algo, 'shuffle/sliding_window')
+shuffled = load_results_variance(layout, algo, 'shuffle')
 
-# --------------------- Run Time Permutation Cluster Test ---------------------
-def run_time_perm(cond, elecs):
-    cm = results[cond][elecs][BEST_VARS[cond]]
-    shuf = shuffled[cond][elecs][80]
+# --------------------- Define Time Permutation Cluster Test ---------------------
+def run_time_perm(cond, elecs, var):
+    fname = f"{cond}-{elecs}-{var}"
+    logging.info(f"{fname}")
+    cm = results[cond][elecs][var]
+    shuf = shuffled[cond][elecs][var]
 
-    acc = np.array([np.trace(t) / np.sum(t) for t in cm])
-    empirical_acc = np.array([np.trace(t) / np.sum(t) for t in shuf])
+    cm = rearrange(cm, 't f x y -> f t x y') # time, folds, class, class -> folds, time, class, class
+    shuf = rearrange(shuf, 't f x y -> f t x y') # time, folds, class, class -> folds, time, class, class
+
+    true_scores = np.trace(cm, axis1=2, axis2=3) / np.sum(cm, axis=(2, 3)) # accuracy over classes, out shape is folds x time
+    shuf_scores = np.trace(shuf, axis1=2, axis2=3) / np.sum(shuf, axis=(2, 3)) # accuracy over classes, out shape is folds x time
 
     mask, p_act = stats.time_perm_cluster(
-        acc, empirical_acc, p_thresh=P_THRESH, axis=0, n_perm=N_PERM,
-        n_jobs=N_JOBS
+        true_scores, shuf_scores, p_thresh=P_THRESH, n_perm=N_PERM, n_jobs=N_JOBS
     )
+    
+    np.save(os.path.join(SAVE_DIR, fname + '_mask.npy'), mask)
+    np.save(os.path.join(SAVE_DIR, fname + '_pval.npy'), p_act)
+    logging.info(f'Saved stats for {fname}')
 
 # --------------------- Run Time Permutation Cluster Test ---------------------
-logging.info("Running time permutation cluster test...")
-mask, p_vals = time_perm_cluster(
-    acc1, acc2, p_thresh=P_THRESH, axis=0, n_perm=N_PERM,
-    n_jobs=N_JOBS, ignore_adjacency=True
-)
 
-# --------------------- Save Results ---------------------
-logging.info("Saving results...")
-mask_evoked = mne.EvokedArray(mask[np.newaxis, :], epoch.info, tmin=times[0])
-pval_evoked = mne.EvokedArray(p_vals[np.newaxis, :], epoch.info, tmin=times[0])
 
-mask_evoked.save(os.path.join(SAVE_DIR, f"{COND1}_vs_{COND2}_mask-ave.fif"), overwrite=True)
-pval_evoked.save(os.path.join(SAVE_DIR, f"{COND1}_vs_{COND2}_pval-ave.fif"), overwrite=True)
+if __name__ == '__main__':
+    logging.info("Running time permutation cluster test...")
 
-logging.info("Permutation testing complete.")
+    for cond, elecs, var in combos:
+        run_time_perm(cond, elecs, var)
+
+    logging.info("Permutation testing complete.")
