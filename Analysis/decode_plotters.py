@@ -19,6 +19,7 @@ setup_logging(0)
 import pickle
 from ieeg.arrays.label import LabeledArray
 from ieeg.io import get_data
+from Decode import get_tuples_to_decode
 
 from sys import platform
 import sys
@@ -30,6 +31,7 @@ else:
     directory ='C:\\Users\\akm87.DHE\\Documents\\github\\coganlab_PictureNaming\\Preprocessing\\utils\\'
 sys.path.append(directory)
 import config as config
+import group as group
 
 
 def load_results(layout, algo, decode_type):
@@ -58,10 +60,10 @@ def load_results(layout, algo, decode_type):
     return results
 
 
-def load_results_variance(layout, algo, decode_type):
+def load_results_variance(root, algo, decode_type):
     ''' Loads dictionaries of results and returns as a dictionary of dictionaries (results)
     '''
-    cm_dir = os.path.join(layout.root, 'derivatives', 'decoding', algo, decode_type, 'cm')
+    cm_dir = os.path.join(root, 'derivatives', 'decoding', algo, decode_type, 'cm')
     results={}
     for fname in os.listdir(cm_dir):
         if fname.endswith('.pkl'):
@@ -89,6 +91,35 @@ def load_results_variance(layout, algo, decode_type):
     if decode_type == 'sliding_window':
         results['window'] = cm['window']
     return results
+
+
+def load_significance_masks(root, algo):
+    ''' Just loads in boolean mask, not the pvals
+    '''
+    import numpy as np
+    stats_dir = os.path.join(root, 'derivatives', 'decoding', algo, 'stats')
+    stats = {}
+    for fname in os.listdir(stats_dir):
+        if fname.endswith('.npy'):
+            parts = fname.replace('.npy', '').split('-')
+            cond_key = parts[0]
+            elec_key = parts[1]
+            variance = int(parts[2])
+            stat_type = parts[3]
+            # print(f"Cond: {cond_key}, Elecs: {elec_key}, Variance Explained: {variance}, Stat type: {stat_type}")
+
+            dat = np.load(os.path.join(stats_dir, fname))
+            
+            if stat_type == 'mask':
+                if (cond_key, elec_key) not in stats:
+                    stats[(cond_key, elec_key)] = {}
+                
+                stats[(cond_key, elec_key)] = dat
+            # if stat_type == 'mask':
+            #     stats[cond_key][elec_key]['mask'] = dat
+            # elif stat_type == 'pval':
+            #     stats[cond_key][elec_key]['pval'] = dat
+    return stats
 
 
 def filter_sliding_window_accuracies(results_dict):
@@ -137,7 +168,7 @@ def filter_single_cond_accuracies(results_dict):
 
 
 def plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title, var=None, title=None, subtitle=None, figsize=(10, 6),
-                      linewidth=3, alpha=0.2, legend_loc='upper right', col_to_use=None, ylim=(0.2, 1)):
+                      linewidth=3, alpha=0.2, legend_loc='upper right', col_to_use=None, ylim=(0.2, 1), significance_masks=None):
     '''Plot decoding traces with SEM for multiple (condition, electrode) pairs.
     
     Args:
@@ -161,6 +192,9 @@ def plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title, var
             Alpha for SEM shading.
         legend_loc: str
             Location of the legend.
+        significance_masks: dict
+            Optional. Mapping of (cond_key, elec_key) -> boolean arrays (e.g. from time_perm_cluster).
+            Draws significance bars under accuracy traces.
     '''
     import matplotlib.pyplot as plt
     import numpy as np
@@ -168,8 +202,8 @@ def plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title, var
     from group import get_color
     fig, ax = plt.subplots(figsize=figsize)
 
-    if var < 1:
-        var = int(var * 100)
+    # if var is not None and var < 1:
+    #     var = int(var * 100)
     
     for i, (cond_key, elec_key, color) in enumerate(cond_elec_pairs):
         if var is None:
@@ -179,17 +213,26 @@ def plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title, var
         else:
             v = var
 
+
+        # LATER TRY REFORMATTING SO THAT KEYS ARE TUPLES
         if type(results) == dict and v is not None:
-            acc = [np.trace(t)/np.sum(t) for t in results[cond_key][elec_key][v]]
+            cm = results[cond_key][elec_key][v]
         elif type(results) == dict and v is None:
-            acc = [np.trace(t)/np.sum(t) for t in results[cond_key][elec_key]]
+            cm = results[cond_key][elec_key]
         elif type(results) == np.ndarray:
-            acc = [np.trace(t)/np.sum(t) for t in results]
+            cm = results
+
+        diags = np.einsum('trii->tr', cm)  # shape = (timepoints, repeats)
+        totals = np.einsum('trij->tr', cm)
+
+        acc = diags / totals  # shape = (timepoints, repeats)
+        acc_mean = np.mean(acc, axis=1)  # shape = (timepoints,)
+        acc_sem = np.std(acc, axis=1) / np.sqrt(acc.shape[1])
 
         tbounds = get_times(cond_key)
         fs = 100
 
-        n_windows = len(acc)
+        n_windows = len(acc_mean)
         
         samples = int((tbounds[1] - tbounds[0]) * fs)
         start_indices = np.arange(samples - window + 2)
@@ -198,14 +241,16 @@ def plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title, var
         plot_times = tbounds[0] + center / fs
 
         if col_to_use is None:
-            label = f'Event: {cond_key}, Electrodes: {elec_key}'
+            label = f'Event: {cond_key}'
         elif 'elec' in col_to_use:
             label = f"Electrodes: {elec_key}"
         elif 'both' in col_to_use:
             label = f'Event: {cond_key}, Electrodes: {elec_key}'
         else:
             label = f"Event: {cond_key}"
-        ax.plot(plot_times, acc, label=label, color=get_color(color), linewidth=linewidth)
+        ax.plot(plot_times, acc_mean, label=label, color=get_color(color), linewidth=linewidth)
+        ax.fill_between(plot_times, acc_mean - acc_sem, acc_mean + acc_sem, color=get_color(color), alpha=alpha)
+
         
     ax.axhline(0.25, color='grey', linestyle='--', linewidth=1.5)
     ax.text(x=0.94, y=0.24, s='Chance', va='center', ha='left', weight='bold', color='grey')
@@ -218,17 +263,11 @@ def plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title, var
     else:
         title = f"Decoding Accuracy | {title}"
 
-    # if var is None:
-    #     title += f'\nWindow Size: {window}, Variance Explained: 80%'
-    # elif type(var) is list:
-    #     title += f'\nWindow Size: {window}, using variance explained that yields max accuracies'
-    # else:
-    #     title += f'\nWindow Size: {window}, Variance Explained: {var}%'
-
     if var is None:
-        win_title = f'Window Size: {window}, Variance Explained: 80%'
+        win_title = f'Window Size: {window}, using best variance'
     elif type(var) is list:
-        win_title = f'Window Size: {window}, using variance explained that yields max accuracies'
+        win_title = f'Window Size: {window}'
+        subtitle = f"Using best variances explained"
     else:
         win_title = f'Window Size: {window}, Variance Explained: {var}%'
 
@@ -236,15 +275,40 @@ def plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title, var
     ax.set_title(win_title, fontsize=10, loc='left')
     if subtitle:
         ax.set_title(subtitle, fontsize=10, loc='right')
+
+    # plotting significance bars if passed in
+    if significance_masks:
+        ymin, ymax = ax.get_ylim()
+        if ymax > 0.8:
+            bar_base_y = ymax - 0.02 * (ymax - ymin)  # small offset above top
+        else:
+            bar_base_y = ymax + 0.1 * (ymax - ymin)
+        #bar_base_y = 1 - 0.02
+        bar_height = 0.01 #* (ymax - ymin)        # scale height to y-range
+        for i, (cond_key, elec_key, color) in enumerate(cond_elec_pairs):
+            mask = significance_masks.get((cond_key, elec_key), None)
+            if mask is None:
+                continue
+
+            # Match timepoints
+            n_mask = len(mask)
+            plot_mask_times = plot_times[:n_mask]
+
+            # Y-position offset
+            y = bar_base_y - i * bar_height * 1.5
+            ax.fill_between(plot_mask_times, y, y + bar_height,
+                            where=mask.astype(bool),
+                            color=get_color(color), alpha=0.4, linewidth=0)
+    ax.set_ylim(ymin, y + bar_height * 1.5)
     ax.legend(loc=legend_loc)
     ax.set_ylim(ylim)
     ax.grid(True)
     plt.tight_layout()
 
-    var_dir = os.path.join(plot_dir, f"{var}")
-    os.makedirs(var_dir, exist_ok=True)
+    # var_dir = os.path.join(plot_dir, f"{var}")
+    # os.makedirs(var_dir, exist_ok=True)
     
-    fig.savefig(os.path.join(var_dir, fig_title), bbox_inches='tight')
+    fig.savefig(os.path.join(plot_dir, fig_title), bbox_inches='tight')
     plt.close(fig)
 
 
@@ -269,60 +333,125 @@ def plot_cm(cm, cond, elecs, cats, var, plot_dir):
     plt.close(fig)
 
 
-def run_pairs(layout, results, algo, post_fix = '', window=10):
-    plot_dir = os.path.join(layout.root, 'derivatives', 'decoding', algo, 'group')
+def run_pairs(root, results, stats, algo, post_fix = '', window=10):
+    plot_dir = os.path.join(root, 'derivatives', 'decoding', algo, 'group')
     os.makedirs(plot_dir, exist_ok=True)
-
+    combos, best_vars = get_tuples_to_decode(percent=True)
+    sound, image, text = best_vars[0], best_vars[1], best_vars[2]
+    ################## AIT ###############
     cond_elec_pairs = [
         ('stim_sound'+ post_fix, 'stim_sound'+ post_fix, 'sound'),
         ('stim_image'+ post_fix, 'stim_image'+ post_fix, 'image'),
         ('stim_text'+ post_fix, 'stim_text'+ post_fix, 'text')
     ]
-    plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_AIT.png', col_to_use='both')
+    plot_window_group(results=results,
+                      cond_elec_pairs=cond_elec_pairs,
+                      window=window,
+                      plot_dir=plot_dir,
+                      fig_title='stim_AIT.png',
+                      var=best_vars,
+                      col_to_use=None,
+                      legend_loc='upper left',
+                      significance_masks=stats)
 
-
+    ################## EVENT SPECIFIC ###############
     cond_elec_pairs = [
         ('stim_sound' + post_fix, 'stim_sound'+ post_fix, 'stim'),
         ('stim_sound'+ post_fix, 'sound_SM_AIT', 'SM'),
         ('stim_sound'+ post_fix, 'SM_common_AIT', 'sensorimotor')
     ]
-    plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_sound-common_uniq.png', title='Event: stim_sound_LS', col_to_use='elec')
+    plot_window_group(results=results,
+                      cond_elec_pairs=cond_elec_pairs,
+                      window=window,
+                      plot_dir=plot_dir,
+                      fig_title='stim_sound-common_uniq.png',
+                      var=sound,
+                      title='Event: stim_sound_LS', 
+                      col_to_use='elec',
+                      legend_loc='upper left',
+                      significance_masks=stats)
 
     cond_elec_pairs = [
         ('stim_sound'+ post_fix, 'stim_sound'+ post_fix, 'stim'),
         ('stim_sound'+ post_fix, 'sound_SM', 'both')
     ]
-    plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_sound-SM.png', title='Event: stim_sound_LS', col_to_use='elec')
+    plot_window_group(results=results,
+                      cond_elec_pairs=cond_elec_pairs,
+                      window=window,
+                      plot_dir=plot_dir,
+                      fig_title='stim_sound-SM.png',
+                      title='Event: stim_sound_LS', 
+                      var=sound,
+                      col_to_use='elec',
+                      legend_loc='upper left',
+                      significance_masks=stats)
 
     cond_elec_pairs = [
         ('stim_image'+ post_fix, 'stim_image'+ post_fix, 'stim'),
         ('stim_image'+ post_fix, 'image_SM_AIT', 'SM'),
         ('stim_image'+ post_fix, 'SM_common_AIT', 'sensorimotor')
     ]
-    plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_image-common_uniq.png', title='Event: stim_image_LS', col_to_use='elec')
+    plot_window_group(results=results,
+                      cond_elec_pairs=cond_elec_pairs,
+                      window=window,
+                      plot_dir=plot_dir,
+                      fig_title='stim_image-common_uniq.png',
+                      title='Event: stim_image_LS', 
+                      var=image,
+                      col_to_use='elec',
+                      legend_loc='upper left',
+                      significance_masks=stats)
     
     cond_elec_pairs = [
         ('stim_image'+ post_fix, 'stim_image'+ post_fix, 'stim'),
         ('stim_image'+ post_fix, 'image_SM', 'both')
     ]
-    plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_image-SM.png', title='Event: stim_image_LS', col_to_use='elec')
+    plot_window_group(results=results,
+                      cond_elec_pairs=cond_elec_pairs,
+                      window=window,
+                      plot_dir=plot_dir,
+                      fig_title='stim_image-SM.png',
+                      title='Event: stim_image_LS', 
+                      var=image,
+                      col_to_use='elec',
+                      legend_loc='upper left',
+                      significance_masks=stats)
 
     cond_elec_pairs = [
         ('stim_text'+ post_fix, 'stim_text'+ post_fix, 'stim'),
         ('stim_text'+ post_fix, 'text_SM_AIT', 'SM'),
         ('stim_text'+ post_fix, 'SM_common_AIT', 'sensorimotor')
     ]
-    plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_text-common_uniq.png', title='Event: stim_text_LS', col_to_use='elec')
+    plot_window_group(results=results,
+                      cond_elec_pairs=cond_elec_pairs,
+                      window=window,
+                      plot_dir=plot_dir,
+                      fig_title='stim_text-common_uniq.png',
+                      title='Event: stim_text_LS', 
+                      var=text,
+                      col_to_use='elec',
+                      legend_loc='upper left',
+                      significance_masks=stats)
 
     cond_elec_pairs = [
         ('stim_text'+ post_fix, 'stim_text'+ post_fix, 'stim'),
         ('stim_text'+ post_fix, 'text_SM', 'both')
     ]
+    plot_window_group(results=results,
+                      cond_elec_pairs=cond_elec_pairs,
+                      window=window,
+                      plot_dir=plot_dir,
+                      fig_title='stim_text-SM.png',
+                      title='Event: stim_text_LS', 
+                      var=text,
+                      col_to_use='elec',
+                      legend_loc='upper left',
+                      significance_masks=stats)
     plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_text-SM.png', title='Event: stim_text_LS', col_to_use='elec')
 
 
-def plot_best_variances_sliding_window(layout, results, algo, post_fix = '', window=10):
-    plot_dir = os.path.join(layout.root, 'derivatives', 'decoding', algo, 'sliding_window', 'best_variances')
+def plot_best_variances_sliding_window(root, results, algo, post_fix = '', window=10):
+    plot_dir = os.path.join(root, 'derivatives', 'decoding', algo, 'sliding_window', 'best_variances')
     os.makedirs(plot_dir, exist_ok=True)
 
     sound = int(list(results['stim_sound_LS']['stim_sound_LS'].keys())[0])
@@ -340,13 +469,13 @@ def plot_best_variances_sliding_window(layout, results, algo, post_fix = '', win
         ('stim_text_LS', 'stim_text_LS', 'text')
     ]
     var = [sound, image, text]
-    plot_dir = os.path.join(layout.root, 'derivatives', 'decoding', algo, 'group')
+    plot_dir = os.path.join(root, 'derivatives', 'decoding', algo, 'group')
     os.makedirs(plot_dir, exist_ok=True)
     plot_window_group(results, combos, window, plot_dir, fig_title=f'stim_AIT-best_var.png', var=var, col_to_use='both')
- 
 
-def plot_best_variances_single_cond(layout, results, algo):
-    plot_dir = os.path.join(layout.root, 'derivatives', 'decoding', algo, 'single_cond', 'best_variances')
+
+def plot_best_variances_single_cond(root, results, algo):
+    plot_dir = os.path.join(root, 'derivatives', 'decoding', algo, 'single_cond', 'best_variances')
     os.makedirs(plot_dir, exist_ok=True)
     for cond_key in results.keys():
         if cond_key =='categories':
@@ -357,28 +486,58 @@ def plot_best_variances_single_cond(layout, results, algo):
             plot_cm(cm, cond_key, elec_key, results['categories'], var, plot_dir)
             
 
+def plot_all_indiv_sliding_window(root, results, stats, algo, window=10):
+    plot_dir = os.path.join(root, 'derivatives', 'decoding', algo, 'sliding_window')
+    os.makedirs(plot_dir, exist_ok=True)
+    combos, best_vars = get_tuples_to_decode(percent=True)
+
+    for cond, elec, var in combos:
+        if cond == elec:
+            color = cond.split('_')[1]
+            col_to_use = None
+        elif 'SM' in elec:
+            color = 'sensorimotor'
+            col_to_use = 'elec'
+        plot_window_group(
+            results=results,
+            cond_elec_pairs=[(cond, elec, color)],
+            window=window,
+            plot_dir=plot_dir,
+            fig_title=f"{cond}-{elec}.png",
+            var=var,
+            legend_loc='upper left',
+            significance_masks=stats,
+            col_to_use=col_to_use
+        )
+
+
 
 def main():
-    ## TO DO: add number of electrodes to titles of figures - use from sig_indices
-    layout = get_data("PictureNaming", root=config.LAB_root)
+    # layout = get_data("PictureNaming", root=config.LAB_root)
+    root = '/Users/areti/Desktop/Box/CoganLab/BIDS-1.3_PictureNaming/BIDS'
     
     algo = 'PCA_LDA'
+    results = load_results_variance(root, algo, 'sliding_window')
+    stats = load_significance_masks(root, algo)
+    run_pairs(root, results, stats, algo, post_fix = '_LS', window=10)
 
-    results = load_results_variance(layout, algo, 'sliding_window')
-    filter_sliding_window_accuracies(results)
+
+
+    # results = load_results_variance(root, algo, 'sliding_window')
+    # filter_sliding_window_accuracies(results)
     
-    results = load_results_variance(layout, algo, 'single_cond')
-    filter_single_cond_accuracies(results)
+    # results = load_results_variance(root, algo, 'single_cond')
+    # filter_single_cond_accuracies(results)
 
-    results = load_results(layout, algo, 'sliding_window')
-    run_pairs(layout, results, algo, post_fix = '_LS', window=10)
+    # results = load_results(root, algo, 'sliding_window')
+    # run_pairs(root, results, algo, post_fix = '_LS', window=10)
 
-    results = load_results_variance(layout, algo, 'sliding_window')
-    filter_sliding_window_accuracies(results)
+    # results = load_results_variance(root, algo, 'sliding_window')
+    # filter_sliding_window_accuracies(results)
     
-    results = load_results_variance(layout, algo, 'sliding_window')
-    filter_sliding_window_accuracies(results)
-    results = load_results(layout, algo, 'single_cond')
+    # results = load_results_variance(root, algo, 'sliding_window')
+    # filter_sliding_window_accuracies(results)
+    # results = load_results(root, algo, 'single_cond')
 
 
 if __name__ == '__main__':

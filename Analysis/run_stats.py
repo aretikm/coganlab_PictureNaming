@@ -67,8 +67,8 @@ def run_time_perm(cond, elecs, var):
         true_scores, shuf_scores, p_thresh=P_THRESH, n_perm=N_PERM, n_jobs=N_JOBS
     )
     
-    np.save(os.path.join(SAVE_DIR, fname + '_mask.npy'), mask)
-    np.save(os.path.join(SAVE_DIR, fname + '_pval.npy'), p_act)
+    np.save(os.path.join(SAVE_DIR, fname + '-mask.npy'), mask)
+    np.save(os.path.join(SAVE_DIR, fname + '-pval.npy'), p_act)
     logging.info(f'Saved stats for {fname}')
 
 # --------------------- Run Time Permutation Cluster Test ---------------------

@@ -19,7 +19,10 @@ analysis = os.path.join(directory, 'Analysis')
 sys.path.append(utils)
 sys.path.append(analysis)
 
-import decode_plotters as dp
+try:
+    import decode_plotters as dp
+except:
+    pass
 
 
 def parse_args():
@@ -108,7 +111,7 @@ def get_tuples_to_decode(percent=False):
     combos += list(itertools.product(['stim_sound_LS'], ['stim_sound_LS', 'sound_SM', 'sound_SM_AIT', 'SM_common_AIT'], [best_vars[0]]))
     combos += list(itertools.product(['stim_image_LS'], ['stim_image_LS', 'image_SM', 'image_SM_AIT', 'SM_common_AIT'], [best_vars[1]]))
     combos += list(itertools.product(['stim_text_LS'], ['stim_text_LS', 'text_SM', 'text_SM_AIT', 'SM_common_AIT'], [best_vars[2]]))
-    return combos
+    return combos, best_vars
 
 
 def get_times(name):
