@@ -267,7 +267,8 @@ def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond,
         # dp.plot_cm(cm, cond, elecs, cats, var, plot_dir)
 
     elif task == 'shuffle':
-        shuffle_wrapper(X, y, decode, cond, elecs, out_dir, var, window)
+        # shuffle_wrapper(X, y, decode, cond, elecs, out_dir, var, window)å
+        cm, cats = decode(X, y, cond, elecs, out_dir, var, window=int(window), shuffle=True)
     else:
         raise ValueError(f"Unknown task: {task}")
         
@@ -299,7 +300,7 @@ def decoding_wrapper(algo, data, sig_idx, root, task, idx_list, epochs, variance
     logging.info(f"Running combinations: {combos}")
     if debug:
         for epoch, idx, var in combos: # RUNNING COMBOS 1 AT A TIME TO DEBUG
-            run_decoding(algo,root,task,epoch,data,sig_idx,idx,var, window,use_sig_elecs)
+            run_decoding(algo,root,task,epoch,data,sig_idx,idx,var,window,use_sig_elecs)
         return
 
     # Parallel decoding across all epoch × condition combinations
