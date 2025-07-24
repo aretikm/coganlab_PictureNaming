@@ -207,13 +207,8 @@ def PCA_LDA(X, y, cond, elecs, out_dir, var, window=None, shuffle=False):
 
 
 def shuffle_wrapper(X, y, decode, cond, elecs, out_dir, var, window, shuffle=True):
-    '''Runs sliding window and single cond with shuffled labels
+    '''Runs sliding window with shuffled labels
     '''
-    print(f'Running single_cond {cond}, {elecs}')
-    fig_dir = os.path.join(out_dir, 'single_cond')
-    os.makedirs(fig_dir, exist_ok=True)
-    cm, cats = decode(X, y, cond, elecs, fig_dir, var, shuffle=True)
-    dp.plot_cm(cm, cond, elecs, cats, var, fig_dir)
 
     print(f'Running sliding_window {cond}, {elecs}')
     fig_dir = os.path.join(out_dir, 'sliding_window')
@@ -260,7 +255,6 @@ def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond,
 
     if task == 'sliding_window':
         cm, cats = decode(X, y, cond, elecs, out_dir, var, window=int(window))
-        # plot_sliding_window(cm, X, data.labels[4], cond, elecs, var, plot_dir, int(window))
         dp.plot_window_group(results=cm,
                              cond_elec_pairs=[(cond, elecs, elecs)],
                              window=int(window),
@@ -305,7 +299,7 @@ def decoding_wrapper(algo, data, sig_idx, root, task, idx_list, epochs, variance
     logging.info(f"Running combinations: {combos}")
     if debug:
         for epoch, idx, var in combos: # RUNNING COMBOS 1 AT A TIME TO DEBUG
-            run_decoding(algo,root,task,epoch,data,sig_idx,var,idx,window,use_sig_elecs)
+            run_decoding(algo,root,task,epoch,data,sig_idx,idx,var, window,use_sig_elecs)
         return
 
     # Parallel decoding across all epoch × condition combinations
