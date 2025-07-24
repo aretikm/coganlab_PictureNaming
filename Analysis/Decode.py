@@ -100,11 +100,14 @@ def get_epoch_config(epoch_mode):
         return ('Stimulus/image/ListenSpeak')
     
 
-def get_tuples_to_decode(percent=False):
+def get_tuples_to_decode(percent=False, single_cond=False):
     '''Returns all defaults to run decoding on
     '''
     import itertools
-    best_vars = [0.6, 0.7, 0.9] # ORDER: sound, image, text
+    if single_cond:
+        best_vars = [0.5, 0.8, 0.9]
+    else:
+        best_vars = [0.6, 0.7, 0.9] # ORDER: sound, image, text
     best_vars = [int(v * 100) for v in best_vars] if percent else best_vars
 
     combos = []
@@ -287,8 +290,13 @@ def decoding_wrapper(algo, data, sig_idx, root, task, idx_list, epochs, variance
     from tqdm import tqdm
     import itertools
 
+    if task == 'single_cond':
+        single_cond=True
+    else:
+        single_cond=False
+
     if 'all' in idx_list:
-        combos, bv = get_tuples_to_decode()
+        combos, bv = get_tuples_to_decode(single_cond=single_cond)
     else:
         combos = list(itertools.product(epochs, idx_list, [variances[0]]))
         combos = [(e, None if i == 'None' else i, v) for e, i, v in combos]

@@ -318,11 +318,13 @@ def plot_cm(cm, cond, elecs, cats, var, plot_dir):
     fig, ax = plt.subplots()
     if var < 1:
         var = int(var * 100)
+    
+    avg_cm = cm.mean(axis=0) # double check axis here
         
     try:
-        disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=cats.keys())
+        disp = ConfusionMatrixDisplay(confusion_matrix=avg_cm, display_labels=cats.keys())
     except AttributeError:
-        disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=cats)
+        disp = ConfusionMatrixDisplay(confusion_matrix=avg_cm, display_labels=cats)
     disp.plot(ax=ax)
     ax.set_title(f"Condition: {cond}, Elecs: {elecs}, Variance Explained: {var}%")
     var_dir = os.path.join(plot_dir, f"{var}")
@@ -511,17 +513,17 @@ def plot_all_indiv_sliding_window(root, results, stats, algo, window=10):
         )
 
 
-
 def main():
     # layout = get_data("PictureNaming", root=config.LAB_root)
     root = '/Users/areti/Desktop/Box/CoganLab/BIDS-1.3_PictureNaming/BIDS'
     
     algo = 'PCA_LDA'
-    results = load_results_variance(root, algo, 'sliding_window')
-    stats = load_significance_masks(root, algo)
-    run_pairs(root, results, stats, algo, post_fix = '_LS', window=10)
+    # results = load_results_variance(root, algo, 'sliding_window')
+    # stats = load_significance_masks(root, algo)
+    # run_pairs(root, results, stats, algo, post_fix = '_LS', window=10)
 
 
+    results = load_results_variance(root, algo, 'single_cond')
 
     # results = load_results_variance(root, algo, 'sliding_window')
     # filter_sliding_window_accuracies(results)
