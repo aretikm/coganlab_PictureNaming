@@ -327,9 +327,9 @@ def plot_cm(cm, cond, elecs, cats, var, plot_dir):
         disp = ConfusionMatrixDisplay(confusion_matrix=avg_cm, display_labels=cats)
     disp.plot(ax=ax)
     ax.set_title(f"Condition: {cond}, Elecs: {elecs}, Variance Explained: {var}%")
-    var_dir = os.path.join(plot_dir, f"{var}")
-    os.makedirs(var_dir, exist_ok=True)
-    fname = os.path.join(var_dir, f"{cond}-elecs_{elecs}.png")
+    # var_dir = os.path.join(plot_dir, f"{var}")
+    # os.makedirs(var_dir, exist_ok=True)
+    fname = os.path.join(plot_dir, f"{cond}-{elecs}-{var}.png")
     fig.savefig(fname, dpi=300, bbox_inches='tight')
     
     plt.close(fig)
@@ -511,6 +511,16 @@ def plot_all_indiv_sliding_window(root, results, stats, algo, window=10):
             significance_masks=stats,
             col_to_use=col_to_use
         )
+
+
+def plot_all_indiv_single_cond(root, results, algo):
+    plot_dir = os.path.join(root, 'derivatives', 'decoding', algo, 'single_cond')
+    os.makedirs(plot_dir, exist_ok=True)
+    combos, best_vars = get_tuples_to_decode(percent=True, single_cond=True)
+    cats = results['categories']
+    for cond, elec, var in combos:
+        cm = results[cond][elec][var]
+        plot_cm(cm, cond, elec, cats, var, plot_dir)
 
 
 def main():
