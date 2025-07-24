@@ -27,7 +27,7 @@ def parse_args():
     parser.add_argument('--task', type=str, help='decoding condition as str (options: single_cond, sliding_window, shuffle)')
     parser.add_argument('--decode', type=str, help='decoding algorithm to use as str (options: PCA_LDA, TDCA_SVM)', default='PCA_LDA')
     parser.add_argument('--conds', type=int, default=0)
-    parser.add_argument('--idx', type=str, nargs='+', help='names of sig index dictionary keys to use to extract significant electrodes in various conditions. Check sig_indices.pkl for list of options.')
+    parser.add_argument('--idx', type=str, nargs='+', help='names of sig index dictionary keys to use to extract significant electrodes in various conditions. Check sig_indices.pkl for list of options.', default='all')
     parser.add_argument('--win', type=int, default=10)
     parser.add_argument('--variance', type=float, nargs='+', help='explained variance values to try (e.g. --variance 0.6 0.7 0.8)', default=[0.80])
     parser.add_argument('--debug', type=bool, default=False)
@@ -49,7 +49,6 @@ def setup_logging(debug=False):
     file_handler.setFormatter(formatter)
     logging.getLogger().addHandler(file_handler)
     logging.getLogger().setLevel(lev)
-
 
 
 import group as group
@@ -96,6 +95,17 @@ def get_epoch_config(epoch_mode):
         return ('StartCue', 'Stimulus/text')
     elif epoch_mode == 4:
         return ('Stimulus/image/ListenSpeak')
+    
+
+def get_tuples_to_decode():
+    '''Returns all defaults to run decoding on
+    '''
+    import itertools
+    combos = []
+    combos += list(itertools.product(['stim_sound_LS'], ['stim_sound_LS', 'sound_SM', 'sound_SM_AIT', 'SM_common_AIT'], [0.6]))
+    combos += list(itertools.product(['stim_image_LS'], ['stim_image_LS', 'image_SM', 'image_SM_AIT', 'SM_common_AIT'], [0.7]))
+    combos += list(itertools.product(['stim_text_LS'], ['stim_text_LS', 'text_SM', 'text_SM_AIT', 'SM_common_AIT'], [0.9]))
+    return combos
 
 
 def get_times(name):
@@ -173,7 +183,7 @@ def subselect_elecs(data, sig_idx, cond, elecs):
 def PCA_LDA(X, y, cond, elecs, out_dir, var, window=None, shuffle=False):
     cats, labels = classes_from_labels(y)
     decoder = Decoder(cats, explained_variance=var, n_splits=5, n_repeats=10, da_type='lda')
-    cm = decoder.cv_cm(X.swapaxes(0,1), labels, normalize='true', obs_axs=0, window=window, shuffle=shuffle)
+    cm = decoder.cv_cm(X.swapaxes(0,1), labels, normalize='true', obs_axs=0, window=window, shuffle=shuffle, average_repetitions=False)
 
     # Save cm as a pickle
     result = {
@@ -196,53 +206,16 @@ def PCA_LDA(X, y, cond, elecs, out_dir, var, window=None, shuffle=False):
     return cm, cats
 
 
-def plot_cm(cm, selected_data, cond, elecs, cats, var, plot_dir):
-    fig, ax = plt.subplots()
-    disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=cats.keys())
-    disp.plot(ax=ax)
-    ax.set_title(f"Condition: {cond}, Elecs: {elecs}, Number of electrodes: {selected_data.shape[0]}, Variance Explained: {int(float(var) * 100)}%")
-    var_dir = os.path.join(plot_dir, f"{int(float(var) * 100)}")
-    os.makedirs(var_dir, exist_ok=True)
-    fname = os.path.join(var_dir, f"{cond}-elecs_{elecs}.png")
-    fig.savefig(fname, dpi=300, bbox_inches='tight')
-
-    
-    plt.close(fig)
-
-
-def plot_sliding_window(cm, selected_data, time_window, cond, elecs, var, plot_dir, window):
-    '''Calculates accuracy and plots accuracy as a time trace
-    '''
-    acc = [np.trace(t) / np.sum(t) for t in cm]
-    window_centers = np.arange(selected_data.shape[-1] - window + 1) + window // 2
-    times = np.array([float(t) for t in time_window])
-    plot_times = times[window_centers]
-
-    fig, ax = plt.subplots()
-    ax.plot(plot_times, acc, label=cond)
-    ax.set_title(f"Condition: {cond}, Elecs: {elecs}, Number of electrodes: {selected_data.shape[0]},\nWindow Size: {window}, Variance Explained: {int(float(var) * 100)}%")
-    ax.set_xlabel("Time (s)")
-    ax.set_ylabel("Decoding Accuracy")
-    ax.axvline(0, color='k', linestyle='--')
-    ax.axhline(.25, color='pink', linestyle='--')
-    ax.set_ylim(0, 1)
-
-    var_dir = os.path.join(plot_dir, f"{int(float(var) * 100)}")
-    os.makedirs(var_dir, exist_ok=True)
-    fig.savefig(os.path.join(var_dir, f"{cond}_{elecs}.png"), bbox_inches='tight')
-    plt.close(fig)
-
-
 def shuffle_wrapper(X, y, decode, cond, elecs, out_dir, var, window, shuffle=True):
     '''Runs sliding window and single cond with shuffled labels
     '''
-    print(f'Running single_cond {cond}, {elec}')
+    print(f'Running single_cond {cond}, {elecs}')
     fig_dir = os.path.join(out_dir, 'single_cond')
     os.makedirs(fig_dir, exist_ok=True)
     cm, cats = decode(X, y, cond, elecs, fig_dir, var, shuffle=True)
     dp.plot_cm(cm, cond, elecs, cats, var, fig_dir)
 
-    print(f'Running sliding_window {cond}, {elec}')
+    print(f'Running sliding_window {cond}, {elecs}')
     fig_dir = os.path.join(out_dir, 'sliding_window')
     os.makedirs(fig_dir, exist_ok=True)
     cm, cats = decode(X, y, cond, elecs, fig_dir, var, window=int(window), shuffle=True)
@@ -253,9 +226,6 @@ def shuffle_wrapper(X, y, decode, cond, elecs, out_dir, var, window, shuffle=Tru
                             fig_title=f"{cond}_{elecs}_{int(var * 100)}.png",
                             var=var,
                             subtitle=f"Event: {cond}, Electrodes: {elecs}")
-    
-    
-
 
 
 def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond, var, window, use_sig_elecs=True):
@@ -316,8 +286,11 @@ def decoding_wrapper(algo, data, sig_idx, root, task, idx_list, epochs, variance
     from tqdm import tqdm
     import itertools
 
-    combos = list(itertools.product(epochs, idx_list))
-    combos = [(e, None if i == 'None' else i) for e, i in combos]
+    if 'all' in idx_list:
+        combos = get_tuples_to_decode()
+    else:
+        combos = list(itertools.product(epochs, idx_list, [variances[0]]))
+        combos = [(e, None if i == 'None' else i, v) for e, i, v in combos]
 
     if len(variances) > 1: # RUN VARIANCE TESTING
         print(f'Running variance testing on {variances}')
@@ -331,16 +304,15 @@ def decoding_wrapper(algo, data, sig_idx, root, task, idx_list, epochs, variance
     
     logging.info(f"Running combinations: {combos}")
     if debug:
-        for epoch, idx in combos: # RUNNING COMBOS 1 AT A TIME TO DEBUG
-            run_decoding(algo,root,task,epoch,data,sig_idx,idx,variances[0],window,use_sig_elecs)
+        for epoch, idx, var in combos: # RUNNING COMBOS 1 AT A TIME TO DEBUG
+            run_decoding(algo,root,task,epoch,data,sig_idx,var,idx,window,use_sig_elecs)
         return
 
     # Parallel decoding across all epoch × condition combinations
     Parallel(n_jobs=-1)(
-        delayed(run_decoding)(algo,root,task,epoch,data,sig_idx,idx,variances[0],window,use_sig_elecs)
-        for epoch, idx in tqdm(combos, desc="Decoding epoch-idx pairs")
+        delayed(run_decoding)(algo,root,task,epoch,data,sig_idx,idx,var,window,use_sig_elecs)
+        for epoch, idx, var in tqdm(combos, desc="Decoding epoch-idx pairs")
     )
-
 
 
 def main():
@@ -349,9 +321,9 @@ def main():
     root = layout.root
     task = args.task
     ep = get_epoch_config(args.conds)
-    if len([ep]) == 1:
+    try:
         e, t, names = zip(*(ph.zip_epochs([ep])))
-    else:
+    except ValueError:
         e, t, names = zip(*(ph.zip_epochs(ep)))
     algo = args.decode
     window = args.win or None
