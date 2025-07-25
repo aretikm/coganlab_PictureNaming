@@ -122,13 +122,17 @@ def get_tuples_to_decode(percent=False, single_cond=False):
     return combos, best_vars
 
 
-def get_times(name):
+def get_times(name, samples=False):
     '''Times to use in decoding
     Time is used as a feature in our decoding
     '''
     if 'stim' in name:
-        tmin = 0
-        tmax = 1
+        if samples:
+            tmin=50
+            tmax=150
+        else:
+            tmin = 0
+            tmax = 1
     elif 'resp' in name:
         tmin = -1
         tmax = 1
@@ -138,7 +142,7 @@ def get_times(name):
     return tmin, tmax
 
 
-def load_data(layout, data_type):
+def load_data(layout, data_type, name):
     '''Loads in zscores from LabeledArray.tofile() located in derivatives/stats/group
     '''
     from ieeg.arrays.label import LabeledArray
@@ -152,6 +156,11 @@ def load_data(layout, data_type):
     z_path = os.path.join(layout.root, 'derivatives', 'stats', 'group', data_type)
 
     out = LabeledArray.fromfile(z_path)
+    
+    # trim data
+    tmin, tmax = get_times(name, samples=True)
+    out = out[... , tmin:tmax]
+
     
     return out, sig_idx
 
