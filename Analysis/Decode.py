@@ -278,7 +278,6 @@ def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond,
 
     if task == 'sliding_window':
         cm, cats = decode(X, y, cond, elecs, out_dir, var, window=int(window))
-        cm, cats = decode(X, y, cond, elecs, out_dir, var, window=int(window), shuffle=True) # run shuffled by default
         # dp.plot_window_group(results=cm,
         #                      cond_elec_pairs=[(cond, elecs, elecs)],
         #                      window=int(window),
@@ -291,7 +290,7 @@ def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond,
         # dp.plot_cm(cm, cond, elecs, cats, var, plot_dir)
 
     elif task == 'shuffle':
-        # shuffle_wrapper(X, y, decode, cond, elecs, out_dir, var, window)å
+        # shuffle_wrapper(X, y, decode, cond, elecs, out_dir, var, window)
         cm, cats = decode(X, y, cond, elecs, out_dir, var, window=int(window), shuffle=True)
     else:
         raise ValueError(f"Unknown task: {task}")
