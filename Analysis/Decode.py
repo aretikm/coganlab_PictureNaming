@@ -354,7 +354,7 @@ def main():
     debug = args.debug
     idx_list = args.idx
 
-    data, sig_idx = load_data(layout, 'zscore')
+    data, sig_idx = load_data(layout, 'zscore', name='stim')
 
     decoding_wrapper(algo, data, sig_idx, root, task, idx_list, names, variances, window, debug=debug)
 
