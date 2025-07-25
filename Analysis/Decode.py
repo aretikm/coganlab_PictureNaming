@@ -113,7 +113,7 @@ def get_tuples_to_decode(percent=False, single_cond=False):
     combos = []
     combos += list(itertools.product(['stim_sound_LS'], ['sensory_sound', 'stim_sound_LS', 'sound_SM', 'sound_SM_AIT', 'SM_common_AIT'], [best_vars[0]]))
     combos += list(itertools.product(['stim_image_LS'], ['sensory_image', 'occipital', 'stim_image_LS', 'image_SM', 'image_SM_AIT', 'SM_common_AIT'], [best_vars[1]]))
-    combos += list(itertools.product(['stim_text_LS'], ['sensory_text', 'occipital', 'stim_text_LS', 'text_SM', 'text_SM_AIT', 'SM_common_AIT'], [best_vars[2]]))
+    combos += list(itertools.product(['stim_text_LS'], ['sensory_text', 'occipital', 'vwfa', 'stim_text_LS', 'text_SM', 'text_SM_AIT', 'SM_common_AIT'], [best_vars[2]]))
 
     # combos += list(itertools.product(['stim_sound_LS'], ['sensory_sound'], [best_vars[0]]))
     # combos += list(itertools.product(['stim_image_LS'], ['sensory_image', 'occipital'], [best_vars[1]]))
@@ -269,6 +269,7 @@ def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond,
 
     if task == 'sliding_window':
         cm, cats = decode(X, y, cond, elecs, out_dir, var, window=int(window))
+        cm, cats = decode(X, y, cond, elecs, out_dir, var, window=int(window), shuffle=True) # run shuffled by default
         # dp.plot_window_group(results=cm,
         #                      cond_elec_pairs=[(cond, elecs, elecs)],
         #                      window=int(window),
@@ -315,7 +316,6 @@ def decoding_wrapper(algo, data, sig_idx, root, task, idx_list, epochs, variance
             for (epoch, idx), var in tqdm(combos, desc="Decoding variance pairs")
         )   
 
-    
     logging.info(f"Running combinations: {combos}")
     if debug:
         for epoch, idx, var in combos: # RUNNING COMBOS 1 AT A TIME TO DEBUG
