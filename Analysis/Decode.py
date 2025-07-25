@@ -97,7 +97,7 @@ def get_epoch_config(epoch_mode):
     elif epoch_mode == 3:
         return ('StartCue', 'Stimulus/text')
     elif epoch_mode == 4:
-        return ('Stimulus/image/ListenSpeak')
+        return ('Stimulus/image/ListenSpeak', 'Stimulus/text/ListenSpeak')
     
 
 def get_tuples_to_decode(percent=False, single_cond=False):

@@ -24,6 +24,7 @@ import utils.preproc_helpers as ph
 from utils.plotters import *
 import pickle
 from ieeg.arrays.label import LabeledArray
+from itertools import product
 from ieeg.io import get_data
 import os
 
@@ -33,79 +34,79 @@ debug = False
 
 # from itertools import product
 # # OPTIONS
-# reload_data = False
-# check_half_subs = False
-# print_lengths = True
-# plot_avg_HG_on_brain = False
+reload_data = False
+check_half_subs = False
+print_lengths = True
+plot_avg_HG_on_brain = False
 
-# # for running many conds
-# plot_onsets = False
-# brains = False 
-# traces = False
-# histograms = False
-# plot_outliers = False
-# remove_a1 = False
+# for running many conds
+plot_onsets = False
+brains = False 
+traces = False
+histograms = False
+plot_outliers = False
+remove_a1 = False
 
 # # CONDS
-# epochs = tuple(
-#             list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'Stimulus/visual'], ['ListenSpeak', 'JustListen']))) + 
-#             list(map("/".join, product(['Response/image', 'Response/text', 'Response/sound', 'Response/visual'], ['ListenSpeak'])))
-#         )
-# ep = ph.zip_epochs(epochs)
-# e, t, names = zip(*ep)
-# names = list(names)
+epochs = tuple(
+            list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'Stimulus/visual'], ['ListenSpeak', 'JustListen']))) + 
+            list(map("/".join, product(['Response/image', 'Response/text', 'Response/sound', 'Response/visual'], ['ListenSpeak'])))
+        )
+ep = ph.zip_epochs(epochs)
+e, t, names = zip(*ep)
+names = list(names)
 #   # visual resp condition - combines text and image
 
-# conds = names.copy()
-# conds.append("pre_resp")
-# conds.append("post_go")
-# conds.extend(['pre_resp', 'post_go', 'post_aud', 'post_image', 'post_text', 'post_visual', 'pre_go'])
+conds = names.copy()
+conds.append("pre_resp")
+conds.append("post_go")
+conds.extend(['pre_resp', 'post_go', 'post_aud', 'post_image', 'post_text', 'post_visual', 'pre_go'])
 
 layout = get_data("PictureNaming", root=config.LAB_root)
 # print(layout)
 
-# sig = {} # holds the set of significant electrode indices
-# epo = {} # holds the epoch data for plotting the waveform
+sig = {} # holds the set of significant electrode indices
+epo = {} # holds the epoch data for plotting the waveform
 stat_path = os.path.join(layout.root, 'derivatives', 'stats', 'group')
-# if reload_data:
-#     group.stat_loader_wrapper(layout, conds, stat_path, append=False)
+if reload_data:
+    group.stat_loader_wrapper(layout, conds, stat_path, append=False)
 
-# # LOAD THE DATA IN
-# sig_path = os.path.join(stat_path, 'sig_indices.pkl')
-# with open(sig_path, 'rb') as f:
-#     sig = pickle.load(f)
+# LOAD THE DATA IN
+sig_path = os.path.join(stat_path, 'sig_indices.pkl')
+with open(sig_path, 'rb') as f:
+    sig = pickle.load(f)
 
-# data_path = os.path.join(stat_path, 'data_orig.pkl')
-# with open(data_path, 'rb') as f:
-#     data_dict = pickle.load(f)
-# data_orig = LabeledArray.from_dict(data_dict)
+data_path = os.path.join(stat_path, 'data_orig.pkl')
+with open(data_path, 'rb') as f:
+    data_dict = pickle.load(f)
+data_orig = LabeledArray.from_dict(data_dict)
 
 load_zscore = False
-if load_zscore == True:
-    subjects = layout.get(return_type='id', target="subject")
-    subjects = [s for s in subjects if s not in config.BAD_PATIENTS]
-    ep = ('Stimulus/image/ListenSpeak', 'Stimulus/text/ListenSpeak', 'Stimulus/sound/ListenSpeak')
-    epochs, t, names = zip(*(ph.zip_epochs(ep)))
-    zscore = group.load_dict(layout, subjects, names, 'zscore')
-    from ieeg.arrays.label import combine
-    zscore = combine(zscore, [0, 3])
-    zscore_array = LabeledArray.from_dict(zscore)
-    times = Decode.get_times('stim')
-    new_time_labels = np.linspace(times[0], times[1], num=len(zscore_array.labels[4]))
-    # Convert to string labels if needed
-    new_time_labels = [float(f"{t:.2f}") for t in new_time_labels]
+# if load_zscore == True:
+#     subjects = layout.get(return_type='id', target="subject")
+#     subjects = [s for s in subjects if s not in config.BAD_PATIENTS]
+#     ep = ('Stimulus/image/ListenSpeak', 'Stimulus/text/ListenSpeak', 'Stimulus/sound/ListenSpeak')
+#     epochs, t, names = zip(*(ph.zip_epochs(ep)))
+#     zscore = group.load_dict(layout, subjects, names, 'zscore')
+#     from ieeg.arrays.label import combine
+#     zscore = combine(zscore, [0, 3])
+#     zscore_array = LabeledArray.from_dict(zscore)
+#     times = Decode.get_times('stim')
+#     new_time_labels = np.linspace(times[0], times[1], num=len(zscore_array.labels[4]))
+#     # Convert to string labels if needed
+#     new_time_labels = [float(f"{t:.2f}") for t in new_time_labels]
 
-    # Assign to axis 4
-    labels = list(zscore_array.labels) 
-    labels[4] = new_time_labels
-    print(labels)
+#     # Assign to axis 4
+#     labels = list(zscore_array.labels) 
+#     labels[4] = new_time_labels
+#     print(labels)
 
-    trials = [int(l) for l in labels[3]]
-    labels[3] = trials
-    zscore_array.labels = tuple(labels)
+#     trials = [int(l) for l in labels[3]]
+#     labels[3] = trials
+#     zscore_array.labels = tuple(labels)
 
-    zscore_path = os.path.join(stat_path, 'zscore')
-    zscore_array.tofile(zscore_path)
+#     zscore_path = os.path.join(stat_path, 'zscore')
+#     zscore_array.tofile(zscore_path)
     
 
 if print_lengths:
@@ -214,8 +215,30 @@ if histograms:
         group.plot_hist(layout, roi_counts, group.get_color(cond), f"{cond}")
 
 
+get_rois = True
+if get_rois:
+    path_dir ='/Users/areti/Library/CloudStorage/Box-Box/ECoG_Recon'
+
+    ch_labels_roi,ch_labels_clean = group.chs2atlas(data_orig.labels[0], path_dir=path_dir)
+    subjs_s, chans = group.format_chans(data_orig.labels[0], skip=False)
+    occipital = []
+    for i, ch in enumerate(chans):
+        try:
+            label = ch_labels_roi[ch]
+            if 'LOcC' in label or 'MVOcC' in label:
+                occipital.append(i)
+        except KeyError as e:
+            print(ch)
+    sig['occipital'] = set(occipital)
+    with open(os.path.join(stat_path, 'sig_indices.pkl'), 'rb') as f:
+        existing_sig = pickle.load(f)
+    existing_sig.update(sig)
+    with open(os.path.join(stat_path, 'sig_indices.pkl'), 'wb') as f:
+        pickle.dump(existing_sig, f)
+
+
+
 if remove_a1:
-    
     ch_labels_roi,ch_labels_clean = group.chs2atlas(data_orig.labels[0])
     sig_no_a1 = group.remove_A1(data_orig, ch_labels_roi, sig)
     

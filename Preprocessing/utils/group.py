@@ -873,7 +873,7 @@ def save_wave(layout, fig, cond, directory=None):
     fig.savefig(cond_path, bbox_inches='tight')
 
 
-def chs2atlas(chans_all):
+def chs2atlas(chans_all, path_dir=None):
     ''' Convert channel names to atlas names (Adapted from Baishen)
     Args:
         chans_all (list?): list of channel names
@@ -888,16 +888,17 @@ def chs2atlas(chans_all):
     for sub in subjs_s:
         if '107' in sub:
             sub = 'D107B'
-        info_i = subject_to_info(sub)
+        info_i = subject_to_info(sub, subjects_dir=path_dir)
         try:
-            ch_labels_k = gen_labels(info_i, sub, atlas='.BN_atlas') # not all my patients have this
+            ch_labels_k = gen_labels(info_i, sub, atlas='.BN_atlas', subj_dir=path_dir) # not all my patients have this
             for key, value in ch_labels_k.items():
                 ch_labels[f'{sub}-{key}'] = value
         except FileNotFoundError as e:
             print(f"File not found for subject {sub}: {e}")
             continue
 
-    df = pd.read_csv('C:\\Users\\akm87.DHE\\Documents\\github\\coganlab_PictureNaming\\Preprocessing\\utils\\atlas.csv')
+    # df = pd.read_csv('C:\\Users\\akm87.DHE\\Documents\\github\\coganlab_PictureNaming\\Preprocessing\\utils\\atlas.csv')
+    df = pd.read_csv('/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming/Preprocessing/utils/atlas.csv')
     mapping_dict = {}
     for index, row in df.iterrows():
         key = str(row['Anatomical and modified Cyto-architectonic descriptions']).split(',')[0]
