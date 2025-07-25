@@ -127,7 +127,7 @@ def get_times(name):
     Time is used as a feature in our decoding
     '''
     if 'stim' in name:
-        tmin = -0.5
+        tmin = 0
         tmax = 1
     elif 'resp' in name:
         tmin = -1

@@ -355,6 +355,22 @@ def run_pairs(root, results, stats, algo, post_fix = '', window=10):
                       col_to_use=None,
                       legend_loc='upper left',
                       significance_masks=stats)
+    
+    ################### SM COMMONS #####################
+    cond_elec_pairs = [
+        ('stim_sound'+ post_fix, 'SM_common_AIT', 'sound'),
+        ('stim_image'+ post_fix, 'SM_common_AIT', 'image'),
+        ('stim_text'+ post_fix, 'SM_common_AIT', 'text')
+    ]
+    plot_window_group(results=results,
+                      cond_elec_pairs=cond_elec_pairs,
+                      window=window,
+                      plot_dir=plot_dir,
+                      fig_title='SM_common_AIT.png',
+                      var=best_vars,
+                      col_to_use=None,
+                      legend_loc='upper left',
+                      significance_masks=stats)
 
     ################## EVENT SPECIFIC ###############
     cond_elec_pairs = [
@@ -505,7 +521,7 @@ def plot_all_indiv_sliding_window(root, results, stats, algo, window=10):
             col_to_use='elec'
         elif 'sensory' in elec:
             color=elec.split('_')[1]
-            col_to_use='elec'
+            col_to_use = 'elec'
         plot_window_group(
                 results=results,
                 cond_elec_pairs=[(cond, elec, color)],
@@ -517,6 +533,7 @@ def plot_all_indiv_sliding_window(root, results, stats, algo, window=10):
                 significance_masks=stats,
                 col_to_use=col_to_use
             )
+
 
 def plot_all_indiv_single_cond(root, results, algo):
     plot_dir = os.path.join(root, 'derivatives', 'decoding', algo, 'single_cond')

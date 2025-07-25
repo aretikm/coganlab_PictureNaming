@@ -10,17 +10,18 @@ from tqdm import tqdm
 
 
 debug = 1
-layout = get_data("PictureNaming", root=config.LAB_root)
+# layout = get_data("PictureNaming", root=config.LAB_root)
+root = '/Users/areti/Desktop/Box/CoganLab/BIDS-1.3_PictureNaming/BIDS'
     
 algo = 'PCA_LDA'
 
 # Data paths
-RESULTS_DIR = os.path.join(layout.root, "derivatives", algo, 'sliding_window', 'cm')
-SHUFFLE_DIR = os.path.join(layout.root, 'derivatives', algo, 'shuffle', 'cm')
-SAVE_DIR = os.path.join(layout.root, "derivatives",'decoding', algo, 'stats')
+RESULTS_DIR = os.path.join(root, "derivatives", algo, 'sliding_window', 'cm')
+SHUFFLE_DIR = os.path.join(root, 'derivatives', algo, 'shuffle', 'cm')
+SAVE_DIR = os.path.join(root, "derivatives",'decoding', algo, 'stats')
 os.makedirs(SAVE_DIR, exist_ok=True)
 
-combos = get_tuples_to_decode(percent=True)
+combos, _ = get_tuples_to_decode(percent=True)
 
 P_THRESH = 0.05
 N_PERM = 1000
@@ -45,10 +46,10 @@ def setup_logging(debug):
 setup_logging(debug)
 
 # --------------------- Load Accuracy Traces ---------------------
-results = load_results_variance(layout, algo, 'sliding_window')
+results = load_results_variance(root, algo, 'sliding_window')
 
 # --------------------- Load Shuffle Traces ---------------------
-shuffled = load_results_variance(layout, algo, 'shuffle')
+shuffled = load_results_variance(root, algo, 'shuffle')
 
 # --------------------- Define Time Permutation Cluster Test ---------------------
 def run_time_perm(cond, elecs, var):
