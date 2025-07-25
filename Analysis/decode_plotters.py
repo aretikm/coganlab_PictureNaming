@@ -500,18 +500,23 @@ def plot_all_indiv_sliding_window(root, results, stats, algo, window=10):
         elif 'SM' in elec:
             color = 'sensorimotor'
             col_to_use = 'elec'
+        elif 'occipital' in elec:
+            color='image'
+            col_to_use='elec'
+        elif 'sensory' in elec:
+            color=elec.split('_')[1]
+            col_to_use='elec'
         plot_window_group(
-            results=results,
-            cond_elec_pairs=[(cond, elec, color)],
-            window=window,
-            plot_dir=plot_dir,
-            fig_title=f"{cond}-{elec}.png",
-            var=var,
-            legend_loc='upper left',
-            significance_masks=stats,
-            col_to_use=col_to_use
-        )
-
+                results=results,
+                cond_elec_pairs=[(cond, elec, color)],
+                window=window,
+                plot_dir=plot_dir,
+                fig_title=f"{cond}-{elec}.png",
+                var=var,
+                legend_loc='upper left',
+                significance_masks=stats,
+                col_to_use=col_to_use
+            )
 
 def plot_all_indiv_single_cond(root, results, algo):
     plot_dir = os.path.join(root, 'derivatives', 'decoding', algo, 'single_cond')
