@@ -221,6 +221,8 @@ if get_rois:
 
     ch_labels_roi,ch_labels_clean = group.chs2atlas(data_orig.labels[0], path_dir=path_dir)
     subjs_s, chans = group.format_chans(data_orig.labels[0], skip=False)
+    
+    # occipital electrodes
     occipital = []
     for i, ch in enumerate(chans):
         try:
@@ -230,6 +232,20 @@ if get_rois:
         except KeyError as e:
             print(ch)
     sig['occipital'] = set(occipital)
+
+    #VWFA electrodes
+    vwfa = []
+    for i, ch in enumerate(chans):
+        try:
+            label = ch_labels_roi[ch]
+            if 'FuG' in label or 'LOcC' in label or 'ITG' in label or 'MTG' in label:
+                vwfa.append(i)
+        except KeyError as e:
+            print(ch)
+    sig['vwfa'] = set(vwfa)
+    
+
+
     with open(os.path.join(stat_path, 'sig_indices.pkl'), 'rb') as f:
         existing_sig = pickle.load(f)
     existing_sig.update(sig)
