@@ -230,6 +230,8 @@ def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond,
         decode = PCA_LDA
     elif decode_method == 'TDCA_SVM':
         decode = TDCA_SVM
+    elif decode_method == 'PCA_SVM':
+        decode = PCA_SVM
     else:
         raise ValueError(f"Unknown decoder: {decode_method}")
     out_dir = os.path.join(root, "derivatives", "decoding", decode_method, task)
