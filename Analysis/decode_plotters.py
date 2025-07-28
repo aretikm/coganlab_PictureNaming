@@ -552,6 +552,86 @@ def plot_all_indiv_single_cond(root, results, algo):
         plot_cm(cm, cond, elec, cats, var, plot_dir)
 
 
+def test_algos(root):
+    import os
+    import pickle
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from glob import glob
+
+    # Base decoding directory
+    base_dir = os.path.join(root, 'derivatives', 'decoding')
+
+    # Collect results: {condition: {algorithm: accuracy}}
+    results = {}
+
+    # Find all algorithms (folders inside decoding/)
+    algorithms = sorted([
+        name for name in os.listdir(base_dir)
+        if os.path.isdir(os.path.join(base_dir, name))
+    ])
+
+    # Iterate over algorithms
+    for algo in algorithms:
+        print(algo)
+        if algo == 'OLD':
+            continue
+        best_var_dir = os.path.join(base_dir, algo, "best_variances")
+        cm_dir = os.path.join(base_dir, algo, "cm")
+
+        if not os.path.exists(best_var_dir) or not os.path.exists(cm_dir):
+            continue
+
+        for png_path in glob(os.path.join(best_var_dir, "*.png")):
+            cond = os.path.splitext(os.path.basename(png_path))[0]
+            cm_path = os.path.join(cm_dir, cond + ".pkl")
+
+            if not os.path.exists(cm_path):
+                print(f"Missing CM: {cm_path}")
+                continue
+
+            with open(cm_path, "rb") as f:
+                cm = pickle.load(f)
+
+            cm_mean = np.mean(cm, axis=0)
+            acc = np.trace(cm_mean) / np.sum(cm_mean)
+
+            results.setdefault(cond, {})[algo] = acc
+
+    # Sort condition names for consistent x-axis order
+    conditions = sorted(results.keys())
+    n_conds = len(conditions)
+    n_algos = len(algorithms)
+
+    # X locations for condition groups
+    x = np.arange(n_conds)
+    bar_width = 0.8 / n_algos  # total width of each group is 0.8
+
+    # Set color map
+    colors = plt.get_cmap("tab10").colors  # or use 'Set3', 'Dark2', etc.
+
+    # Plot setup
+    fig, ax = plt.subplots(figsize=(12, 6))
+
+    # Plot each algorithm's bars
+    for i, algo in enumerate(algorithms):
+        accs = [results[cond].get(algo, 0) for cond in conditions]
+        offset = i * bar_width - (n_algos - 1) / 2 * bar_width
+        ax.bar(x + offset, accs, width=bar_width, color=colors[i % len(colors)], label=algo)
+
+    # Formatting
+    ax.set_xticks(x)
+    ax.set_xticklabels(conditions, rotation=30, ha="right")
+    ax.set_ylabel("Accuracy")
+    ax.set_ylim(0, 1)
+    ax.set_title("Decoding Accuracy by Algorithm and Condition")
+    ax.legend(title="Algorithm", bbox_to_anchor=(1.05, 1), loc="upper left")
+    plt.tight_layout()
+    plt.show()
+
+
+
+
 def main():
     # layout = get_data("PictureNaming", root=config.LAB_root)
     #root = '/Users/areti/Desktop/Box/CoganLab/BIDS-1.3_PictureNaming/BIDS'
