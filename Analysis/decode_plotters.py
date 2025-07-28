@@ -374,9 +374,10 @@ def run_pairs(root, results, stats, algo, post_fix = '', window=10):
 
     ################## EVENT SPECIFIC ###############
     cond_elec_pairs = [
-        ('stim_sound' + post_fix, 'stim_sound'+ post_fix, 'stim'),
+        ('stim_sound' + post_fix, 'stim_sound'+ post_fix, 'both'),
         ('stim_sound'+ post_fix, 'sound_SM_AIT', 'SM'),
-        ('stim_sound'+ post_fix, 'SM_common_AIT', 'sensorimotor')
+        ('stim_sound'+ post_fix, 'SM_common_AIT', 'sensorimotor'),
+        ('stim_sound' + post_fix, 'sensory_sound', 'stim')
     ]
     plot_window_group(results=results,
                       cond_elec_pairs=cond_elec_pairs,
@@ -390,8 +391,9 @@ def run_pairs(root, results, stats, algo, post_fix = '', window=10):
                       significance_masks=stats)
 
     cond_elec_pairs = [
-        ('stim_sound'+ post_fix, 'stim_sound'+ post_fix, 'stim'),
-        ('stim_sound'+ post_fix, 'sound_SM', 'both')
+        ('stim_sound'+ post_fix, 'stim_sound'+ post_fix, 'both'),
+        ('stim_sound'+ post_fix, 'sound_SM', 'sensorimotor'),
+        ('stim_sound' + post_fix, 'sensory_sound', 'stim')
     ]
     plot_window_group(results=results,
                       cond_elec_pairs=cond_elec_pairs,
@@ -405,9 +407,10 @@ def run_pairs(root, results, stats, algo, post_fix = '', window=10):
                       significance_masks=stats)
 
     cond_elec_pairs = [
-        ('stim_image'+ post_fix, 'stim_image'+ post_fix, 'stim'),
+        ('stim_image'+ post_fix, 'stim_image'+ post_fix, 'both'),
         ('stim_image'+ post_fix, 'image_SM_AIT', 'SM'),
-        ('stim_image'+ post_fix, 'SM_common_AIT', 'sensorimotor')
+        ('stim_image'+ post_fix, 'SM_common_AIT', 'sensorimotor'),
+        ('stim_image' + post_fix, 'sensory_image', 'stim')
     ]
     plot_window_group(results=results,
                       cond_elec_pairs=cond_elec_pairs,
@@ -421,8 +424,9 @@ def run_pairs(root, results, stats, algo, post_fix = '', window=10):
                       significance_masks=stats)
     
     cond_elec_pairs = [
-        ('stim_image'+ post_fix, 'stim_image'+ post_fix, 'stim'),
-        ('stim_image'+ post_fix, 'image_SM', 'both')
+        ('stim_image'+ post_fix, 'stim_image'+ post_fix, 'both'),
+        ('stim_image'+ post_fix, 'image_SM', 'sensorimotor'),
+        ('stim_image' + post_fix, 'sensory_image', 'stim')
     ]
     plot_window_group(results=results,
                       cond_elec_pairs=cond_elec_pairs,
@@ -436,9 +440,10 @@ def run_pairs(root, results, stats, algo, post_fix = '', window=10):
                       significance_masks=stats)
 
     cond_elec_pairs = [
-        ('stim_text'+ post_fix, 'stim_text'+ post_fix, 'stim'),
+        ('stim_text'+ post_fix, 'stim_text'+ post_fix, 'both'),
         ('stim_text'+ post_fix, 'text_SM_AIT', 'SM'),
-        ('stim_text'+ post_fix, 'SM_common_AIT', 'sensorimotor')
+        ('stim_text'+ post_fix, 'SM_common_AIT', 'sensorimotor'),
+        ('stim_text' + post_fix, 'sensory_text', 'stim')
     ]
     plot_window_group(results=results,
                       cond_elec_pairs=cond_elec_pairs,
@@ -452,8 +457,9 @@ def run_pairs(root, results, stats, algo, post_fix = '', window=10):
                       significance_masks=stats)
 
     cond_elec_pairs = [
-        ('stim_text'+ post_fix, 'stim_text'+ post_fix, 'stim'),
-        ('stim_text'+ post_fix, 'text_SM', 'both')
+        ('stim_text'+ post_fix, 'stim_text'+ post_fix, 'both'),
+        ('stim_text'+ post_fix, 'text_SM', 'sensorimotor'),
+        ('stim_text' + post_fix, 'sensory_text', 'stim')
     ]
     plot_window_group(results=results,
                       cond_elec_pairs=cond_elec_pairs,
@@ -550,9 +556,9 @@ def main():
     root = '/Users/areti/Desktop/Box/CoganLab/BIDS-1.3_PictureNaming/BIDS'
     
     algo = 'PCA_LDA'
-    # results = load_results_variance(root, algo, 'sliding_window')
-    # stats = load_significance_masks(root, algo)
-    # run_pairs(root, results, stats, algo, post_fix = '_LS', window=10)
+    results = load_results_variance(root, algo, 'sliding_window')
+    stats = load_significance_masks(root, algo)
+    run_pairs(root, results, stats, algo, post_fix = '_LS', window=10)
 
 
     results = load_results_variance(root, algo, 'single_cond')

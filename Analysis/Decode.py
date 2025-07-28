@@ -203,32 +203,6 @@ def subselect_elecs(data, sig_idx, cond, elecs):
     return X, y
 
 
-def PCA_LDA(X, y, cond, elecs, out_dir, var, window=None, shuffle=False):
-    cats, labels = classes_from_labels(y)
-    decoder = Decoder(cats, explained_variance=var, n_splits=5, n_repeats=10, da_type='lda')
-    cm = decoder.cv_cm(X.swapaxes(0,1), labels, normalize='true', obs_axs=0, window=window, shuffle=shuffle, average_repetitions=False)
-
-    # Save cm as a pickle
-    result = {
-        "condition": cond,
-        "elecs": elecs,
-        "data_shape": X.shape,
-        "categories": list(cats.keys()),
-        "variance_explained": var,
-        "cm": cm
-    }
-    if 'sliding_window' in out_dir:
-        result["window"] = window
-
-    o_path = os.path.join(out_dir, 'cm')
-    os.makedirs(o_path, exist_ok=True)
-    
-    with open(os.path.join(o_path, f"{cond}-{elecs}-{int(var*100)}-cm.pkl"), "wb") as f:
-        pickle.dump(result, f)
-    
-    return cm, cats
-
-
 def shuffle_wrapper(X, y, decode, cond, elecs, out_dir, var, window, shuffle=True):
     '''Runs sliding window with shuffled labels
     '''
