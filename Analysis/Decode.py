@@ -291,6 +291,10 @@ def decoding_wrapper(algo, data, sig_idx, root, task, idx_list, epochs, variance
         print(f'Running variance testing on {variances}')
         combs = (('stim_sound_LS', 'stim_sound_LS'), ('stim_image_LS', 'stim_image_LS'), ('stim_text_LS', 'stim_text_LS'))
         combos = list(itertools.product(combs, variances))
+        if debug:
+            for (epoch, idx), var in combos:
+                run_decoding(algo,root,task,epoch,data,sig_idx,idx,var,window,use_sig_elecs)
+
         Parallel(n_jobs=-1)(
             delayed(run_decoding)(algo,root,task,epoch,data,sig_idx,idx,var,window,use_sig_elecs)
             for (epoch, idx), var in tqdm(combos, desc="Decoding variance pairs")

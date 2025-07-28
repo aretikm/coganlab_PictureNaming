@@ -47,7 +47,7 @@ def TDCA_SVM(X, y, cond, elecs, out_dir, var, window=None, shuffle=False,
     fold = MinimumNaNSplit(n_splits=n_splits, n_repeats=n_repeats, random_state=None, min_non_nan=1, which='test')
 
     X = np.nan_to_num(X, nan=1e-10) # trials can't have nans
-
+    X = X.swapaxes(0,1)
     for fold_index, (train_index, test_index) in enumerate(fold.split(X, y)):
         # print(fold_index)
         train_X, train_y = X[train_index].__array__(), y[train_index].__array__()
