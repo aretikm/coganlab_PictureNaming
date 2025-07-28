@@ -568,23 +568,21 @@ def test_algos(root):
     # Find all algorithms (folders inside decoding/)
     algorithms = sorted([
         name for name in os.listdir(base_dir)
-        if os.path.isdir(os.path.join(base_dir, name))
+        if os.path.isdir(os.path.join(base_dir, name)) and 'OLD' not in name
     ])
 
     # Iterate over algorithms
     for algo in algorithms:
-        print(algo)
-        if algo == 'OLD':
-            continue
-        best_var_dir = os.path.join(base_dir, algo, "best_variances")
-        cm_dir = os.path.join(base_dir, algo, "cm")
+        best_var_dir = os.path.join(base_dir, algo, "single_cond", "best_variances")
+        cm_dir = os.path.join(base_dir, algo, "single_cond", "cm")
 
         if not os.path.exists(best_var_dir) or not os.path.exists(cm_dir):
             continue
 
         for png_path in glob(os.path.join(best_var_dir, "*.png")):
             cond = os.path.splitext(os.path.basename(png_path))[0]
-            cm_path = os.path.join(cm_dir, cond + ".pkl")
+            parts = cond.split('-')[0]
+            cm_path = os.path.join(cm_dir, cond + "-cm.pkl")
 
             if not os.path.exists(cm_path):
                 print(f"Missing CM: {cm_path}")
@@ -593,10 +591,10 @@ def test_algos(root):
             with open(cm_path, "rb") as f:
                 cm = pickle.load(f)
 
+            cm = cm['cm']
             cm_mean = np.mean(cm, axis=0)
             acc = np.trace(cm_mean) / np.sum(cm_mean)
-
-            results.setdefault(cond, {})[algo] = acc
+            results.setdefault(parts, {})[algo] = (acc)
 
     # Sort condition names for consistent x-axis order
     conditions = sorted(results.keys())
@@ -605,37 +603,67 @@ def test_algos(root):
 
     # X locations for condition groups
     x = np.arange(n_conds)
-    bar_width = 0.8 / n_algos  # total width of each group is 0.8
+    bar_width = 0.5 / n_algos  # total width of each group is 0.8
 
     # Set color map
-    colors = plt.get_cmap("tab10").colors  # or use 'Set3', 'Dark2', etc.
+    colors = plt.get_cmap("Pastel2").colors  # or use 'Set3', 'Dark2', etc.
 
     # Plot setup
     fig, ax = plt.subplots(figsize=(12, 6))
 
-    # Plot each algorithm's bars
+    # Determine the max accuracy per condition
+    max_per_condition = {
+        cond: max(results[cond].values()) for cond in conditions
+    }
+
     for i, algo in enumerate(algorithms):
         accs = [results[cond].get(algo, 0) for cond in conditions]
         offset = i * bar_width - (n_algos - 1) / 2 * bar_width
-        ax.bar(x + offset, accs, width=bar_width, color=colors[i % len(colors)], label=algo)
+        bars = ax.bar(x + offset, accs, width=bar_width,
+                    color=colors[i % len(colors)], label=algo)
+
+        for j, bar in enumerate(bars):
+            cond = conditions[j]
+            acc = accs[j]
+            is_max = np.isclose(acc, max_per_condition[cond])  # Avoid float precision issues
+
+            ax.text(
+                bar.get_x() + bar.get_width() / 2,
+                bar.get_height() + 0.01,
+                f"{acc*100:.1f}%",
+                ha='center',
+                va='bottom',
+                fontsize=9,
+                fontweight='bold' if is_max else 'normal',
+                color='black'
+            )
+    ax.axhline(0.25, color='k', linestyle='--', linewidth=1)
+    ax.text(x=len(conditions) - 0.6, y=0.25, s='Chance', color='k', va='center', ha='left', fontsize=10, style='italic')
+
+    cond_names = ['image', 'sound', 'text']
 
     # Formatting
     ax.set_xticks(x)
-    ax.set_xticklabels(conditions, rotation=30, ha="right")
+    ax.set_xticklabels(cond_names, fontsize=11, fontweight='bold', rotation=0)  # 0° is horizontal
     ax.set_ylabel("Accuracy")
-    ax.set_ylim(0, 1)
+    ax.set_ylim(0.2, 1)
     ax.set_title("Decoding Accuracy by Algorithm and Condition")
-    ax.legend(title="Algorithm", bbox_to_anchor=(1.05, 1), loc="upper left")
+    #ax.legend(title="Algorithm", bbox_to_anchor=(1.05, 1), loc="upper left")
+    ax.legend(title="Algorithm", loc="upper right")
+    ax.grid(True)
     plt.tight_layout()
-    plt.show()
+    # plt.show()
+    fname = os.path.join(base_dir, f"algorithm_comparison.png")
+    fig.savefig(fname, dpi=300, bbox_inches='tight')
 
 
 
 
 def main():
     # layout = get_data("PictureNaming", root=config.LAB_root)
-    #root = '/Users/areti/Desktop/Box/CoganLab/BIDS-1.3_PictureNaming/BIDS'
-    root = '/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS'
+    root = '/Users/areti/Desktop/Box/CoganLab/BIDS-1.3_PictureNaming/BIDS'
+    #root = '/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS'
+    test_algos(root)
     
     algo = 'SVM'
     # results = load_results_variance(root, algo, 'sliding_window')
