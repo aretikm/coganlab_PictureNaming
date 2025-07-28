@@ -4,6 +4,7 @@ import argparse
 from itertools import product
 from ieeg.io import get_data
 import traceback
+from Decoders import *
 
 from sys import platform
 import sys
@@ -228,14 +229,11 @@ def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond,
     if decode_method == 'PCA_LDA':
         decode = PCA_LDA
     elif decode_method == 'TDCA_SVM':
-        raise NotImplementedError("TDCA_SVM decoder not implemented yet.")
+        decode = TDCA_SVM
     else:
         raise ValueError(f"Unknown decoder: {decode_method}")
     out_dir = os.path.join(root, "derivatives", "decoding", decode_method, task)
-    cm_dir = os.path.join(out_dir, 'cm')
-    plot_dir = out_dir
-    os.makedirs(cm_dir, exist_ok=True)
-    os.makedirs(plot_dir, exist_ok=True)
+
 
     if use_match_cond is None:
         elecs = cond
@@ -255,13 +253,13 @@ def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond,
         # dp.plot_window_group(results=cm,
         #                      cond_elec_pairs=[(cond, elecs, elecs)],
         #                      window=int(window),
-        #                      plot_dir=plot_dir,
+        #                      plot_dir=out_dir,
         #                      fig_title=f"{cond}_{elecs}_{int(var * 100)}.png",
         #                      var=var,
         #                      subtitle=f"Event: {cond}, Electrodes: {elecs}")
     elif task == 'single_cond':
         cm, cats = decode(X, y, cond, elecs, out_dir, var)
-        # dp.plot_cm(cm, cond, elecs, cats, var, plot_dir)
+        # dp.plot_cm(cm, cond, elecs, cats, var, out_dir)
 
     elif task == 'shuffle':
         # shuffle_wrapper(X, y, decode, cond, elecs, out_dir, var, window)
