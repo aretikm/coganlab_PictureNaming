@@ -557,7 +557,7 @@ def main():
     #root = '/Users/areti/Desktop/Box/CoganLab/BIDS-1.3_PictureNaming/BIDS'
     root = '/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS'
     
-    algo = 'PCA_SVM'
+    algo = 'SVM'
     # results = load_results_variance(root, algo, 'sliding_window')
     # stats = load_significance_masks(root, algo)
     # run_pairs(root, results, stats, algo, post_fix = '_LS', window=10)
