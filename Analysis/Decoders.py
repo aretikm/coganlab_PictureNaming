@@ -76,3 +76,4 @@ def TDCA_SVM(X, y, cond, elecs, out_dir, var, window=None, shuffle=False,
 
     mats_avg = mats.mean(axis=1) # average over folds
     save_results_cms(out_dir, cond, elecs, X, cats, var, mats_avg, window)
+    return cm, cats
