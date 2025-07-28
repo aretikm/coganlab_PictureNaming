@@ -299,6 +299,7 @@ def decoding_wrapper(algo, data, sig_idx, root, task, idx_list, epochs, variance
             delayed(run_decoding)(algo,root,task,epoch,data,sig_idx,idx,var,window,use_sig_elecs)
             for (epoch, idx), var in tqdm(combos, desc="Decoding variance pairs")
         )   
+        return
 
     logging.info(f"Running combinations: {combos}")
     if debug:
