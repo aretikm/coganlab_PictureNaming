@@ -74,6 +74,16 @@ def TDCA_SVM(X, y, cond, elecs, out_dir, var, window=None, shuffle=False,
 
         mats[rep, fo, :, :] = cm
 
-    mats_avg = mats.mean(axis=1) # average over folds
-    save_results_cms(out_dir, cond, elecs, X, cats, var, mats_avg, window)
+    # Collapse the folds (axis=-3 assumes shape is (repeats, folds, n_cats, n_cats))
+    mats = np.sum(mats, axis=-3)  # Now shape is (repeats, n_cats, n_cats)
+
+    divisor = np.sum(mats, axis=-1, keepdims=True)
+    normalized = np.divide(mats, divisor, where=divisor != 0)
+
+    save_results_cms(out_dir, cond, elecs, X, cats, var, normalized, window)
     return cm, cats
+
+
+def PCA_SVM(X, y, cond, elecs, out_dir, var, window=None, shuffle=False,
+            n_splits=5, n_repeats=10):
+    from ieeg.decoding.models import PcaEstimateDecoder

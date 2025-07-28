@@ -157,7 +157,8 @@ def filter_single_cond_accuracies(results_dict):
             best_cm = None
             print(f"  Electrodes: {elecs}")
             for var, cm in sorted(var_dict.items()):
-                acc = np.trace(cm) / np.sum(cm)
+                avg_cm = cm.mean(axis=0)
+                acc = np.trace(avg_cm) / np.sum(avg_cm)
                 if acc > max_acc:
                     max_acc = acc
                     best_var = var
@@ -555,7 +556,7 @@ def main():
     # layout = get_data("PictureNaming", root=config.LAB_root)
     root = '/Users/areti/Desktop/Box/CoganLab/BIDS-1.3_PictureNaming/BIDS'
     
-    algo = 'PCA_LDA'
+    algo = 'TDCA_SVM'
     results = load_results_variance(root, algo, 'sliding_window')
     stats = load_significance_masks(root, algo)
     run_pairs(root, results, stats, algo, post_fix = '_LS', window=10)
