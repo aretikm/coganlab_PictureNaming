@@ -129,7 +129,7 @@ def PCA_SVM(X, y, cond, elecs, out_dir, var, window=None, shuffle=False,
     return cm, cats
 
 
-def SVM(X, y, cond, elecs, out_dir, window=None, shuffle=False,
+def SVM(X, y, cond, elecs, out_dir, var, window=None, shuffle=False,
         n_splits=5, n_repeats=10, obs_axs=1, C=1.0, kernel='linear'):
     from sklearn.svm import SVC
     from ieeg.calc.oversample import MinimumNaNSplit
