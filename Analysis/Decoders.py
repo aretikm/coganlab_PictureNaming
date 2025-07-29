@@ -20,11 +20,13 @@ def save_results_cms(data, y, normalized, decode_opts):
     elecs = decode_opts['idx']
     var = decode_opts['variance']
 
+    postfix = decode_opts['postfix']
+    
     if var is None:
-        fname = f"{cond}-{elecs}-cm.pkl"
+        fname = f"{cond}-{elecs}-{postfix}-cm.pkl"
     else:
         fname = f"{cond}-{elecs}-{int(var*100)}-cm.pkl"
-    
+
     with open(os.path.join(o_path, fname), "wb") as f:
         pickle.dump(result, f)
 
@@ -145,6 +147,21 @@ def linearSVM(data, y, decode_opts, C=1.0, kernel='linear'):
     return
 
 
+def augment(x_train, y_train, obs_axs=0, step=1, reps=1):
+    x_aug = [x_train]
+    y_aug = [y_train]
+
+    for _ in range(reps):
+        shifted = np.roll(x_train, shift=step, axis=1)
+        x_aug.append(shifted)
+        y_aug.append(y_train)
+
+    x_cat = np.concatenate(x_aug, axis=obs_axs)
+    y_cat = np.concatenate(y_aug)
+
+    return x_cat, y_cat
+
+
 def run_cm(model, data, y, decode_opts, n_splits=5, n_repeats=10, obs_axs=1, fold=None,
                     fit_fn=None, predict_fn=None, n_jobs=-1):
     """
@@ -238,7 +255,7 @@ def run_cm(model, data, y, decode_opts, n_splits=5, n_repeats=10, obs_axs=1, fol
             x_test = x_test.reshape(x_test.shape[0], -1)
 
         if decode_opts['augment']:
-            x_train, y_train = augment(x_train, y_train, obs_axis=0)
+            x_train, y_train = augment(x_train, y_train)
 
         fit_fn(local_model, x_train, y_train)
         preds = predict_fn(local_model, x_test)

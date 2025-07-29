@@ -223,7 +223,7 @@ def shuffle_wrapper(X, y, decode, cond, elecs, out_dir, var, window, shuffle=Tru
                             subtitle=f"Event: {cond}, Electrodes: {elecs}")
 
 
-def run_decoding(decode_opts, use_sig_elecs=True):
+def run_decoding(decode_opts):
     '''
     Decode a single condition for a single condition.
     '''
@@ -247,28 +247,24 @@ def run_decoding(decode_opts, use_sig_elecs=True):
     data, sig_idx = load_data(decode_opts['config']['root'], 'zscore', name='stim')
 
     X, y = subselect_elecs(data, sig_idx, decode_opts['epoch'], decode_opts['idx'])
-
+    task = decode_opts['config']['task']
+    
     if task == 'sliding_window':
-        cm, cats = decode(X, y, cond, elecs, out_dir, var, window=int(window))
-        # dp.plot_window_group(results=cm,
-        #                      cond_elec_pairs=[(cond, elecs, elecs)],
-        #                      window=int(window),
-        #                      plot_dir=out_dir,
-        #                      fig_title=f"{cond}_{elecs}_{int(var * 100)}.png",
-        #                      var=var,
-        #                      subtitle=f"Event: {cond}, Electrodes: {elecs}")
+        raise NotImplementedError("Sliding Window not implemented for custom decoders")
+        cm, cats = decode(X, y, decode_opts)
+        
     elif task == 'single_cond':
-        cm, cats = decode(X, y, cond, elecs, out_dir, var)
+        decode(X, y, decode_opts)
         # dp.plot_cm(cm, cond, elecs, cats, var, out_dir)
 
     elif task == 'shuffle':
-        # shuffle_wrapper(X, y, decode, cond, elecs, out_dir, var, window)
+        raise NotImplementedError("Shuffle not implemented for custom decoders")
         cm, cats = decode(X, y, cond, elecs, out_dir, var, window=int(window), shuffle=True)
     else:
         raise ValueError(f"Unknown task: {task}")
         
 
-    logging.info(f"Finished decoding for {cond}")
+    logging.info(f"Finished decoding for {decode_opts['epoch']}")
 
 
 def decoding_wrapper(config_opts):
@@ -292,7 +288,8 @@ def decoding_wrapper(config_opts):
     decode_opts = {
                 'config': config_opts,
                 'augment': True,
-                'flatten': flatten
+                'flatten': flatten,
+                'postfix': 'augmented'
             }
     
     combos, bv = get_tuples_to_decode(single_cond=single_cond, use_var=var)
