@@ -30,10 +30,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description="Decoding pipeline for PictureNaming")
     parser.add_argument('--task', type=str, help='decoding condition as str (options: single_cond, sliding_window, shuffle)')
     parser.add_argument('--decode', type=str, help='decoding algorithm to use as str (options: PCA_LDA, TDCA_SVM)', default='PCA_LDA')
-    parser.add_argument('--conds', type=int, default=0)
-    parser.add_argument('--idx', type=str, nargs='+', help='names of sig index dictionary keys to use to extract significant electrodes in various conditions. Check sig_indices.pkl for list of options.', default='all')
     parser.add_argument('--win', type=int, default=10)
-    parser.add_argument('--variance', type=float, nargs='+', help='explained variance values to try (e.g. --variance 0.6 0.7 0.8)', default=[0.80])
     parser.add_argument('--debug', type=bool, default=False)
     return parser.parse_args()
 
@@ -101,7 +98,7 @@ def get_epoch_config(epoch_mode):
         return ('Stimulus/image/ListenSpeak', 'Stimulus/text/ListenSpeak')
     
 
-def get_tuples_to_decode(percent=False, single_cond=False):
+def get_tuples_to_decode(use_var, percent=False, single_cond=False):
     '''Returns all defaults to run decoding on
     '''
     import itertools
@@ -111,16 +108,21 @@ def get_tuples_to_decode(percent=False, single_cond=False):
         best_vars = [0.6, 0.7, 0.9] # ORDER: sound, image, text
     best_vars = [int(v * 100) for v in best_vars] if percent else best_vars
 
+    if use_var:
+        bv = best_vars
+    else:
+        bv=None
+
     combos = []
-    # combos += list(itertools.product(['stim_sound_LS'], ['sensory_sound', 'stim_sound_LS', 'sound_SM', 'sound_SM_AIT', 'SM_common_AIT'], [best_vars[0]]))
-    # combos += list(itertools.product(['stim_image_LS'], ['sensory_image', 'occipital', 'stim_image_LS', 'image_SM', 'image_SM_AIT', 'SM_common_AIT'], [best_vars[1]]))
-    # combos += list(itertools.product(['stim_text_LS'], ['sensory_text', 'occipital', 'vwfa', 'stim_text_LS', 'text_SM', 'text_SM_AIT', 'SM_common_AIT'], [best_vars[2]]))
+    # combos += list(itertools.product(['stim_sound_LS'], ['sensory_sound', 'stim_sound_LS', 'sound_SM', 'sound_SM_AIT', 'SM_common_AIT']))
+    # combos += list(itertools.product(['stim_image_LS'], ['sensory_image', 'occipital', 'stim_image_LS', 'image_SM', 'image_SM_AIT', 'SM_common_AIT']))
+    # combos += list(itertools.product(['stim_text_LS'], ['sensory_text', 'occipital', 'vwfa', 'stim_text_LS', 'text_SM', 'text_SM_AIT', 'SM_common_AIT']))
 
-    combos += list(itertools.product(['stim_sound_LS'], ['stim_sound_LS'], [best_vars[0]]))
-    combos += list(itertools.product(['stim_image_LS'], ['stim_image_LS'], [best_vars[1]]))
-    combos += list(itertools.product(['stim_text_LS'], ['stim_text_LS'], [best_vars[2]]))
+    combos += list(itertools.product(['stim_sound_LS'], ['stim_sound_LS']))
+    combos += list(itertools.product(['stim_image_LS'], ['stim_image_LS']))
+    combos += list(itertools.product(['stim_text_LS'], ['stim_text_LS']))
 
-    return combos, best_vars
+    return combos, bv
 
 
 def get_times(name, samples=False):
@@ -143,18 +145,18 @@ def get_times(name, samples=False):
     return tmin, tmax
 
 
-def load_data(layout, data_type, name):
+def load_data(root, data_type, name):
     '''Loads in zscores from LabeledArray.tofile() located in derivatives/stats/group
     '''
     from ieeg.arrays.label import LabeledArray
     import pickle
 
 
-    with open(os.path.join(layout.root, 'derivatives', 'stats', 'group', 'sig_indices.pkl'), 'rb') as f:
+    with open(os.path.join(root, 'derivatives', 'stats', 'group', 'sig_indices.pkl'), 'rb') as f:
         sig_idx = pickle.load(f)
 
 
-    z_path = os.path.join(layout.root, 'derivatives', 'stats', 'group', data_type)
+    z_path = os.path.join(root, 'derivatives', 'stats', 'group', data_type)
 
     out = LabeledArray.fromfile(z_path)
     
@@ -221,36 +223,29 @@ def shuffle_wrapper(X, y, decode, cond, elecs, out_dir, var, window, shuffle=Tru
                             subtitle=f"Event: {cond}, Electrodes: {elecs}")
 
 
-def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond, var, window, use_sig_elecs=True):
+def run_decoding(decode_opts, use_sig_elecs=True):
     '''
     Decode a single condition for a single condition.
     '''
     # Decide which decoder to use
-    if decode_method == 'PCA_LDA':
+    algo = decode_opts['config_opts']['algo']
+    if algo == 'PCA_LDA':
         decode = PCA_LDA
-    elif decode_method == 'TDCA_SVM':
+    elif algo == 'TDCA_SVM':
         decode = TDCA_SVM
-    elif decode_method == 'PCA_SVM':
+    elif algo == 'PCA_SVM':
         decode = PCA_SVM
-    elif decode_method == 'linearSVM':
+    elif algo == 'linearSVM':
         decode = linearSVM
     else:
-        raise ValueError(f"Unknown decoder: {decode_method}")
-    out_dir = os.path.join(root, "derivatives", "decoding", decode_method, task)
+        raise ValueError(f"Unknown decoder: {algo}")
+    out_dir = os.path.join(decode_opts['config_opts']['root'], "derivatives", "decoding", algo, decode_opts['config_opts']['task'])
 
-
-    if use_match_cond is None:
-        elecs = cond
-    else:
-        elecs = use_match_cond
-
-    logging.info(f"Running decoding for {cond}, electrodes: {use_match_cond}")
-
-    if 'Start' in cond or ('resp' in cond and use_sig_elecs):
-        logging.info(f"Skipping {cond} due to cue or response")
-        return
+    logging.info(f"Running decoding for {decode_opts['epoch']}, electrodes: {decode_opts['idx']}")
     
-    X, y = subselect_elecs(data, sig_idx, cond, elecs)
+    data, sig_idx = load_data(decode_opts['config_opts']['root'], 'zscore', name='stim')
+
+    X, y = subselect_elecs(data, sig_idx, decode_opts['epoch'], decode_opts['idx'])
 
     if task == 'sliding_window':
         cm, cats = decode(X, y, cond, elecs, out_dir, var, window=int(window))
@@ -275,46 +270,39 @@ def run_decoding(decode_method, root, task, cond, data, sig_idx, use_match_cond,
     logging.info(f"Finished decoding for {cond}")
 
 
-def decoding_wrapper(algo, data, sig_idx, root, task, idx_list, epochs, variances, window=None, use_sig_elecs=True, debug=False):
+def decoding_wrapper(config_opts, debug=False):
     from joblib import Parallel, delayed
     from tqdm import tqdm
     import itertools
 
-    if task == 'single_cond':
+    if config_opts['task'] == 'single_cond':
         single_cond=True
     else:
         single_cond=False
 
-    if 'custom' in idx_list:
-        combos, bv = get_tuples_to_decode(single_cond=single_cond)
+
+    if 'PCA' in config_opts['algo'] or 'TDCA' in config_opts['algo']:
+        var=True
     else:
-        combos = list(itertools.product(epochs, idx_list, [variances[0]]))
-        combos = [(e, None if i == 'None' else i, v) for e, i, v in combos]
-
-    if len(variances) > 1: # RUN VARIANCE TESTING
-        print(f'Running variance testing on {variances}')
-        combs = (('stim_sound_LS', 'stim_sound_LS'), ('stim_image_LS', 'stim_image_LS'), ('stim_text_LS', 'stim_text_LS'))
-        combos = list(itertools.product(combs, variances))
-        if debug:
-            for (epoch, idx), var in combos:
-                run_decoding(algo,root,task,epoch,data,sig_idx,idx,var,window,use_sig_elecs)
-
-        Parallel(n_jobs=-1)(
-            delayed(run_decoding)(algo,root,task,epoch,data,sig_idx,idx,var,window,use_sig_elecs)
-            for (epoch, idx), var in tqdm(combos, desc="Decoding variance pairs")
-        )   
-        return
+        var=False
+    combos, bv = get_tuples_to_decode(single_cond=single_cond, use_var=var)
 
     logging.info(f"Running combinations: {combos}")
     if debug:
-        for epoch, idx, var in combos: # RUNNING COMBOS 1 AT A TIME TO DEBUG
-            run_decoding(algo,root,task,epoch,data,sig_idx,idx,var,window,use_sig_elecs)
+        for i, (epoch, idx) in enumerate(combos): # RUNNING COMBOS 1 AT A TIME TO DEBUG
+            decode_opts = {
+                'config': config_opts,
+                'epoch': epoch,
+                'idx': idx,
+                'variance': bv[i] if bv[i] is not None else None
+            }
+            run_decoding(decode_opts)
         return
 
     # Parallel decoding across all epoch × condition combinations
     Parallel(n_jobs=-1)(
-        delayed(run_decoding)(algo,root,task,epoch,data,sig_idx,idx,var,window,use_sig_elecs)
-        for epoch, idx, var in tqdm(combos, desc="Decoding epoch-idx pairs")
+        delayed(run_decoding)(decode_opts)
+        for i, (epoch, idx) in enumerate(tqdm(combos, desc="Decoding epoch-idx pairs"))
     )
 
 
@@ -323,20 +311,19 @@ def main():
     layout = get_data("PictureNaming", root=config.LAB_root)
     root = layout.root
     task = args.task
-    ep = get_epoch_config(args.conds)
-    try:
-        e, t, names = zip(*(ph.zip_epochs([ep])))
-    except ValueError:
-        e, t, names = zip(*(ph.zip_epochs(ep)))
+
     algo = args.decode
     window = args.win or None
-    variances = args.variance
     debug = args.debug
-    idx_list = args.idx
 
-    data, sig_idx = load_data(layout, 'zscore', name='stim')
-
-    decoding_wrapper(algo, data, sig_idx, root, task, idx_list, names, variances, window, debug=debug)
+    config_opts = {
+        'root': root,
+        'task': task,
+        'algo': algo,
+        'window': window,
+    }
+    
+    decoding_wrapper(config_opts, debug=debug)
 
 
 if __name__ == '__main__':

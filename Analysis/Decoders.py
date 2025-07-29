@@ -18,8 +18,13 @@ def save_results_cms(out_dir, cond, elecs, X, cats, var, cm, win=None):
 
     o_path = os.path.join(out_dir, 'cm')
     os.makedirs(o_path, exist_ok=True)
+
+    if var is None:
+        fname = f"{cond}-{elecs}-cm.pkl"
+    else:
+        fname = f"{cond}-{elecs}-{int(var*100)}-cm.pkl"
     
-    with open(os.path.join(o_path, f"{cond}-{elecs}-{int(var*100)}-cm.pkl"), "wb") as f:
+    with open(os.path.join(o_path, fname), "wb") as f:
         pickle.dump(result, f)
 
 
@@ -151,6 +156,22 @@ def linearSVM(X, y, cond, elecs, out_dir, var, window=None, shuffle=False,
     model = SVC(C=C, kernel=kernel)
 
     for fold_index, (train_idx, test_idx) in enumerate(fold.split(data, y)):
+
+        x_train_raw = data[train_idx]
+        y_train_raw = labels[train_idx]
+        x_test = data[test_idx]
+        y_test = labels[test_idx]
+        
+        if do_augment:
+            x_train, y_train = augment_data(x_train_raw, y_train_raw,
+                                                    step=augment_step,
+                                                    reps=augment_reps,
+                                                    obs_axis=0)
+        else:
+            x_train, y_train = x_train_raw, y_train_raw
+
+
+
         x_stacked, y_train, y_test = sample_fold(train_idx, test_idx, data,
                                              labels, label_cats, 0, True,
                                              np)
