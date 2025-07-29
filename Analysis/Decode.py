@@ -30,7 +30,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description="Decoding pipeline for PictureNaming")
     parser.add_argument('--task', type=str, help='decoding condition as str (options: single_cond, sliding_window, shuffle)')
     parser.add_argument('--decode', type=str, help='decoding algorithm to use as str (options: PCA_LDA, TDCA_SVM)', default='PCA_LDA')
-    parser.add_argument('--win', type=int, default=10)
+    parser.add_argument('--win', type=int, default=None)
     parser.add_argument('--debug', type=bool, default=False)
     return parser.parse_args()
 
@@ -228,7 +228,7 @@ def run_decoding(decode_opts, use_sig_elecs=True):
     Decode a single condition for a single condition.
     '''
     # Decide which decoder to use
-    algo = decode_opts['config_opts']['algo']
+    algo = decode_opts['config']['algo']
     if algo == 'PCA_LDA':
         decode = PCA_LDA
     elif algo == 'TDCA_SVM':
@@ -239,11 +239,11 @@ def run_decoding(decode_opts, use_sig_elecs=True):
         decode = linearSVM
     else:
         raise ValueError(f"Unknown decoder: {algo}")
-    out_dir = os.path.join(decode_opts['config_opts']['root'], "derivatives", "decoding", algo, decode_opts['config_opts']['task'])
+    out_dir = os.path.join(decode_opts['config']['root'], "derivatives", "decoding", algo, decode_opts['config']['task'])
 
     logging.info(f"Running decoding for {decode_opts['epoch']}, electrodes: {decode_opts['idx']}")
     
-    data, sig_idx = load_data(decode_opts['config_opts']['root'], 'zscore', name='stim')
+    data, sig_idx = load_data(decode_opts['config']['root'], 'zscore', name='stim')
 
     X, y = subselect_elecs(data, sig_idx, decode_opts['epoch'], decode_opts['idx'])
 
@@ -294,7 +294,7 @@ def decoding_wrapper(config_opts, debug=False):
                 'config': config_opts,
                 'epoch': epoch,
                 'idx': idx,
-                'variance': bv[i] if bv[i] is not None else None
+                'variance': bv[i] if bv is not None else None
             }
             run_decoding(decode_opts)
         return
