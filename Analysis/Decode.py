@@ -239,7 +239,8 @@ def run_decoding(decode_opts, use_sig_elecs=True):
         decode = linearSVM
     else:
         raise ValueError(f"Unknown decoder: {algo}")
-    out_dir = os.path.join(decode_opts['config']['root'], "derivatives", "decoding", algo, decode_opts['config']['task'])
+    
+    decode_opts['out_dir'] = os.path.join(decode_opts['config']['root'], "derivatives", "decoding", algo, decode_opts['config']['task'])
 
     logging.info(f"Running decoding for {decode_opts['epoch']}, electrodes: {decode_opts['idx']}")
     
@@ -270,7 +271,7 @@ def run_decoding(decode_opts, use_sig_elecs=True):
     logging.info(f"Finished decoding for {cond}")
 
 
-def decoding_wrapper(config_opts, debug=False):
+def decoding_wrapper(config_opts):
     from joblib import Parallel, delayed
     from tqdm import tqdm
     import itertools
@@ -282,26 +283,34 @@ def decoding_wrapper(config_opts, debug=False):
 
 
     if 'PCA' in config_opts['algo'] or 'TDCA' in config_opts['algo']:
+        flatten=False
         var=True
     else:
+        flatten=True
         var=False
+
+    decode_opts = {
+                'config': config_opts,
+                'augment': True,
+                'flatten': flatten
+            }
+    
     combos, bv = get_tuples_to_decode(single_cond=single_cond, use_var=var)
 
     logging.info(f"Running combinations: {combos}")
-    if debug:
+    if config_opts['debug']:
         for i, (epoch, idx) in enumerate(combos): # RUNNING COMBOS 1 AT A TIME TO DEBUG
-            decode_opts = {
-                'config': config_opts,
-                'epoch': epoch,
-                'idx': idx,
-                'variance': bv[i] if bv is not None else None
-            }
+            decode_opts['epoch'] = epoch
+            decode_opts['idx'] = idx
+            decode_opts['variance'] = bv[i] if bv is not None else None
             run_decoding(decode_opts)
         return
 
     # Parallel decoding across all epoch × condition combinations
     Parallel(n_jobs=-1)(
-        delayed(run_decoding)(decode_opts)
+        delayed(run_decoding)(decode_opts.update({'epoch': epoch,
+                                                  'idx': idx,
+                                                  'variance': bv[i] if bv is not None else None}))
         for i, (epoch, idx) in enumerate(tqdm(combos, desc="Decoding epoch-idx pairs"))
     )
 
@@ -321,9 +330,10 @@ def main():
         'task': task,
         'algo': algo,
         'window': window,
+        'debug': debug
     }
     
-    decoding_wrapper(config_opts, debug=debug)
+    decoding_wrapper(config_opts)
 
 
 if __name__ == '__main__':

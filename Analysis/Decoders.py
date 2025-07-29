@@ -3,21 +3,22 @@ import os
 import pickle
 import numpy as np
 
-def save_results_cms(out_dir, cond, elecs, X, cats, var, cm, win=None):
+def save_results_cms(data, y, normalized, decode_opts):
     # Save cm as a pickle
+    cats, _ = classes_from_labels(y)
     result = {
-        "condition": cond,
-        "elecs": elecs,
-        "data_shape": X.shape,
+        "data_shape": data.shape,
         "categories": list(cats.keys()),
-        "variance_explained": var,
-        "cm": cm
+        "cm": normalized,
+        "decode_opts": decode_opts
     }
-    if 'sliding_window' in out_dir:
-        result["window"] = win
-
+    
+    out_dir = decode_opts['out_dir']
     o_path = os.path.join(out_dir, 'cm')
     os.makedirs(o_path, exist_ok=True)
+    cond = decode_opts['epoch']
+    elecs = decode_opts['idx']
+    var = decode_opts['variance']
 
     if var is None:
         fname = f"{cond}-{elecs}-cm.pkl"
@@ -134,63 +135,140 @@ def PCA_SVM(X, y, cond, elecs, out_dir, var, window=None, shuffle=False,
     return cm, cats
 
 
-def linearSVM(X, y, cond, elecs, out_dir, var, window=None, shuffle=False,
-        n_splits=5, n_repeats=10, obs_axs=1, C=1.0, kernel='linear'):
+def linearSVM(data, y, decode_opts, C=1.0, kernel='linear'):
     from sklearn.svm import SVC
+
+    model = SVC(C=C, kernel=kernel)
+    normalized = run_cm(model, data, y, decode_opts)
+
+    save_results_cms(data, y, normalized, decode_opts)
+    return
+
+
+def run_cm(model, data, y, decode_opts, n_splits=5, n_repeats=10, obs_axs=1, fold=None,
+                    fit_fn=None, predict_fn=None, n_jobs=-1):
+    """
+    Perform repeated cross-validated decoding and return a normalized confusion matrix.
+
+    This function performs decoding using a specified model across multiple cross-validation
+    folds and repetitions. It supports optional data augmentation, data flattening,
+    parallel computation, and custom fit/predict functions. Each fold produces a confusion
+    matrix which is aggregated and normalized at the end.
+
+    Parameters
+    ----------
+    model : object
+        A scikit-learn-style estimator with `.fit()` and `.predict()` methods.
+
+    data : np.ndarray
+        Input data of shape (n_observations, ...) along `obs_axs`. Will be reshaped if
+        `decode_opts['flatten']` is True.
+
+    y : np.ndarray or list
+        Class labels corresponding to each observation in `data`.
+
+    decode_opts : dict
+        Dictionary containing decoding options. Must include:
+            - decode_opts['flatten'] : bool
+                Whether to flatten the input data before decoding.
+            - decode_opts['config']['debug'] : bool
+                If True, prints debugging info during each fold.
+            - decode_opts['augment'] : bool
+                If True, augments the input data
+
+    n_splits : int, optional
+        Number of cross-validation splits per repetition (default is 5).
+
+    n_repeats : int, optional
+        Number of repeated cross-validation runs (default is 10).
+
+    obs_axs : int, optional
+        Axis of the input array that corresponds to observations/trials (default is 1).
+
+    fold : sklearn-style splitter or None, optional
+        Custom fold splitter. If None, uses MinimumNaNSplit with default settings.
+
+    fit_fn : callable, optional
+        Custom function to fit the model, with signature (model, x_train, y_train).
+        Defaults to model.fit().
+
+    predict_fn : callable, optional
+        Custom function to predict using the model, with signature (model, x_test).
+        Defaults to model.predict().
+
+    n_jobs : int, optional
+        Number of jobs for parallel processing. -1 uses all available cores (default is -1).
+
+    Returns
+    -------
+    normalized : np.ndarray
+        Normalized confusion matrix of shape (n_classes, n_classes), averaged across folds.
+        Each row is normalized by its total number of true samples.
+    """
     from ieeg.calc.oversample import MinimumNaNSplit
     from ieeg.decoding.decode import sample_fold, confusion_matrix
-
+    from copy import deepcopy
+    from joblib import Parallel, delayed
+    debug = decode_opts['config']['debug']
     cats, labels = classes_from_labels(y)
     label_cats = np.asarray(list(cats.values()))
-
-    data = X.swapaxes(0, obs_axs)  # observations in first axis
     n_cats = len(cats)
     out_shape = (n_repeats, n_splits, n_cats, n_cats)
     mats = np.zeros(out_shape, dtype=np.int16)
 
-    fold = MinimumNaNSplit(
-        n_splits=n_splits, n_repeats=n_repeats,
-        random_state=None, min_non_nan=1, which='test'
+    fold = fold or MinimumNaNSplit(
+        n_splits=n_splits, n_repeats=n_repeats, random_state=None, min_non_nan=1, which='test'
     )
 
-    model = SVC(C=C, kernel=kernel)
+    data = data.swapaxes(0, obs_axs)
+    fit_fn = fit_fn or (lambda model, x, y: model.fit(x, y))
+    predict_fn = predict_fn or (lambda model, x: model.predict(x))
 
-    for fold_index, (train_idx, test_idx) in enumerate(fold.split(data, y)):
+    def process_fold(fold_index, train_idx, test_idx):
+        local_model = deepcopy(model)
 
-        x_train_raw = data[train_idx]
-        y_train_raw = labels[train_idx]
-        x_test = data[test_idx]
-        y_test = labels[test_idx]
-        
-        if do_augment:
-            x_train, y_train = augment_data(x_train_raw, y_train_raw,
-                                                    step=augment_step,
-                                                    reps=augment_reps,
-                                                    obs_axis=0)
-        else:
-            x_train, y_train = x_train_raw, y_train_raw
+        x_stacked, y_train, y_test = sample_fold(
+            train_idx, test_idx, data, labels, label_cats, 0, True, np
+        )
+        x_train = x_stacked[:len(train_idx)]
+        x_test = x_stacked[len(train_idx):]
 
+        if decode_opts['flatten']:
+            x_train = x_train.reshape(x_train.shape[0], -1)
+            x_test = x_test.reshape(x_test.shape[0], -1)
 
+        if decode_opts['augment']:
+            x_train, y_train = augment(x_train, y_train, obs_axis=0)
 
-        x_stacked, y_train, y_test = sample_fold(train_idx, test_idx, data,
-                                             labels, label_cats, 0, True,
-                                             np)
-        x_flat = x_stacked.reshape(x_stacked.shape[0], -1)
-        x_train, x_test = (x_flat[:train_idx.shape[0]],
-                           x_flat[train_idx.shape[0]:])
+        fit_fn(local_model, x_train, y_train)
+        preds = predict_fn(local_model, x_test)
 
-        model.fit(x_train, y_train)
-        pred = model.predict(x_test)
-        cm = confusion_matrix(y_test, pred, labels=label_cats)
-        rep = fold_index // n_splits
-        fo = fold_index % n_splits
+        cm = confusion_matrix(y_test, preds, labels=label_cats)
 
-        mats[rep, fo, :, :] = cm
+        if debug:
+            print(f"[DEBUG] Fold {fold_index}:")
+            print(f"  x_train shape: {x_train.shape}")
+            print(f"  x_test shape:  {x_test.shape}")
+            print(f"  Confusion matrix:\n{cm}")
+
+        rep, fo = divmod(fold_index, n_splits)
+        return rep, fo, cm
     
-    mats = np.sum(mats, axis=-3)  # Now shape is (repeats, n_cats, n_cats)
+    folds = list(enumerate(fold.split(data, y)))
 
+    if debug:
+        results = [process_fold(i, train_idx, test_idx) for i, (train_idx, test_idx) in folds]
+    else:
+        results = Parallel(n_jobs=n_jobs)(
+            delayed(process_fold)(i, train_idx, test_idx)
+            for i, (train_idx, test_idx) in folds
+        )
+
+    for rep, fo, cm in results:
+        mats[rep, fo, :, :] = cm
+
+    mats = np.sum(mats, axis=-3)
     divisor = np.sum(mats, axis=-1, keepdims=True)
     normalized = np.divide(mats, divisor, where=divisor != 0)
+    return normalized
 
-    save_results_cms(out_dir, cond, elecs, X, cats, var, normalized, window)
-    return cm, cats
