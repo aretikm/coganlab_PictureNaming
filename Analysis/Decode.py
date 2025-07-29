@@ -305,9 +305,7 @@ def decoding_wrapper(config_opts):
 
     # Parallel decoding across all epoch × condition combinations
     Parallel(n_jobs=-1)(
-        delayed(run_decoding)(decode_opts.update({'epoch': epoch,
-                                                  'idx': idx,
-                                                  'variance': bv[i] if bv is not None else None}))
+        delayed(run_decoding)({**deepcopy(decode_opts), 'epoch': epoch, 'idx': idx, 'variance': bv[i] if bv is not None else None})
         for i, (epoch, idx) in enumerate(tqdm(combos, desc="Decoding epoch-idx pairs"))
     )
 
