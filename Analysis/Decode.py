@@ -290,7 +290,7 @@ def decoding_wrapper(config_opts):
                 'config': config_opts,
                 'augment': True,
                 'flatten': flatten,
-                'postfix': 'augmented'
+                'postfix': 'augmented_rep1'
             }
     
     combos, bv = get_tuples_to_decode(single_cond=single_cond, use_var=var)
