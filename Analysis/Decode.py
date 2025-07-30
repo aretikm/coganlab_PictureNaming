@@ -288,9 +288,9 @@ def decoding_wrapper(config_opts):
 
     decode_opts = {
                 'config': config_opts,
-                'augment': {'steps': 1, 'reps': 1},
+                'augment': {'steps': 1, 'reps': 2},
                 'flatten': flatten,
-                'postfix': 'augmented_rep1'
+                'postfix': 'augmented_rep2'
             }
     
     combos, bv = get_tuples_to_decode(single_cond=single_cond, use_var=var)
