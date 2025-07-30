@@ -271,6 +271,7 @@ def decoding_wrapper(config_opts):
     from joblib import Parallel, delayed
     from tqdm import tqdm
     import itertools
+    from copy import deepcopy
 
     if config_opts['task'] == 'single_cond':
         single_cond=True

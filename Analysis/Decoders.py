@@ -242,8 +242,7 @@ def run_cm(model, data, y, decode_opts, n_splits=5, n_repeats=10, obs_axs=1, fol
     predict_fn = predict_fn or (lambda model, x: model.predict(x))
 
     def process_fold(fold_index, train_idx, test_idx):
-        # local_model = deepcopy(model)
-        local_model = model
+        local_model = deepcopy(model)
 
         x_stacked, y_train, y_test = sample_fold(
             train_idx, test_idx, data, labels, label_cats, 0, True, np
