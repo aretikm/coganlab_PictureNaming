@@ -241,6 +241,8 @@ def run_decoding(decode_opts):
         decode = rbfSVM
     elif algo == 'polySVM':
         decode = polySVM
+    elif algo == 'sigmoidSVM':
+        decode = sigmoidSVM
     else:
         raise ValueError(f"Unknown decoder: {algo}")
     
