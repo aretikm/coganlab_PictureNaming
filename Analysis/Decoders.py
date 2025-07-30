@@ -157,6 +157,16 @@ def rbfSVM(data, y, decode_opts, C=1.0):
     return
 
 
+def polySVM(data, y, decode_opts, C=1.0):
+    from sklearn.svm import SVC
+
+    model = SVC(C=C, kernel='rbf')
+    normalized = run_cm(model, data, y, decode_opts)
+
+    save_results_cms(data, y, normalized, decode_opts)
+    return
+
+
 def augment(x_train, y_train, step, reps, obs_axs=0):
     x_aug = [x_train]
     y_aug = [y_train]
