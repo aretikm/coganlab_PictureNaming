@@ -31,6 +31,26 @@ def save_results_cms(data, y, normalized, decode_opts):
         pickle.dump(result, f)
 
 
+def save_results_cms_old(out_dir, cond, elecs, X, cats, var, cm, win=None):
+    # Save cm as a pickle
+    result = {
+        "condition": cond,
+        "elecs": elecs,
+        "data_shape": X.shape,
+        "categories": list(cats.keys()),
+        "variance_explained": var,
+        "cm": cm
+    }
+    if 'sliding_window' in out_dir:
+        result["window"] = win
+
+    o_path = os.path.join(out_dir, 'cm')
+    os.makedirs(o_path, exist_ok=True)
+
+    with open(os.path.join(o_path, f"{cond}-{elecs}-old-cm.pkl"), "wb") as f:
+        pickle.dump(result, f)
+
+
 def PCA_LDA(X, y, cond, elecs, out_dir, var, window=None, shuffle=False):
     from ieeg.decoding.decode import Decoder
     cats, labels = classes_from_labels(y)
@@ -137,58 +157,7 @@ def PCA_SVM(X, y, cond, elecs, out_dir, var, window=None, shuffle=False,
     return cm, cats
 
 
-# def linearSVM_old(X, y, cond, elecs, out_dir, var, window=None, shuffle=False,
-#         n_splits=5, n_repeats=10, obs_axs=1, C=1.0, kernel='linear')
-def linearSVM_old(data, y, decode_opts, C=1.0):
-    from sklearn.svm import SVC
-    from ieeg.calc.oversample import MinimumNaNSplit
-    from ieeg.decoding.decode import sample_fold, confusion_matrix
-
-    cats, labels = classes_from_labels(y)
-    label_cats = np.asarray(list(cats.values()))
-
-    data = data.swapaxes(0, 1)  # observations in first axis
-    n_cats = len(cats)
-    n_repeats = 10
-    n_splits=5
-    kernel='linear'
-    out_shape = (n_repeats, n_splits, n_cats, n_cats)
-    mats = np.zeros(out_shape, dtype=np.int16)
-
-    fold = MinimumNaNSplit(
-        n_splits=n_splits, n_repeats=n_repeats,
-        random_state=None, min_non_nan=1, which='test'
-    )
-
-    model = SVC(C=C, kernel=kernel)
-
-    for fold_index, (train_idx, test_idx) in enumerate(fold.split(data, y)):
-        x_stacked, y_train, y_test = sample_fold(train_idx, test_idx, data,
-                                             labels, label_cats, 0, True,
-                                             np)
-        x_flat = x_stacked.reshape(x_stacked.shape[0], -1)
-        x_train, x_test = (x_flat[:train_idx.shape[0]],
-                           x_flat[train_idx.shape[0]:])
-
-        model.fit(x_train, y_train)
-        pred = model.predict(x_test)
-        cm = confusion_matrix(y_test, pred, labels=label_cats)
-        rep = fold_index // n_splits
-        fo = fold_index % n_splits
-
-        mats[rep, fo, :, :] = cm
-
-    mats = np.sum(mats, axis=-3)  # Now shape is (repeats, n_cats, n_cats)
-
-    divisor = np.sum(mats, axis=-1, keepdims=True)
-    normalized = np.divide(mats, divisor, where=divisor != 0)
-
-    #save_results_cms(out_dir, cond, elecs, X, cats, var, normalized, window)
-    save_results_cms(data, y, normalized, decode_opts)
-    return 
-
-
-def linearSVM(data, y, decode_opts, C=1.0):
+def linearSVM(data, y, decode_opts, C=3.0):
     from sklearn.svm import SVC
 
     model = SVC(C=C, kernel='linear')
@@ -331,12 +300,19 @@ def run_cm(model, data, y, decode_opts, n_splits=5, n_repeats=10, obs_axs=1, fol
         x_train = x_stacked[:len(train_idx)]
         x_test = x_stacked[len(train_idx):]
 
+        print('splitting data')
+        print(f'.....x_train: {x_train.shape}')
+
         if decode_opts['flatten']:
+            print('flattening data')
             x_train = x_train.reshape(x_train.shape[0], -1)
             x_test = x_test.reshape(x_test.shape[0], -1)
+            print(f'.....x_train: {x_train.shape}')
 
         if decode_opts['augment']:
+            print('augmenting data')
             x_train, y_train = augment(x_train, y_train, step=decode_opts['augment']['steps'], reps=decode_opts['augment']['reps'])
+            print(f'.....x_train: {x_train.shape}')
 
         fit_fn(local_model, x_train, y_train)
         preds = predict_fn(local_model, x_test)

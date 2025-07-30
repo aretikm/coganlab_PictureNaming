@@ -261,6 +261,11 @@ def run_decoding(decode_opts):
         
     elif task == 'single_cond':
         decode(X, y, decode_opts)
+        # cond = decode_opts['epoch']
+        # elecs = decode_opts['idx']
+        # out_dir = decode_opts['out_dir']
+        # var=None
+        # cm, cats = decode(X, y, cond, elecs, out_dir, var)
         # dp.plot_cm(cm, cond, elecs, cats, var, out_dir)
 
     elif task == 'shuffle':
@@ -296,7 +301,7 @@ def decoding_wrapper(config_opts):
                 'config': config_opts,  
                 'augment': False,#{'steps': 1, 'reps': 20},
                 'flatten': flatten,
-                'postfix': 'no_aug_old'
+                'postfix': 'old'
                 }
     
     combos, bv = get_tuples_to_decode(single_cond=single_cond, use_var=var)

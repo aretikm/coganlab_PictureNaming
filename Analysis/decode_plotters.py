@@ -609,6 +609,7 @@ def test_algos(root):
     import os
     import matplotlib.pyplot as plt
     import numpy as np
+    from datetime import datetime
 
     # Base decoding directory
     base_dir = os.path.join(root, 'derivatives', 'decoding')
@@ -692,7 +693,10 @@ def test_algos(root):
     ax.grid(True)
     plt.tight_layout()
     # plt.show()
-    fname = os.path.join(base_dir, f"algorithm_comparison.png")
+    
+    time_now = datetime.now()
+    formatted_time = time_now.strftime("%H_%M_%S")
+    fname = os.path.join(base_dir, 'Algos', f"algorithm_comparison_{formatted_time}.png")
     fig.savefig(fname, dpi=300, bbox_inches='tight')
 
 
