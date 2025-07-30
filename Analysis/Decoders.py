@@ -21,7 +21,7 @@ def save_results_cms(data, y, normalized, decode_opts):
     var = decode_opts['variance']
 
     postfix = decode_opts['postfix']
-    
+
     if var is None:
         fname = f"{cond}-{elecs}-{postfix}-cm.pkl"
     else:
@@ -147,7 +147,7 @@ def linearSVM(data, y, decode_opts, C=1.0, kernel='linear'):
     return
 
 
-def augment(x_train, y_train, obs_axs=0, step=1, reps=1):
+def augment(x_train, y_train, step, reps, obs_axs=0):
     x_aug = [x_train]
     y_aug = [y_train]
 
@@ -255,7 +255,7 @@ def run_cm(model, data, y, decode_opts, n_splits=5, n_repeats=10, obs_axs=1, fol
             x_test = x_test.reshape(x_test.shape[0], -1)
 
         if decode_opts['augment']:
-            x_train, y_train = augment(x_train, y_train)
+            x_train, y_train = augment(x_train, y_train, step=decode_opts['augment']['steps'], reps=decode_opts['augment']['reps'])
 
         fit_fn(local_model, x_train, y_train)
         preds = predict_fn(local_model, x_test)

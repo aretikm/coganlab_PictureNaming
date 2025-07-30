@@ -288,7 +288,7 @@ def decoding_wrapper(config_opts):
 
     decode_opts = {
                 'config': config_opts,
-                'augment': True,
+                'augment': {'steps': 1, 'reps': 1},
                 'flatten': flatten,
                 'postfix': 'augmented_rep1'
             }
