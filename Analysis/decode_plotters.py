@@ -552,12 +552,63 @@ def plot_all_indiv_single_cond(root, results, algo):
         plot_cm(cm, cond, elec, cats, var, plot_dir)
 
 
-def test_algos(root):
+def load_algorithm_results(root, algo):
     import os
     import pickle
-    import matplotlib.pyplot as plt
     import numpy as np
     from glob import glob
+    base_dir = os.path.join(root, 'derivatives', 'decoding')
+    results = {}
+    algo_dir = os.path.join(base_dir, algo, "single_cond")
+    use_best_variance = "tdca" in algo.lower() or "pca" in algo.lower()
+
+    if use_best_variance:
+        best_var_dir = os.path.join(algo_dir, "best_variances")
+        cm_dir = os.path.join(algo_dir, "cm")
+
+        if not os.path.exists(best_var_dir) or not os.path.exists(cm_dir):
+            return results  # Empty
+
+        for png_path in glob(os.path.join(best_var_dir, "*.png")):
+            cond = os.path.splitext(os.path.basename(png_path))[0]
+            base_cond = cond.split('-')[0]
+            cm_path = os.path.join(cm_dir, cond + "-cm.pkl")
+
+            if not os.path.exists(cm_path):
+                print(f"Missing CM: {cm_path}")
+                continue
+
+            with open(cm_path, "rb") as f:
+                cm = pickle.load(f)['cm']
+            cm_mean = np.mean(cm, axis=0)
+            acc = np.trace(cm_mean) / np.sum(cm_mean)
+            results[base_cond] = (algo, acc)  # keep label as algo
+
+    else:
+        cm_dir = os.path.join(algo_dir, "cm")
+        if not os.path.exists(cm_dir):
+            return results
+
+        for cm_path in glob(os.path.join(cm_dir, "*-cm.pkl")):
+            fname = os.path.basename(cm_path)
+            cond = fname.split("-cm.pkl")[0]
+            base_cond = cond.split('-')[0]
+            postfix = '-'.join(cond.split('-')[2:])
+            label = f"{algo}-{postfix}" if postfix else algo
+
+            with open(cm_path, "rb") as f:
+                cm = pickle.load(f)['cm']
+            cm_mean = np.mean(cm, axis=0)
+            acc = np.trace(cm_mean) / np.sum(cm_mean)
+            results[base_cond + '::' + label] = (label, acc)  # make label unique
+
+    return results
+
+
+def test_algos(root):
+    import os
+    import matplotlib.pyplot as plt
+    import numpy as np
 
     # Base decoding directory
     base_dir = os.path.join(root, 'derivatives', 'decoding')
@@ -573,33 +624,20 @@ def test_algos(root):
 
     # Iterate over algorithms
     for algo in algorithms:
-        best_var_dir = os.path.join(base_dir, algo, "single_cond", "best_variances")
-        cm_dir = os.path.join(base_dir, algo, "single_cond", "cm")
-
-        if not os.path.exists(best_var_dir) or not os.path.exists(cm_dir):
-            continue
-
-        for png_path in glob(os.path.join(best_var_dir, "*.png")):
-            cond = os.path.splitext(os.path.basename(png_path))[0]
-            parts = cond.split('-')[0]
-            cm_path = os.path.join(cm_dir, cond + "-cm.pkl")
-
-            if not os.path.exists(cm_path):
-                print(f"Missing CM: {cm_path}")
-                continue
-
-            with open(cm_path, "rb") as f:
-                cm = pickle.load(f)
-
-            cm = cm['cm']
-            cm_mean = np.mean(cm, axis=0)
-            acc = np.trace(cm_mean) / np.sum(cm_mean)
-            results.setdefault(parts, {})[algo] = (acc)
+       print(algo)
+       algo_results = load_algorithm_results(root, algo)
+       for key, (label, acc) in algo_results.items():
+           if '::' in key:
+               cond, label = key.split("::")
+           else:
+                cond = key
+           results.setdefault(cond, {})[label] = acc
 
     # Sort condition names for consistent x-axis order
     conditions = sorted(results.keys())
+    all_algos = sorted(set(algo for cond in results.values() for algo in cond.keys()))
     n_conds = len(conditions)
-    n_algos = len(algorithms)
+    n_algos = len(all_algos)
 
     # X locations for condition groups
     x = np.arange(n_conds)
@@ -616,7 +654,7 @@ def test_algos(root):
         cond: max(results[cond].values()) for cond in conditions
     }
 
-    for i, algo in enumerate(algorithms):
+    for i, algo in enumerate(all_algos):
         accs = [results[cond].get(algo, 0) for cond in conditions]
         offset = i * bar_width - (n_algos - 1) / 2 * bar_width
         bars = ax.bar(x + offset, accs, width=bar_width,
@@ -633,9 +671,10 @@ def test_algos(root):
                 f"{acc*100:.1f}%",
                 ha='center',
                 va='bottom',
-                fontsize=9,
+                fontsize=9 if is_max else 6,
                 fontweight='bold' if is_max else 'normal',
-                color='black'
+                color='black',
+                rotation=0
             )
     ax.axhline(0.25, color='k', linestyle='--', linewidth=1)
     ax.text(x=len(conditions) - 0.6, y=0.25, s='Chance', color='k', va='center', ha='left', fontsize=10, style='italic')
@@ -646,7 +685,7 @@ def test_algos(root):
     ax.set_xticks(x)
     ax.set_xticklabels(cond_names, fontsize=11, fontweight='bold', rotation=0)  # 0° is horizontal
     ax.set_ylabel("Accuracy")
-    ax.set_ylim(0.2, 1)
+    ax.set_ylim(0.2, 1.02)
     ax.set_title("Decoding Accuracy by Algorithm and Condition")
     #ax.legend(title="Algorithm", bbox_to_anchor=(1.05, 1), loc="upper left")
     ax.legend(title="Algorithm", loc="upper right")
@@ -655,8 +694,6 @@ def test_algos(root):
     # plt.show()
     fname = os.path.join(base_dir, f"algorithm_comparison.png")
     fig.savefig(fname, dpi=300, bbox_inches='tight')
-
-
 
 
 def main():
