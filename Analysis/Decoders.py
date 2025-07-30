@@ -137,10 +137,20 @@ def PCA_SVM(X, y, cond, elecs, out_dir, var, window=None, shuffle=False,
     return cm, cats
 
 
-def linearSVM(data, y, decode_opts, C=1.0, kernel='linear'):
+def linearSVM(data, y, decode_opts, C=3.0):
     from sklearn.svm import SVC
 
-    model = SVC(C=C, kernel=kernel)
+    model = SVC(C=C, kernel='linear')
+    normalized = run_cm(model, data, y, decode_opts)
+
+    save_results_cms(data, y, normalized, decode_opts)
+    return
+
+
+def rbfSVM(data, y, decode_opts, C=1.0):
+    from sklearn.svm import SVC
+
+    model = SVC(C=C, kernel='rbf')
     normalized = run_cm(model, data, y, decode_opts)
 
     save_results_cms(data, y, normalized, decode_opts)

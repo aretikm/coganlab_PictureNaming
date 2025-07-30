@@ -698,8 +698,8 @@ def test_algos(root):
 
 def main():
     # layout = get_data("PictureNaming", root=config.LAB_root)
-    root = '/Users/areti/Desktop/Box/CoganLab/BIDS-1.3_PictureNaming/BIDS'
-    #root = '/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS'
+    #root = '/Users/areti/Desktop/Box/CoganLab/BIDS-1.3_PictureNaming/BIDS'
+    root = '/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS'
     test_algos(root)
     
     algo = 'SVM'
@@ -707,9 +707,9 @@ def main():
     # stats = load_significance_masks(root, algo)
     # run_pairs(root, results, stats, algo, post_fix = '_LS', window=10)
 
-    results = load_results_variance(root, algo, 'single_cond')
-    filter_single_cond_accuracies(results)
-    plot_best_variances_single_cond(root, results, algo)
+    # results = load_results_variance(root, algo, 'single_cond')
+    # filter_single_cond_accuracies(results)
+    # plot_best_variances_single_cond(root, results, algo)
 
     # results = load_results_variance(root, algo, 'sliding_window')
     # filter_sliding_window_accuracies(results)

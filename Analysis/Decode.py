@@ -237,6 +237,8 @@ def run_decoding(decode_opts):
         decode = PCA_SVM
     elif algo == 'linearSVM':
         decode = linearSVM
+    elif algo == 'rbfSVM':
+        decode = rbfSVM
     else:
         raise ValueError(f"Unknown decoder: {algo}")
     
@@ -288,9 +290,9 @@ def decoding_wrapper(config_opts):
 
     decode_opts = {
                 'config': config_opts,
-                'augment': False,#{'steps': 1, 'reps': 2},
+                'augment': {'steps': 3, 'reps': 3},
                 'flatten': flatten,
-                'postfix': 'no_aug'
+                'postfix': 'augmented_step3_rep3'
             }
     
     combos, bv = get_tuples_to_decode(single_cond=single_cond, use_var=var)
