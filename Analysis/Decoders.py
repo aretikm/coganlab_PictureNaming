@@ -137,7 +137,55 @@ def PCA_SVM(X, y, cond, elecs, out_dir, var, window=None, shuffle=False,
     return cm, cats
 
 
-def linearSVM(data, y, decode_opts, C=3.0):
+# def linearSVM_old(X, y, cond, elecs, out_dir, var, window=None, shuffle=False,
+#         n_splits=5, n_repeats=10, obs_axs=1, C=1.0, kernel='linear')
+def linearSVM_old(data, y, decode_opts, C=1.0):
+    from sklearn.svm import SVC
+    from ieeg.calc.oversample import MinimumNaNSplit
+    from ieeg.decoding.decode import sample_fold, confusion_matrix
+
+    cats, labels = classes_from_labels(y)
+    label_cats = np.asarray(list(cats.values()))
+
+    data = X.swapaxes(0, obs_axs)  # observations in first axis
+    n_cats = len(cats)
+    out_shape = (n_repeats, n_splits, n_cats, n_cats)
+    mats = np.zeros(out_shape, dtype=np.int16)
+
+    fold = MinimumNaNSplit(
+        n_splits=n_splits, n_repeats=n_repeats,
+        random_state=None, min_non_nan=1, which='test'
+    )
+
+    model = SVC(C=C, kernel=kernel)
+
+    for fold_index, (train_idx, test_idx) in enumerate(fold.split(data, y)):
+        x_stacked, y_train, y_test = sample_fold(train_idx, test_idx, data,
+                                             labels, label_cats, 0, True,
+                                             np)
+        x_flat = x_stacked.reshape(x_stacked.shape[0], -1)
+        x_train, x_test = (x_flat[:train_idx.shape[0]],
+                           x_flat[train_idx.shape[0]:])
+
+        model.fit(x_train, y_train)
+        pred = model.predict(x_test)
+        cm = confusion_matrix(y_test, pred, labels=label_cats)
+        rep = fold_index // n_splits
+        fo = fold_index % n_splits
+
+        mats[rep, fo, :, :] = cm
+
+    mats = np.sum(mats, axis=-3)  # Now shape is (repeats, n_cats, n_cats)
+
+    divisor = np.sum(mats, axis=-1, keepdims=True)
+    normalized = np.divide(mats, divisor, where=divisor != 0)
+
+    #save_results_cms(out_dir, cond, elecs, X, cats, var, normalized, window)
+    save_results_cms(data, y, normalized, decode_opts)
+    return 
+
+
+def linearSVM(data, y, decode_opts, C=1.0):
     from sklearn.svm import SVC
 
     model = SVC(C=C, kernel='linear')
