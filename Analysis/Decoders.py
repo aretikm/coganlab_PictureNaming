@@ -147,8 +147,11 @@ def linearSVM_old(data, y, decode_opts, C=1.0):
     cats, labels = classes_from_labels(y)
     label_cats = np.asarray(list(cats.values()))
 
-    data = X.swapaxes(0, obs_axs)  # observations in first axis
+    data = data.swapaxes(0, 1)  # observations in first axis
     n_cats = len(cats)
+    n_repeats = 10
+    n_splits=5
+    kernel='linear'
     out_shape = (n_repeats, n_splits, n_cats, n_cats)
     mats = np.zeros(out_shape, dtype=np.int16)
 
