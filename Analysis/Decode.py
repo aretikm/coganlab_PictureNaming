@@ -289,11 +289,11 @@ def decoding_wrapper(config_opts):
         var=False
 
     decode_opts = {
-                'config': config_opts,
-                'augment': {'steps': 3, 'reps': 3},
+                'config': config_opts,  
+                'augment': {'steps': 1, 'reps': 3},
                 'flatten': flatten,
-                'postfix': 'augmented_step3_rep3'
-            }
+                'postfix': 'augmented_step1_rep3'
+                }
     
     combos, bv = get_tuples_to_decode(single_cond=single_cond, use_var=var)
 
