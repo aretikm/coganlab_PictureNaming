@@ -5,8 +5,7 @@ from itertools import product
 from ieeg.io import get_data
 import traceback
 from Decoders import *
-# import faulthandler
-# faulthandler.enable()
+
 
 from sys import platform
 import sys
@@ -33,7 +32,7 @@ def parse_args():
     parser.add_argument('--task', type=str, help='decoding condition as str (options: single_cond, sliding_window, shuffle)')
     parser.add_argument('--decode', type=str, help='decoding algorithm to use as str (options: PCA_LDA, TDCA_SVM)', default='PCA_LDA')
     parser.add_argument('--win', type=int, default=None)
-    parser.add_argument('--debug', type=bool, default=False)
+    parser.add_argument('--debug', action='store_true')
     return parser.parse_args()
 
 
@@ -223,20 +222,29 @@ def run_decoding(decode_opts):
     # Decide which decoder to use
     task = decode_opts['config']['task']
     algo = decode_opts['config']['algo']
-    if task == 'single_cond':
-        if algo == 'PCA_LDA':
-            decode = PCA_LDA
-        elif algo == 'TDCA_SVM':
-            decode = TDCA_SVM
-        elif algo == 'PCA_SVM':
-            decode = PCA_SVM
-        elif algo == 'linearSVM':
+    if algo == 'PCA_LDA':
+        decode = PCA_LDA
+    elif algo == 'TDCA_SVM':
+        decode = TDCA_SVM
+    elif algo == 'PCA_SVM':
+        decode = PCA_SVM
+    elif algo == 'linearSVM':
+        if task == 'tuning':
+            from sklearn.svm import SVC
+            model = SVC(class_weight='balanced')
+            param_grid = [{'kernel': ['linear'],'C': [0.1, 1, 10]},
+                        #   {'kernel': ['rbf'], 'C': [0.1, 1, 10], 'gamma': ['scale', 'auto', 0.01, 0.001]}
+                        ]
+        elif task == 'single_cond':
             decode = linearSVM
-        else:
-            raise ValueError(f"Unknown decoder: {algo}")
-    
-    if task == 'tuning':
-        model, param_grid = make_model(algo)
+    elif algo == 'rbfSVM':
+        decode = rbfSVM
+    elif algo == 'polySVM':
+        decode = polySVM
+    elif algo == 'sigmoidSVM':
+        decode = sigmoidSVM
+    else:
+        raise ValueError(f"Unknown decoder: {algo}")
     
     decode_opts['out_dir'] = os.path.join(decode_opts['config']['root'], "derivatives", "decoding", algo, decode_opts['config']['task'])
 
@@ -246,7 +254,7 @@ def run_decoding(decode_opts):
 
     X, y = subselect_elecs(data, sig_idx, decode_opts['epoch'], decode_opts['idx'])
     
-    print("Data selected")
+    logging.info("Data selected")
     
     if task == 'sliding_window':
         raise NotImplementedError("Sliding Window not implemented for custom decoders")
@@ -296,16 +304,16 @@ def decoding_wrapper(config_opts):
                 'config': config_opts,  
                 'augment':False,#{'steps': 1, 'reps': 1},
                 'flatten': flatten,
-                'postfix': 'norm' 
+                'postfix': 'hyp' 
                 }
     
     combos, bv = get_tuples_to_decode(single_cond=single_cond, use_var=var)
 
     logging.info(f"Running combinations: {combos}")
     if config_opts['debug'] or config_opts['task'] == 'single_cond':
-        print(f"Running combos one at a time")
+        logging.info(f"Running combos one at a time")
         for i, (epoch, idx) in enumerate(combos): # RUNNING COMBOS 1 AT A TIME TO AVOID CRASHES
-            print(f"Running {epoch} - {idx}")
+            logging.info(f"Running {epoch} - {idx}")
             decode_opts['epoch'] = epoch
             decode_opts['idx'] = idx
             decode_opts['variance'] = bv[i] if bv is not None else None
@@ -322,6 +330,7 @@ def decoding_wrapper(config_opts):
 
 def main():
     args = parse_args()
+    
     layout = get_data("PictureNaming", root=config.LAB_root)
     root = layout.root
     task = args.task
@@ -329,6 +338,7 @@ def main():
     algo = args.decode
     window = args.win or None
     debug = args.debug
+    setup_logging(debug)
 
     config_opts = {
         'root': root,
