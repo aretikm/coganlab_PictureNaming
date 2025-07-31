@@ -161,7 +161,7 @@ def linearSVM(data, y, decode_opts, C=1.0):
     from sklearn.svm import SVC
 
     model = SVC(C=C, kernel='linear')
-    normalized = run_cm(model, data, y, decode_opts, n_jobs=5)
+    normalized = run_cm(model, data, y, decode_opts, n_jobs=1)
 
     save_results_cms(data, y, normalized, decode_opts)
     return
@@ -292,6 +292,7 @@ def run_cm(model, data, y, decode_opts, n_splits=15, n_repeats=10, obs_axs=1, fo
     predict_fn = predict_fn or (lambda model, x: model.predict(x))
 
     def process_fold(fold_index, train_idx, test_idx):
+        print(f"FOLD {fold_index}")
         local_model = deepcopy(model)
 
         x_stacked, y_train, y_test = sample_fold(
@@ -300,20 +301,21 @@ def run_cm(model, data, y, decode_opts, n_splits=15, n_repeats=10, obs_axs=1, fo
         x_train = x_stacked[:len(train_idx)]
         x_test = x_stacked[len(train_idx):]
 
-        print('splitting data')
-        print(f'.....x_train: {x_train.shape}')
+        # print('splitting data')
+        # print(f'.....x_train: {x_train.shape}')
 
         if decode_opts['flatten']:
-            print('flattening data')
+            # print('flattening data')
             x_train = x_train.reshape(x_train.shape[0], -1)
             x_test = x_test.reshape(x_test.shape[0], -1)
-            print(f'.....x_train: {x_train.shape}')
+            # print(f'.....x_train: {x_train.shape}')
 
         if decode_opts['augment']:
-            print('augmenting data')
+            # print('augmenting data')
             x_train, y_train = augment(x_train, y_train, step=decode_opts['augment']['steps'], reps=decode_opts['augment']['reps'])
-            print(f'.....x_train: {x_train.shape}')
+            # print(f'.....x_train: {x_train.shape}')
 
+        print(f"FITTING...")
         fit_fn(local_model, x_train, y_train)
         preds = predict_fn(local_model, x_test)
 
