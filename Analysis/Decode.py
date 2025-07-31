@@ -296,7 +296,7 @@ def decoding_wrapper(config_opts):
                 'config': config_opts,  
                 'augment':False,#{'steps': 1, 'reps': 1},
                 'flatten': flatten,
-                'postfix': 'no_aug_20fold' # 'aug_reps_1 -> 20fold'
+                'postfix': '_hyp' 
                 }
     
     combos, bv = get_tuples_to_decode(single_cond=single_cond, use_var=var)

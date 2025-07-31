@@ -354,6 +354,8 @@ def decode_hyperparams(model, param_grid, X, y, decode_opts, n_folds=15, nIter=5
     from sklearn.metrics import balanced_accuracy_score, confusion_matrix
     import pickle
 
+    X = X.swapaxes(0, 1)
+
     cats, labels = classes_from_labels(y)
     label_cats = np.asarray(list(cats.values()))
 
@@ -377,8 +379,8 @@ def decode_hyperparams(model, param_grid, X, y, decode_opts, n_folds=15, nIter=5
             x_train, x_test = (x_flat[:train_idx.shape[0]],
                             x_flat[train_idx.shape[0]:])
 
-            x_train = x_train.reshape(x_train.shape[0], -1)
-            x_test = x_test.reshape(x_test.shape[0], -1)
+            # x_train = x_train.reshape(x_train.shape[0], -1)
+            # x_test = x_test.reshape(x_test.shape[0], -1)
 
             grid = GridSearchCV(model, param_grid, cv=cv, scoring='balanced_accuracy', n_jobs=-1)
             grid.fit(x_train, y_train)
