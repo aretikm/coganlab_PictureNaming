@@ -5,6 +5,8 @@ from itertools import product
 from ieeg.io import get_data
 import traceback
 from Decoders import *
+import faulthandler
+faulthandler.enable()
 
 from sys import platform
 import sys
@@ -31,7 +33,7 @@ def parse_args():
     parser.add_argument('--task', type=str, help='decoding condition as str (options: single_cond, sliding_window, shuffle)')
     parser.add_argument('--decode', type=str, help='decoding algorithm to use as str (options: PCA_LDA, TDCA_SVM)', default='PCA_LDA')
     parser.add_argument('--win', type=int, default=None)
-    parser.add_argument('--debug', type=bool, default=False)
+    parser.add_argument('--debug', action='store_true')
     return parser.parse_args()
 
 
@@ -299,9 +301,9 @@ def decoding_wrapper(config_opts):
 
     decode_opts = {
                 'config': config_opts,  
-                'augment': False,#{'steps': 1, 'reps': 20},
+                'augment':{'steps': 1, 'reps': 1},
                 'flatten': flatten,
-                'postfix': 'old'
+                'postfix': 'aug_reps_1'
                 }
     
     combos, bv = get_tuples_to_decode(single_cond=single_cond, use_var=var)

@@ -620,7 +620,7 @@ def test_algos(root):
     # Find all algorithms (folders inside decoding/)
     algorithms = sorted([
         name for name in os.listdir(base_dir)
-        if os.path.isdir(os.path.join(base_dir, name)) and 'OLD' not in name
+        if os.path.isdir(os.path.join(base_dir, name)) and 'OLD' not in name and 'rbf' not in name and 'poly' not in name and 'sigmoid' not in name
     ])
 
     # Iterate over algorithms

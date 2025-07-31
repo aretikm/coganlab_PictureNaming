@@ -157,11 +157,11 @@ def PCA_SVM(X, y, cond, elecs, out_dir, var, window=None, shuffle=False,
     return cm, cats
 
 
-def linearSVM(data, y, decode_opts, C=3.0):
+def linearSVM(data, y, decode_opts, C=1.0):
     from sklearn.svm import SVC
 
     model = SVC(C=C, kernel='linear')
-    normalized = run_cm(model, data, y, decode_opts)
+    normalized = run_cm(model, data, y, decode_opts, n_jobs=1)
 
     save_results_cms(data, y, normalized, decode_opts)
     return
