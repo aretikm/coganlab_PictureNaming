@@ -56,23 +56,10 @@ def setup_logging(debug=False):
 
 import group as group
 import config as config
-import preproc_helpers as ph
-import pickle
 from itertools import product
-from ieeg.decoding.models import PcaLdaClassification
-from ieeg.arrays.label import LabeledArray
-from sklearn.metrics import ConfusionMatrixDisplay, confusion_matrix
-from ieeg.decoding.decode import Decoder, classes_from_labels
-from ieeg.calc.oversample import MinimumNaNSplit
-from ieeg.calc.fast import mixup
-from ieeg.navigate import channel_outlier_marker, trial_ieeg, outliers_to_nan
-from ieeg.calc.scaling import rescale
-from ieeg.timefreq.utils import crop_pad
-from ieeg.timefreq import gamma
-from ieeg.mt_filter import line_filter
+
 import mne
 import numpy as np
-import matplotlib.pyplot as plt
 
 import mne
 mne.viz.set_3d_backend('pyvistaqt')
@@ -260,7 +247,7 @@ def run_decoding(decode_opts):
     if task == 'sliding_window':
         raise NotImplementedError("Sliding Window not implemented for custom decoders")
         cm, cats = decode(X, y, decode_opts)
-        
+
     elif task == 'single_cond':
         decode(X, y, decode_opts)
         # cond = decode_opts['epoch']
