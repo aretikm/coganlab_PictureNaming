@@ -296,19 +296,20 @@ def decoding_wrapper(config_opts):
     combos, bv = get_tuples_to_decode(single_cond=single_cond, use_var=var)
 
     logging.info(f"Running combinations: {combos}")
-    if config_opts['debug']:
-        for i, (epoch, idx) in enumerate(combos): # RUNNING COMBOS 1 AT A TIME TO DEBUG
-            decode_opts['epoch'] = epoch
-            decode_opts['idx'] = idx
-            decode_opts['variance'] = bv[i] if bv is not None else None
-            run_decoding(decode_opts)
-        return
+    # if config_opts['debug']:
+    for i, (epoch, idx) in enumerate(combos): # RUNNING COMBOS 1 AT A TIME TO AVOID CRASHES
+        decode_opts['epoch'] = epoch
+        decode_opts['idx'] = idx
+        decode_opts['variance'] = bv[i] if bv is not None else None
+        run_decoding(decode_opts)
+        # return
 
     # Parallel decoding across all epoch × condition combinations
-    Parallel(n_jobs=-1)(
-        delayed(run_decoding)({**deepcopy(decode_opts), 'epoch': epoch, 'idx': idx, 'variance': bv[i] if bv is not None else None})
-        for i, (epoch, idx) in enumerate(tqdm(combos, desc="Decoding epoch-idx pairs"))
-    )
+    ####### DONT WANT TO PARALLELIZE INNER AND OUTER LOOPS - memory crash for 20fold ##############
+    # Parallel(n_jobs=-1)(
+    #     delayed(run_decoding)({**deepcopy(decode_opts), 'epoch': epoch, 'idx': idx, 'variance': bv[i] if bv is not None else None})
+    #     for i, (epoch, idx) in enumerate(tqdm(combos, desc="Decoding epoch-idx pairs"))
+    # )
 
 
 def main():
