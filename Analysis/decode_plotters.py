@@ -695,7 +695,8 @@ def test_algos(root):
     # plt.show()
     
     time_now = datetime.now()
-    formatted_time = time_now.strftime("%H_%M_%S")
+    formatted_time = time_now.strftime("%m_%d_%Y_%H_%M_%S")
+
     fname = os.path.join(base_dir, 'Algos', f"algorithm_comparison_{formatted_time}.png")
     fig.savefig(fname, dpi=300, bbox_inches='tight')
 
