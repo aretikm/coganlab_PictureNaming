@@ -238,12 +238,7 @@ def run_decoding(decode_opts):
                         ]
         elif task == 'single_cond':
             decode = linearSVM
-    elif algo == 'rbfSVM':
-        decode = rbfSVM
-    elif algo == 'polySVM':
-        decode = polySVM
-    elif algo == 'sigmoidSVM':
-        decode = sigmoidSVM
+
     else:
         raise ValueError(f"Unknown decoder: {algo}")
     

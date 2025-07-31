@@ -34,10 +34,10 @@ import config as config
 import group as group
 
 
-def load_results(layout, algo, decode_type):
+def load_results(root, algo, decode_type):
     ''' Loads dictionaries of results and returns as a dictionary of dictionaries (results)
     '''
-    cm_dir = os.path.join(layout.root, 'derivatives', 'decoding', algo, decode_type, 'cm')
+    cm_dir = os.path.join(root, 'derivatives', 'decoding', algo, decode_type, 'cm')
     results={}
     for fname in os.listdir(cm_dir):
         if fname.endswith('.pkl'):
@@ -54,7 +54,7 @@ def load_results(layout, algo, decode_type):
 
             results[cond_key][elec_key] = cm['cm']
 
-    results['categories'] = cm['categories']
+    #results['categories'] = cm['categories']
     if decode_type == 'sliding_window':
         results['window'] = cm['window']
     return results
@@ -557,10 +557,12 @@ def load_algorithm_results(root, algo):
     import pickle
     import numpy as np
     from glob import glob
+    from sklearn.metrics import balanced_accuracy_score, confusion_matrix
     base_dir = os.path.join(root, 'derivatives', 'decoding')
     results = {}
     algo_dir = os.path.join(base_dir, algo, "single_cond")
     use_best_variance = "tdca" in algo.lower() or "pca" in algo.lower()
+    accepted_conds = ['stim_sound_LS', 'stim_image_LS', 'stim_text_LS']
 
     if use_best_variance:
         best_var_dir = os.path.join(algo_dir, "best_variances")
@@ -569,10 +571,15 @@ def load_algorithm_results(root, algo):
         if not os.path.exists(best_var_dir) or not os.path.exists(cm_dir):
             return results  # Empty
 
-        for png_path in glob(os.path.join(best_var_dir, "*.png")):
+        for png_path in glob(os.path.join(best_var_dir, "*.*")):
             cond = os.path.splitext(os.path.basename(png_path))[0]
             base_cond = cond.split('-')[0]
-            cm_path = os.path.join(cm_dir, cond + "-cm.pkl")
+
+            if algo == 'PCA_LDA':
+                cm_path = os.path.join(cm_dir, cond + ".pkl")
+            else:
+                cm_path = os.path.join(cm_dir, cond + "-cm.pkl")
+
 
             if not os.path.exists(cm_path):
                 print(f"Missing CM: {cm_path}")
@@ -596,10 +603,14 @@ def load_algorithm_results(root, algo):
             postfix = '-'.join(cond.split('-')[2:])
             label = f"{algo}-{postfix}" if postfix else algo
 
+            if base_cond not in accepted_conds:
+                continue
+
             with open(cm_path, "rb") as f:
-                cm = pickle.load(f)['cm']
-            cm_mean = np.mean(cm, axis=0)
-            acc = np.trace(cm_mean) / np.sum(cm_mean)
+                cm = pickle.load(f)
+
+            acc = np.mean(cm['accs_all'])
+            
             results[base_cond + '::' + label] = (label, acc)  # make label unique
 
     return results
@@ -703,8 +714,8 @@ def test_algos(root):
 
 def main():
     # layout = get_data("PictureNaming", root=config.LAB_root)
-    #root = '/Users/areti/Desktop/Box/CoganLab/BIDS-1.3_PictureNaming/BIDS'
-    root = '/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS'
+    root = '/Users/areti/Desktop/Box/CoganLab/BIDS-1.3_PictureNaming/BIDS'
+    #root = '/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS'
     test_algos(root)
     
     algo = 'SVM'
