@@ -347,7 +347,7 @@ def run_cm(model, data, y, decode_opts, n_splits=15, n_repeats=10, obs_axs=1, fo
     return normalized
 
 
-def decode_hyperparams(model, param_grid, X, y, decode_opts, n_folds=15, nIter=50):
+def decode_hyperparams(model, param_grid, X, y, decode_opts, n_folds=15, nIter=10):
     from sklearn.model_selection import StratifiedKFold
     from ieeg.decoding.decode import sample_fold
     from sklearn.model_selection import GridSearchCV
@@ -365,7 +365,7 @@ def decode_hyperparams(model, param_grid, X, y, decode_opts, n_folds=15, nIter=5
     y_true_all = []
     best_params = []
     accs_all = np.zeros(nIter)
-
+    print(f"Starting {nIter} Iterations...")
     for i in range(nIter):
         # y_pred = cross_val_predict(model, X, y, cv=cv, n_jobs=-1)
         # y_true = y
@@ -395,6 +395,7 @@ def decode_hyperparams(model, param_grid, X, y, decode_opts, n_folds=15, nIter=5
         print(f'Iteration {i+1}, Balanced Accuracy Score: {score:.4f}')
         accs_all[i] = score
 
+    
     ##### SAVING #####
     results = {
         'y_pred_all': y_pred_all,
@@ -412,7 +413,7 @@ def decode_hyperparams(model, param_grid, X, y, decode_opts, n_folds=15, nIter=5
     cond = decode_opts['epoch']
     elecs = decode_opts['idx']
     postfix = decode_opts['postfix']
-
+    print(f"Saving {cond} {elecs} results")
     fname = f"{cond}-{elecs}-{postfix}-cm.pkl"
     with open(os.path.join(o_path, fname), "wb") as f:
         pickle.dump(results, f)

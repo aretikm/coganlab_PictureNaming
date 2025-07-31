@@ -103,9 +103,13 @@ def get_tuples_to_decode(use_var, percent=False, single_cond=False):
         bv=None
 
     combos = []
-    combos += list(itertools.product(['stim_sound_LS'], ['sensory_sound', 'stim_sound_LS', 'sound_SM', 'sound_SM_AIT', 'SM_common_AIT']))
-    combos += list(itertools.product(['stim_image_LS'], ['sensory_image', 'occipital', 'stim_image_LS', 'image_SM', 'image_SM_AIT', 'SM_common_AIT']))
-    combos += list(itertools.product(['stim_text_LS'], ['sensory_text', 'occipital', 'vwfa', 'stim_text_LS', 'text_SM', 'text_SM_AIT', 'SM_common_AIT']))
+    # combos += list(itertools.product(['stim_sound_LS'], ['sensory_sound', 'stim_sound_LS', 'sound_SM', 'sound_SM_AIT', 'SM_common_AIT']))
+    # combos += list(itertools.product(['stim_image_LS'], ['sensory_image', 'occipital', 'stim_image_LS', 'image_SM', 'image_SM_AIT', 'SM_common_AIT']))
+    # combos += list(itertools.product(['stim_text_LS'], ['sensory_text', 'occipital', 'vwfa', 'stim_text_LS', 'text_SM', 'text_SM_AIT', 'SM_common_AIT']))
+    
+    combos += list(itertools.product(['stim_sound_LS'], ['sensory_sound', 'stim_sound_LS']))
+    combos += list(itertools.product(['stim_image_LS'], ['sensory_image', 'occipital', 'vwfa', 'stim_image_LS']))
+    combos += list(itertools.product(['stim_text_LS'], ['sensory_text', 'occipital', 'vwfa', 'stim_text_LS']))
 
     # combos += list(itertools.product(['stim_sound_LS'], ['stim_sound_LS']))
     # combos += list(itertools.product(['stim_image_LS'], ['stim_image_LS']))
@@ -225,12 +229,12 @@ def run_decoding(decode_opts):
     elif algo == 'PCA_SVM':
         decode = PCA_SVM
     elif algo == 'linearSVM':
-        # from sklearn.svm import SVC
-        # model = SVC(class_weight='balanced')
-        # param_grid = [{'kernel': ['linear'],'C': [0.1, 1, 10]},
-        #               {'kernel': ['rbf'], 'C': [0.1, 1, 10], 'gamma': ['scale', 'auto', 0.01, 0.001]}
-        #               ]
-        decode = linearSVM
+        from sklearn.svm import SVC
+        model = SVC(class_weight='balanced')
+        param_grid = [{'kernel': ['linear'],'C': [0.1, 1, 10]},
+                    #   {'kernel': ['rbf'], 'C': [0.1, 1, 10], 'gamma': ['scale', 'auto', 0.01, 0.001]}
+                      ]
+        # decode = linearSVM
     elif algo == 'rbfSVM':
         decode = rbfSVM
     elif algo == 'polySVM':
@@ -248,6 +252,7 @@ def run_decoding(decode_opts):
 
     X, y = subselect_elecs(data, sig_idx, decode_opts['epoch'], decode_opts['idx'])
     task = decode_opts['config']['task']
+    print("Data selected")
     
     if task == 'sliding_window':
         raise NotImplementedError("Sliding Window not implemented for custom decoders")
@@ -297,14 +302,16 @@ def decoding_wrapper(config_opts):
                 'config': config_opts,  
                 'augment':False,#{'steps': 1, 'reps': 1},
                 'flatten': flatten,
-                'postfix': '_norm' 
+                'postfix': 'hyp' 
                 }
     
     combos, bv = get_tuples_to_decode(single_cond=single_cond, use_var=var)
 
     logging.info(f"Running combinations: {combos}")
     if config_opts['debug'] or config_opts['task'] == 'single_cond':
+        print(f"Running combos one at a time")
         for i, (epoch, idx) in enumerate(combos): # RUNNING COMBOS 1 AT A TIME TO AVOID CRASHES
+        print(f"Running {epoch} - {idx}")
             decode_opts['epoch'] = epoch
             decode_opts['idx'] = idx
             decode_opts['variance'] = bv[i] if bv is not None else None
@@ -312,7 +319,7 @@ def decoding_wrapper(config_opts):
         return
 
     #Parallel decoding across all epoch × condition combinations
-    if config_opts['task'] == 'tuning'
+    if config_opts['task'] == 'tuning':
         Parallel(n_jobs=-1)(
             delayed(run_decoding)({**deepcopy(decode_opts), 'epoch': epoch, 'idx': idx, 'variance': bv[i] if bv is not None else None})
             for i, (epoch, idx) in enumerate(tqdm(combos, desc="Decoding epoch-idx pairs"))
