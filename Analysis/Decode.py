@@ -5,8 +5,8 @@ from itertools import product
 from ieeg.io import get_data
 import traceback
 from Decoders import *
-import faulthandler
-faulthandler.enable()
+# import faulthandler
+# faulthandler.enable()
 
 from sys import platform
 import sys
@@ -33,7 +33,7 @@ def parse_args():
     parser.add_argument('--task', type=str, help='decoding condition as str (options: single_cond, sliding_window, shuffle)')
     parser.add_argument('--decode', type=str, help='decoding algorithm to use as str (options: PCA_LDA, TDCA_SVM)', default='PCA_LDA')
     parser.add_argument('--win', type=int, default=None)
-    parser.add_argument('--debug', action='store_true')
+    parser.add_argument('--debug', type=bool, default=False)
     return parser.parse_args()
 
 
@@ -223,17 +223,17 @@ def run_decoding(decode_opts):
     # Decide which decoder to use
     task = decode_opts['config']['task']
     algo = decode_opts['config']['algo']
-
-    if algo == 'PCA_LDA':
-        decode = PCA_LDA
-    elif algo == 'TDCA_SVM':
-        decode = TDCA_SVM
-    elif algo == 'PCA_SVM':
-        decode = PCA_SVM
-    elif algo == 'linearSVM':
-        decode = linearSVM
-    else:
-        raise ValueError(f"Unknown decoder: {algo}")
+    if task == 'single_cond':
+        if algo == 'PCA_LDA':
+            decode = PCA_LDA
+        elif algo == 'TDCA_SVM':
+            decode = TDCA_SVM
+        elif algo == 'PCA_SVM':
+            decode = PCA_SVM
+        elif algo == 'linearSVM':
+            decode = linearSVM
+        else:
+            raise ValueError(f"Unknown decoder: {algo}")
     
     if task == 'tuning':
         model, param_grid = make_model(algo)
