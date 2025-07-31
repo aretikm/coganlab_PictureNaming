@@ -223,6 +223,7 @@ def run_decoding(decode_opts):
     # Decide which decoder to use
     task = decode_opts['config']['task']
     algo = decode_opts['config']['algo']
+
     if algo == 'PCA_LDA':
         decode = PCA_LDA
     elif algo == 'TDCA_SVM':
@@ -230,17 +231,12 @@ def run_decoding(decode_opts):
     elif algo == 'PCA_SVM':
         decode = PCA_SVM
     elif algo == 'linearSVM':
-        if task == 'tuning':
-            from sklearn.svm import SVC
-            model = SVC(class_weight='balanced')
-            param_grid = [{'kernel': ['linear'],'C': [0.1, 1, 10]},
-                        #   {'kernel': ['rbf'], 'C': [0.1, 1, 10], 'gamma': ['scale', 'auto', 0.01, 0.001]}
-                        ]
-        elif task == 'single_cond':
-            decode = linearSVM
-
+        decode = linearSVM
     else:
         raise ValueError(f"Unknown decoder: {algo}")
+    
+    if task == 'tuning':
+        model, param_grid = make_model(algo)
     
     decode_opts['out_dir'] = os.path.join(decode_opts['config']['root'], "derivatives", "decoding", algo, decode_opts['config']['task'])
 

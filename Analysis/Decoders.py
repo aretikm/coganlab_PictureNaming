@@ -390,3 +390,37 @@ def decode_hyperparams(model, param_grid, X, y, decode_opts, n_folds=15, nIter=1
     with open(os.path.join(o_path, fname), "wb") as f:
         pickle.dump(results, f)
 
+
+def make_model(algo):
+    from sklearn.pipeline import Pipeline
+    match algo:
+        case 'PCA_LDA':
+            from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+            from sklearn.decomposition import PCA
+            model = Pipeline([
+                ('pca', PCA()),
+                ('lda', LinearDiscriminantAnalysis())
+            ])
+
+            param_grid = {'pca__n_components': np.arange(0, 1, 0.1)} 
+
+        case 'SVM':
+            from sklearn.svm import SVC
+            model = SVC(class_weight='balanced')
+            param_grid = [{'kernel': ['linear'],'C': [0.1, 1, 3]}]
+        
+        case 'PCA_SVM':
+            from sklearn.decomposition import PC
+            from sklearn.svm import SVC
+            model = Pipeline([
+                ('pca', PCA()),
+                ('svm', SVC(kernel='linear'))
+            ])
+            param_grid = [
+                {'pca__n_components': np.arange(0, 1, 0.1), 'svm__C': [0.1, 1, 3]}
+            ]
+
+
+
+    return model, param_grid
+
