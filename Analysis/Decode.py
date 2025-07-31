@@ -222,7 +222,7 @@ def run_decoding(decode_opts):
     # Decide which decoder to use
     task = decode_opts['config']['task']
     algo = decode_opts['config']['algo']
-    if task == 'single_cond'
+    if task == 'single_cond':
         if algo == 'PCA_LDA':
             decode = PCA_LDA
         elif algo == 'TDCA_SVM':

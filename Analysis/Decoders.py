@@ -1,3 +1,5 @@
+import logging
+logger = logging.getLogger(__name__)
 from ieeg.decoding.decode import classes_from_labels
 import os
 import pickle
@@ -319,7 +321,7 @@ def run_cm(model, data, y, decode_opts, n_splits=15, n_repeats=10, obs_axs=1, fo
     return normalized
 
 
-def decode_hyperparams(model, param_grid, X, y, decode_opts, n_folds=15, nIter=10):
+def decode_hyperparams(model, param_grid, X, y, decode_opts, n_folds=15, nIter=10, n_jobs=-1):
     from sklearn.model_selection import StratifiedKFold
     from ieeg.decoding.decode import sample_fold
     from sklearn.model_selection import GridSearchCV
@@ -337,7 +339,7 @@ def decode_hyperparams(model, param_grid, X, y, decode_opts, n_folds=15, nIter=1
     y_true_all = []
     best_params = []
     accs_all = np.zeros(nIter)
-    print(f"Starting {nIter} Iterations...")
+    logging.info(f"Starting {nIter} Iterations...")
     for i in range(nIter):
         # y_pred = cross_val_predict(model, X, y, cv=cv, n_jobs=-1)
         # y_true = y
@@ -354,7 +356,7 @@ def decode_hyperparams(model, param_grid, X, y, decode_opts, n_folds=15, nIter=1
             # x_train = x_train.reshape(x_train.shape[0], -1)
             # x_test = x_test.reshape(x_test.shape[0], -1)
 
-            grid = GridSearchCV(model, param_grid, cv=cv, scoring='balanced_accuracy', n_jobs=-1)
+            grid = GridSearchCV(model, param_grid, cv=cv, scoring='balanced_accuracy', n_jobs=n_jobs)
             grid.fit(x_train, y_train)
             y_pred.extend(grid.predict(x_test))
             y_true.extend(y_test)
@@ -364,7 +366,7 @@ def decode_hyperparams(model, param_grid, X, y, decode_opts, n_folds=15, nIter=1
         y_true_all.append(y_true)
         best_params.append(grid.best_params_)
         score = balanced_accuracy_score(y_true, y_pred)
-        print(f'Iteration {i+1}, Balanced Accuracy Score: {score:.4f}')
+        logging.info(f'Iteration {i+1}, Balanced Accuracy Score: {score:.4f}')
         accs_all[i] = score
 
     
@@ -385,7 +387,7 @@ def decode_hyperparams(model, param_grid, X, y, decode_opts, n_folds=15, nIter=1
     cond = decode_opts['epoch']
     elecs = decode_opts['idx']
     postfix = decode_opts['postfix']
-    print(f"Saving {cond} {elecs} results")
+    logging.info(f"Saving {cond} {elecs} results")
     fname = f"{cond}-{elecs}-{postfix}-cm.pkl"
     with open(os.path.join(o_path, fname), "wb") as f:
         pickle.dump(results, f)
