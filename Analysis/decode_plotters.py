@@ -391,7 +391,7 @@ def run_pairs(root, results, stats, algo, post_fix = '', window=10):
                       legend_loc='upper left',
                       significance_masks=stats)
 
-    cond_elec_pairs = [
+    cond_elec_pairs = 
         ('stim_sound'+ post_fix, 'stim_sound'+ post_fix, 'both'),
         ('stim_sound'+ post_fix, 'sound_SM', 'sensorimotor'),
         ('stim_sound' + post_fix, 'sensory_sound', 'stim')
