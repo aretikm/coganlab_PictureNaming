@@ -161,7 +161,7 @@ def linearSVM(data, y, decode_opts, C=1.0):
     from sklearn.svm import SVC
 
     model = SVC(C=C, kernel='linear')
-    normalized = run_cm(model, data, y, decode_opts, n_jobs=1)
+    normalized = run_cm(model, data, y, decode_opts)
 
     save_results_cms(data, y, normalized, decode_opts)
     return
@@ -212,7 +212,7 @@ def augment(x_train, y_train, step, reps, obs_axs=0):
     return x_cat, y_cat
 
 
-def run_cm(model, data, y, decode_opts, n_splits=20, n_repeats=10, obs_axs=1, fold=None,
+def run_cm(model, data, y, decode_opts, n_splits=10, n_repeats=10, obs_axs=1, fold=None,
                     fit_fn=None, predict_fn=None, n_jobs=-1):
     """
     Perform repeated cross-validated decoding and return a normalized confusion matrix.
