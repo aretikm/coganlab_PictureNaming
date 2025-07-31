@@ -287,11 +287,10 @@ def decoding_wrapper(config_opts):
 
     if 'PCA' in config_opts['algo'] or 'TDCA' in config_opts['algo']:
         flatten=False
-        var=True
     else:
         flatten=True
-        var=False
 
+    var = False
     decode_opts = {
                 'config': config_opts,  
                 'augment':False,#{'steps': 1, 'reps': 1},
