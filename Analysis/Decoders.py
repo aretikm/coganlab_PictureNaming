@@ -212,7 +212,7 @@ def augment(x_train, y_train, step, reps, obs_axs=0):
     return x_cat, y_cat
 
 
-def run_cm(model, data, y, decode_opts, n_splits=20, n_repeats=10, obs_axs=1, fold=None,
+def run_cm_old(model, data, y, decode_opts, n_splits=15, n_repeats=10, obs_axs=1, fold=None,
                     fit_fn=None, predict_fn=None, n_jobs=-1):
     """
     Perform repeated cross-validated decoding and return a normalized confusion matrix.
@@ -345,4 +345,73 @@ def run_cm(model, data, y, decode_opts, n_splits=20, n_repeats=10, obs_axs=1, fo
     divisor = np.sum(mats, axis=-1, keepdims=True)
     normalized = np.divide(mats, divisor, where=divisor != 0)
     return normalized
+
+
+def decode_hyperparams(model, param_grid, X, y, decode_opts, n_folds=15, nIter=50):
+    from sklearn.model_selection import StratifiedKFold
+    from ieeg.decoding.decode import sample_fold
+    from sklearn.model_selection import GridSearchCV
+    from sklearn.metrics import balanced_accuracy_score, confusion_matrix
+    import pickle
+
+    cats, labels = classes_from_labels(y)
+    label_cats = np.asarray(list(cats.values()))
+
+    cv = StratifiedKFold(n_splits=n_folds, shuffle=True)
+
+    y_pred_all = []
+    y_true_all = []
+    best_params = []
+    accs_all = np.zeros(nIter)
+
+    for i in range(nIter):
+        # y_pred = cross_val_predict(model, X, y, cv=cv, n_jobs=-1)
+        # y_true = y
+        y_pred = []
+        y_true = []
+        for train_idx, test_idx in cv.split(X, y):
+            x_stacked, y_train, y_test = sample_fold(train_idx, test_idx, X,
+                                                labels, label_cats, 0, True,
+                                                np)
+            x_flat = x_stacked.reshape(x_stacked.shape[0], -1)
+            x_train, x_test = (x_flat[:train_idx.shape[0]],
+                            x_flat[train_idx.shape[0]:])
+
+            x_train = x_train.reshape(x_train.shape[0], -1)
+            x_test = x_test.reshape(x_test.shape[0], -1)
+
+            grid = GridSearchCV(model, param_grid, cv=cv, scoring='balanced_accuracy', n_jobs=-1)
+            grid.fit(x_train, y_train)
+            y_pred.extend(grid.predict(x_test))
+            y_true.extend(y_test)
+
+        
+        y_pred_all.append(y_pred)
+        y_true_all.append(y_true)
+        best_params.append(grid.best_params_)
+        score = balanced_accuracy_score(y_true, y_pred)
+        print(f'Iteration {i+1}, Balanced Accuracy Score: {score:.4f}')
+        accs_all[i] = score
+
+    ##### SAVING #####
+    results = {
+        'y_pred_all': y_pred_all,
+        'y_true_all': y_true_all,
+        'accs_all': accs_all,
+        'best_params': best_params,
+        'cats': cats,
+        'decode_opts': decode_opts
+    }
+
+    out_dir = decode_opts['out_dir']
+    o_path = os.path.join(out_dir, 'cm')
+    os.makedirs(o_path, exist_ok=True)
+
+    cond = decode_opts['epoch']
+    elecs = decode_opts['idx']
+    postfix = decode_opts['postfix']
+
+    fname = f"{cond}-{elecs}-{postfix}-cm.pkl"
+    with open(os.path.join(o_path, fname), "wb") as f:
+        pickle.dump(results, f)
 

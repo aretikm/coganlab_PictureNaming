@@ -225,7 +225,11 @@ def run_decoding(decode_opts):
     elif algo == 'PCA_SVM':
         decode = PCA_SVM
     elif algo == 'linearSVM':
-        decode = linearSVM
+        from sklearn.svm import SVC
+        model = SVC(class_weight='balanced')
+        param_grid = [{'kernel': ['linear'],'C': [0.1, 1, 10]},
+                      {'kernel': ['rbf'], 'C': [0.1, 1, 10], 'gamma': ['scale', 'auto', 0.01, 0.001]}
+                      ]
     elif algo == 'rbfSVM':
         decode = rbfSVM
     elif algo == 'polySVM':
@@ -247,6 +251,8 @@ def run_decoding(decode_opts):
     if task == 'sliding_window':
         raise NotImplementedError("Sliding Window not implemented for custom decoders")
         cm, cats = decode(X, y, decode_opts)
+    elif task == 'tuning':
+        decode_hyperparams(model, param_grid, X, y, decode_opts)
 
     elif task == 'single_cond':
         decode(X, y, decode_opts)
@@ -296,20 +302,19 @@ def decoding_wrapper(config_opts):
     combos, bv = get_tuples_to_decode(single_cond=single_cond, use_var=var)
 
     logging.info(f"Running combinations: {combos}")
-    # if config_opts['debug']:
-    for i, (epoch, idx) in enumerate(combos): # RUNNING COMBOS 1 AT A TIME TO AVOID CRASHES
-        decode_opts['epoch'] = epoch
-        decode_opts['idx'] = idx
-        decode_opts['variance'] = bv[i] if bv is not None else None
-        run_decoding(decode_opts)
-        # return
+    if config_opts['debug']:
+        for i, (epoch, idx) in enumerate(combos): # RUNNING COMBOS 1 AT A TIME TO AVOID CRASHES
+            decode_opts['epoch'] = epoch
+            decode_opts['idx'] = idx
+            decode_opts['variance'] = bv[i] if bv is not None else None
+            run_decoding(decode_opts)
+        return
 
-    # Parallel decoding across all epoch × condition combinations
-    ####### DONT WANT TO PARALLELIZE INNER AND OUTER LOOPS - memory crash for 20fold ##############
-    # Parallel(n_jobs=-1)(
-    #     delayed(run_decoding)({**deepcopy(decode_opts), 'epoch': epoch, 'idx': idx, 'variance': bv[i] if bv is not None else None})
-    #     for i, (epoch, idx) in enumerate(tqdm(combos, desc="Decoding epoch-idx pairs"))
-    # )
+    #Parallel decoding across all epoch × condition combinations
+    Parallel(n_jobs=-1)(
+        delayed(run_decoding)({**deepcopy(decode_opts), 'epoch': epoch, 'idx': idx, 'variance': bv[i] if bv is not None else None})
+        for i, (epoch, idx) in enumerate(tqdm(combos, desc="Decoding epoch-idx pairs"))
+    )
 
 
 def main():
