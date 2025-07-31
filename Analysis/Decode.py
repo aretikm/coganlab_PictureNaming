@@ -221,6 +221,7 @@ def run_decoding(decode_opts):
     Decode a single condition for a single condition.
     '''
     # Decide which decoder to use
+    task = decode_opts['config']['task']
     algo = decode_opts['config']['algo']
     if algo == 'PCA_LDA':
         decode = PCA_LDA
@@ -229,12 +230,14 @@ def run_decoding(decode_opts):
     elif algo == 'PCA_SVM':
         decode = PCA_SVM
     elif algo == 'linearSVM':
-        from sklearn.svm import SVC
-        model = SVC(class_weight='balanced')
-        param_grid = [{'kernel': ['linear'],'C': [0.1, 1, 10]},
-                    #   {'kernel': ['rbf'], 'C': [0.1, 1, 10], 'gamma': ['scale', 'auto', 0.01, 0.001]}
-                      ]
-        # decode = linearSVM
+        if task == 'tuning':
+            from sklearn.svm import SVC
+            model = SVC(class_weight='balanced')
+            param_grid = [{'kernel': ['linear'],'C': [0.1, 1, 10]},
+                        #   {'kernel': ['rbf'], 'C': [0.1, 1, 10], 'gamma': ['scale', 'auto', 0.01, 0.001]}
+                        ]
+        elif task == 'single_cond':
+            decode = linearSVM
     elif algo == 'rbfSVM':
         decode = rbfSVM
     elif algo == 'polySVM':
@@ -251,7 +254,7 @@ def run_decoding(decode_opts):
     data, sig_idx = load_data(decode_opts['config']['root'], 'zscore', name='stim')
 
     X, y = subselect_elecs(data, sig_idx, decode_opts['epoch'], decode_opts['idx'])
-    task = decode_opts['config']['task']
+    
     print("Data selected")
     
     if task == 'sliding_window':
@@ -311,7 +314,7 @@ def decoding_wrapper(config_opts):
     if config_opts['debug'] or config_opts['task'] == 'single_cond':
         print(f"Running combos one at a time")
         for i, (epoch, idx) in enumerate(combos): # RUNNING COMBOS 1 AT A TIME TO AVOID CRASHES
-        print(f"Running {epoch} - {idx}")
+            print(f"Running {epoch} - {idx}")
             decode_opts['epoch'] = epoch
             decode_opts['idx'] = idx
             decode_opts['variance'] = bv[i] if bv is not None else None

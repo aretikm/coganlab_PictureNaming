@@ -161,7 +161,7 @@ def linearSVM(data, y, decode_opts, C=1.0):
     from sklearn.svm import SVC
 
     model = SVC(C=C, kernel='linear')
-    normalized = run_cm(model, data, y, decode_opts)
+    normalized = run_cm(model, data, y, decode_opts, n_jobs=5)
 
     save_results_cms(data, y, normalized, decode_opts)
     return
