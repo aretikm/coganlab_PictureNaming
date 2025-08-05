@@ -385,48 +385,57 @@ def get_reader_suffix(stat_type):
     return fif_read, suffix
 
 
-def load_sub_cond(layout, sub, cond, stat_type, avg=False, contrast: str = 'start'):
+def load_sub_cond(root, sub, cond, stat_type, avg=True, t = (50, 200),  contrast: str = 'start'): # 70 - 150 = 0.2 to 1 second
     from collections import OrderedDict
-    from Decode import get_times
+    
 
     fif_read, suffix = get_reader_suffix(stat_type)
 
     out_cond = OrderedDict()
-    stats_dir = os.path.join(layout.root, "derivatives", "stats")
+    stats_dir = os.path.join(root, "derivatives", "stats")
     sub_stats_dir = os.path.join(stats_dir, sub, f'{cond}_v_{contrast}_{suffix}')
     try:
         epoch = fif_read(sub_stats_dir)
     except FileNotFoundError:
         sub_stats_dir = os.path.join(stats_dir, sub, f'{cond}_{suffix}')
         epoch = fif_read(sub_stats_dir)
-
-    
-    tmin, tmax = get_times(cond)
-
+    tmin, tmax = t[0], t[1]
     match stat_type:
         case 'zscore':
+            # from Decode import get_times
             times = epoch.times
-            data = epoch._data[..., np.searchsorted(times, tmin):np.searchsorted(times, tmax)]
+            # print(f"Zscore: {np.searchsorted(times, tmin, side='left')}:{np.searchsorted(times, tmax)}")
+            # data = epoch._data[..., np.searchsorted(times, tmin, side='left'):np.searchsorted(times, tmax)]
+            print(times[tmin:tmax])
+            data = epoch._data[..., tmin:tmax]
             if avg:
                 data = np.mean(data, axis=0)
         case 'mask':
-            epoch = epoch[0]
-            data = epoch.get_data(tmin=tmin, tmax=tmax)
-    
+            epoch = epoch[0]  # grab first Evoked object
+            times = epoch.times
+            print(times[tmin:tmax])
+            # t_idx_start = np.searchsorted(times, tmin, side='left')
+            # t_idx_end = np.searchsorted(times, tmax)
+            # print(f"Mask: {t_idx_start}:{t_idx_end}")
+            data = epoch.data[:, tmin:tmax]
+    print(data.shape)
     for i, ch in enumerate(epoch.ch_names):
         if stat_type == 'zscore':
-            for ev, id in epoch.event_id.items():
-                ev = ev.split('/')[1]
-                ev = ev.split('.')[0]
-                out_cond.setdefault(ev, {}).setdefault(ch, {}) # Making a dictionary where event (apple/duck/etc) is outer -> channels -> trials
-                out_cond[ev][ch] = data[epoch.events[:, 2] == id, i]
+            if avg:
+                out_cond[ch] = data[i]
+            else: # trial by trial
+                for ev, id in epoch.event_id.items():
+                    ev = ev.split('/')[1]
+                    ev = ev.split('.')[0]
+                    out_cond.setdefault(ev, {}).setdefault(ch, {}) # Making a dictionary where event (apple/duck/etc) is outer -> channels -> trials
+                    out_cond[ev][ch] = data[epoch.events[:, 2] == id, i]
 
         elif stat_type == 'mask':
             out_cond[ch] = data[i]
     return sub, cond, out_cond
 
 
-def load_dict(layout, subjects, conds, to_load, **kwargs):
+def load_dict(root, subjects, conds, to_load, **kwargs):
     '''
     Usage:
         ep = ('Stimulus/image/ListenSpeak', 'Stimulus/text/ListenSpeak', 'Stimulus/sound/ListenSpeak')
@@ -450,7 +459,7 @@ def load_dict(layout, subjects, conds, to_load, **kwargs):
     from collections import OrderedDict
 
     out = OrderedDict()
-    combos = product([layout], subjects, conds, [to_load])
+    combos = product([root], subjects, conds, [to_load])
 
     # joblib settings with some defaults
     kwargs.setdefault("n_jobs", 1) # cpu_count())
@@ -459,7 +468,7 @@ def load_dict(layout, subjects, conds, to_load, **kwargs):
     kwargs.setdefault("verbose", 0)
 
     proc = Parallel(**kwargs)(delayed(load_sub_cond)(
-        layout, subject, cond, data_type) for layout, subject, cond, data_type in combos)
+        root, subject, cond, data_type) for root, subject, cond, data_type in combos)
     for subject, cond, result in tqdm(
             proc,
             total=len(subjects) * len(conds),
@@ -1135,11 +1144,11 @@ def manual_muscle_chan_removal(data_orig, sig, mode=None):
 
 import mne
 import numpy as np
-from mne.viz import Brain
 from ieeg import PathLike, Signal
+from mne.viz import Brain
 from ieeg.viz import parula
 from collections.abc import Iterable
-import matplotlib  # noqa: E402
+import matplotlib 
 
 
 def plot_on_average_AM(sigs: Signal | str | mne.Info | list[Signal | str],
@@ -1315,3 +1324,9 @@ def remove_A1(data_inp, ch_labels_roi, sig):
 
 
 
+if __name__ == '__main__':
+    root = '/Users/areti/Desktop/Box/CoganLab/BIDS-1.3_PictureNaming/BIDS'
+
+    sub, cond, out_cond = load_sub_cond(root, 'D0077', 'stim_sound_LS', 'mask')
+    sub, cond, out_cond = load_sub_cond(root, 'D0077', 'stim_sound_LS', 'zscore')
+    print('pause')
