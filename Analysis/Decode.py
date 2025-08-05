@@ -106,9 +106,9 @@ def get_tuples_to_decode(use_var, percent=False, single_cond=False):
     # combos += list(itertools.product(['stim_image_LS'], ['sensory_image', 'occipital', 'stim_image_LS', 'image_SM', 'image_SM_AIT', 'SM_common_AIT']))
     # combos += list(itertools.product(['stim_text_LS'], ['sensory_text', 'occipital', 'vwfa', 'stim_text_LS', 'text_SM', 'text_SM_AIT', 'SM_common_AIT']))
     
-    combos += list(itertools.product(['stim_sound_LS'], ['sensory_sound', 'stim_sound_LS']))
-    combos += list(itertools.product(['stim_image_LS'], ['sensory_image', 'occipital', 'vwfa', 'stim_image_LS']))
-    combos += list(itertools.product(['stim_text_LS'], ['sensory_text', 'occipital', 'vwfa', 'stim_text_LS']))
+    combos += list(itertools.product(['stim_sound_LS'], ['stim_sound_LS']))
+    combos += list(itertools.product(['stim_image_LS'], ['stim_image_LS']))
+    combos += list(itertools.product(['stim_text_LS'], ['stim_text_LS']))
 
     # combos += list(itertools.product(['stim_sound_LS'], ['stim_sound_LS']))
     # combos += list(itertools.product(['stim_image_LS'], ['stim_image_LS']))
