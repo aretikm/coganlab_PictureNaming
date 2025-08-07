@@ -405,7 +405,7 @@ def make_model(algo):
             ])
 
             #param_grid = {'pca__n_components': np.arange(0.7, 1, 0.1)} 
-            param_grid = {'pca__n_components': 0.8} 
+            param_grid = {'pca__n_components': [0.8]} 
 
         case 'SVM':
             from sklearn.svm import SVC
