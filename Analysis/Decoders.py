@@ -420,7 +420,7 @@ def make_model(algo):
                 ('svm', SVC(kernel='linear'))
             ])
             param_grid = [
-                {'pca__n_components': 0.8, 'svm__C': [0.1]}
+                {'pca__n_components': [0.8], 'svm__C': [0.1]}
             ]
 
 
