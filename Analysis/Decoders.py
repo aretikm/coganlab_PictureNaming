@@ -404,7 +404,7 @@ def make_model(algo):
                 ('lda', LinearDiscriminantAnalysis())
             ])
 
-            param_grid = {'pca__n_components': np.arange(0.1, 1, 0.1)} 
+            param_grid = {'pca__n_components': np.arange(0.7, 1, 0.1)} 
 
         case 'SVM':
             from sklearn.svm import SVC
@@ -419,7 +419,7 @@ def make_model(algo):
                 ('svm', SVC(kernel='linear'))
             ])
             param_grid = [
-                {'pca__n_components': np.arange(0.1, 1, 0.1), 'svm__C': [0.1]}
+                {'pca__n_components': np.arange(0.7, 1, 0.1), 'svm__C': [0.1]}
             ]
 
 
