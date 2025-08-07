@@ -409,7 +409,7 @@ def make_model(algo):
         case 'SVM':
             from sklearn.svm import SVC
             model = SVC(class_weight='balanced')
-            param_grid = [{'kernel': ['linear'],'C': [0.1, 1, 3]}]
+            param_grid = [{'kernel': ['linear'],'C': [0.1]}]
         
         case 'PCA_SVM':
             from sklearn.decomposition import PCA
@@ -419,7 +419,7 @@ def make_model(algo):
                 ('svm', SVC(kernel='linear'))
             ])
             param_grid = [
-                {'pca__n_components': np.arange(0.1, 1, 0.1), 'svm__C': [0.1, 1, 3]}
+                {'pca__n_components': np.arange(0.1, 1, 0.1), 'svm__C': [0.1]}
             ]
 
 

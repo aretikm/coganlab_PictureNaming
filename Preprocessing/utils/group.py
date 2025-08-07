@@ -184,35 +184,35 @@ def stat_loader_wrapper_old(layout, conds, directory, append=False):
         # sorted_idx is indices in data,
         # chans_idx is indices in LARGE dataset
         if cond == "pre_resp": # 0.5s before resp onset
-            data_orig = load_stats(layout, 'mask', "resp")
+            data_orig = load_stats_old(layout, 'mask', "resp")
             _, _, chans_idx = sort_onsets(data_orig, time_range=(-0.5, 0))
         elif cond == 'post_resp': # 0 to 1.5 seconds after resp onset - CHANGING TO 0.5
-            data_orig = load_stats(layout, 'mask', 'resp')
+            data_orig = load_stats_old(layout, 'mask', 'resp')
             _, _, chans_idx = sort_onsets(data_orig, time_range=(-0.5, 0.5)) # LEYAO'S PAPER USED 0-0.5s
         elif cond == "post_go": # 0.5s before resp onset
-            data_orig = load_stats(layout, 'mask', "go")
+            data_orig = load_stats_old(layout, 'mask', "go")
             _, _, chans_idx = sort_onsets(data_orig, time_range=(0, 0.5))
         elif cond == "post_aud": # 1 s - 1.5s 
-            data_orig = load_stats(layout, 'mask', 'stim_sound_LS')
+            data_orig = load_stats_old(layout, 'mask', 'stim_sound_LS')
             _, _, chans_idx = sort_onsets(data_orig, time_range=(1, 1.5))
         elif cond == "post_image": # 1 s - 1.5s
-            data_orig = load_stats(layout, 'mask', 'stim_image_LS')
+            data_orig = load_stats_old(layout, 'mask', 'stim_image_LS')
             _, _, chans_idx = sort_onsets(data_orig, time_range=(1, 1.5)) 
         elif cond == "post_text": # 1 s - 1.5 s
-            data_orig = load_stats(layout, 'mask', 'stim_text_LS') 
+            data_orig = load_stats_old(layout, 'mask', 'stim_text_LS') 
             _, _, chans_idx = sort_onsets(data_orig, time_range=(1,1.5)) 
         elif cond == 'post_visual': # 1s - 1.5s
-            data_orig = load_stats(layout, 'mask', 'stim_visual_LS')
+            data_orig = load_stats_old(layout, 'mask', 'stim_visual_LS')
             _, _, chans_idx = sort_onsets(data_orig, time_range=(1,1.5))
         elif cond == "pre_go": # -1 - 0
-            data_orig = load_stats(layout, 'mask', 'go')
+            data_orig = load_stats_old(layout, 'mask', 'go')
             _, _, chans_idx = sort_onsets(data_orig, time_range=(-1, 0))
         else:
             if 'resp' in cond:
                 time_range = (-0.5, 0.5)
             else:
                 time_range = False
-            data_orig = load_stats(layout, 'mask', cond)
+            data_orig = load_stats_old(layout, 'mask', cond)
             _, _, chans_idx = sort_onsets(data_orig, time_range=time_range)
         
         all_sig[cond] = chans_idx
@@ -383,9 +383,7 @@ def get_reader_suffix(stat_type):
         case "mask":
             fif_read = mne.read_evokeds
     return fif_read, suffix
-
-
-def load_sub_cond(root, sub, cond, stat_type, avg=True, t = (50, 200),  contrast: str = 'start'): # 70 - 150 = 0.2 to 1 second
+def load_sub_cond(root, sub, cond, stat_type, avg=True,  t=(0, 1.5), contrast: str = 'start'): 
     from collections import OrderedDict
     
 
@@ -400,25 +398,30 @@ def load_sub_cond(root, sub, cond, stat_type, avg=True, t = (50, 200),  contrast
         sub_stats_dir = os.path.join(stats_dir, sub, f'{cond}_{suffix}')
         epoch = fif_read(sub_stats_dir)
     tmin, tmax = t[0], t[1]
+    # print(f"TMIN AND TMAX = {tmin},{tmax}")
+    # print(f"STAT TYPE: {stat_type}")
     match stat_type:
         case 'zscore':
             # from Decode import get_times
-            times = epoch.times
-            # print(f"Zscore: {np.searchsorted(times, tmin, side='left')}:{np.searchsorted(times, tmax)}")
-            # data = epoch._data[..., np.searchsorted(times, tmin, side='left'):np.searchsorted(times, tmax)]
-            print(times[tmin:tmax])
-            data = epoch._data[..., tmin:tmax]
+            ep_times = epoch.times
+            t_idx_start = np.searchsorted(ep_times, tmin, side='left')
+            t_idx_end = np.searchsorted(ep_times, tmax)
+            times = ep_times[t_idx_start:t_idx_end]
+            print(f"From {times[0]} to {times[-1]} seconds")
+            data = epoch._data[..., t_idx_start:t_idx_end]
             if avg:
                 data = np.mean(data, axis=0)
         case 'mask':
             epoch = epoch[0]  # grab first Evoked object
             times = epoch.times
-            print(times[tmin:tmax])
-            # t_idx_start = np.searchsorted(times, tmin, side='left')
-            # t_idx_end = np.searchsorted(times, tmax)
-            # print(f"Mask: {t_idx_start}:{t_idx_end}")
-            data = epoch.data[:, tmin:tmax]
-    print(data.shape)
+            t_idx_start = np.searchsorted(times, tmin, side='left')
+            t_idx_end = np.searchsorted(times, tmax)
+            times = times[t_idx_start:t_idx_end]
+            print(f"From {times[0]} to {times[-1]} seconds")
+            data = epoch.data[:, t_idx_start:t_idx_end]
+
+    time_labels = [float(f"{v:.2f}") for v in times]
+
     for i, ch in enumerate(epoch.ch_names):
         if stat_type == 'zscore':
             if avg:
@@ -432,6 +435,8 @@ def load_sub_cond(root, sub, cond, stat_type, avg=True, t = (50, 200),  contrast
 
         elif stat_type == 'mask':
             out_cond[ch] = data[i]
+
+    out_cond['__times__'] = time_labels
     return sub, cond, out_cond
 
 
@@ -1151,155 +1156,155 @@ from collections.abc import Iterable
 import matplotlib 
 
 
-def plot_on_average_AM(sigs: Signal | str | mne.Info | list[Signal | str],
-                    subj_dir: PathLike = None, rm_wm: bool = False,
-                    picks: list[int | str] = None, surface: str = 'pial',
-                    hemi: str = 'split', color: matplotlib.colors = (1, 1, 1),
-                    size: float = 0.35, fig: Brain = None,
-                    label_every: int = None, background: str = 'white',
-                    units: str = 'm', transparency: float = 0.6,
-                    average: str = 'fsaverage', show: bool = True) -> Brain:
-    """Plots the signal on the average brain
+# def plot_on_average_AM(sigs: Signal | str | mne.Info | list[Signal | str],
+#                     subj_dir: PathLike = None, rm_wm: bool = False,
+#                     picks: list[int | str] = None, surface: str = 'pial',
+#                     hemi: str = 'split', color: matplotlib.colors = (1, 1, 1),
+#                     size: float = 0.35, fig: Brain = None,
+#                     label_every: int = None, background: str = 'white',
+#                     units: str = 'm', transparency: float = 0.6,
+#                     average: str = 'fsaverage', show: bool = True) -> Brain:
+#     """Plots the signal on the average brain
 
-    Takes a signal instance or list of signal instances and plots them on the
-    fsaverage brain.
+#     Takes a signal instance or list of signal instances and plots them on the
+#     fsaverage brain.
 
-    Parameters
-    ----------
-    sigs : Union[Signal, list[Signal]]
-        The signal(s) to plot. If a list, all electrodes will be the same
-        color. If a single signal, each electrode will be a different color.
-    subj_dir : PathLike, optional
-        The subjects directory, by default LAB_root / 'ECoG_Recon'
-    rm_wm : bool, optional
-        Whether to remove white matter electrodes, by default True
-    picks : list[int | str], optional
-        The channels to plot, by default None
-    surface : str, optional
-        The surface to plot on, by default 'pial'
-    hemi : str, optional
-        The hemisphere to plot, by default 'split'
-    color : matplotlib.colors, optional
-        The color to plot, by default (1, 1, 1). If None, each electrode group
-        will be a different color.
-    size : float, optional
-        The size of the markers, by default 0.35
-    fig : Brain, optional
-        The figure to plot on, by default None
-    label_every : int, optional
-        How often to label the channels, by default None
-    background: str, optional
-        Background color
-    units: str, optional
-        Units of the electrodes
-    transparency: float, optional
-        Transparency of the brain
-    average: str, optional
-        The average brain to plot on, by default 'fsaverage'
-    show: bool, optional
-        Whether to show the figure, by default True
+#     Parameters
+#     ----------
+#     sigs : Union[Signal, list[Signal]]
+#         The signal(s) to plot. If a list, all electrodes will be the same
+#         color. If a single signal, each electrode will be a different color.
+#     subj_dir : PathLike, optional
+#         The subjects directory, by default LAB_root / 'ECoG_Recon'
+#     rm_wm : bool, optional
+#         Whether to remove white matter electrodes, by default True
+#     picks : list[int | str], optional
+#         The channels to plot, by default None
+#     surface : str, optional
+#         The surface to plot on, by default 'pial'
+#     hemi : str, optional
+#         The hemisphere to plot, by default 'split'
+#     color : matplotlib.colors, optional
+#         The color to plot, by default (1, 1, 1). If None, each electrode group
+#         will be a different color.
+#     size : float, optional
+#         The size of the markers, by default 0.35
+#     fig : Brain, optional
+#         The figure to plot on, by default None
+#     label_every : int, optional
+#         How often to label the channels, by default None
+#     background: str, optional
+#         Background color
+#     units: str, optional
+#         Units of the electrodes
+#     transparency: float, optional
+#         Transparency of the brain
+#     average: str, optional
+#         The average brain to plot on, by default 'fsaverage'
+#     show: bool, optional
+#         Whether to show the figure, by default True
 
-    Returns
-    -------
-    Brain
-        The figure brain object
-    """
-    from ieeg.viz.mri import get_sub_dir, plot_subj, subject_to_info, pick_no_wm, gen_labels, _group_channels
+#     Returns
+#     -------
+#     Brain
+#         The figure brain object
+#     """
+#     from ieeg.viz.mri import get_sub_dir, plot_subj, subject_to_info, pick_no_wm, gen_labels, _group_channels
     
-    subj_dir = get_sub_dir(subj_dir)
-    if fig is None:
-        fig = Brain(average, subjects_dir=subj_dir, cortex='low_contrast',
-                    alpha=transparency, background=background, surf=surface,
-                    hemi=hemi, units=units, show=show)
+#     subj_dir = get_sub_dir(subj_dir)
+#     if fig is None:
+#         fig = Brain(average, subjects_dir=subj_dir, cortex='low_contrast',
+#                     alpha=transparency, background=background, surf=surface,
+#                     hemi=hemi, units=units, show=show)
 
-    if isinstance(sigs, (Signal, mne.Info)):
-        sigs = [sigs]
-        color = None
-    if isinstance(sigs, Iterable):
-        sigs = {get_sub_AM(v): v for v in sigs}
+#     if isinstance(sigs, (Signal, mne.Info)):
+#         sigs = [sigs]
+#         color = None
+#     if isinstance(sigs, Iterable):
+#         sigs = {get_sub_AM(v): v for v in sigs}
 
-    all_channel_name = []
-    for subj, inst in sigs.items():
-        if isinstance(inst, mne.Info):
-            new = inst.copy()
-        elif isinstance(inst, Signal):
-            new = inst.info.copy()
-        elif isinstance(inst, str):
-            new = subject_to_info(subj)
-            new['subject_info'] = dict(his_id=f"sub-{inst}")
-        else:
-            raise TypeError(type(inst))
-        sigs[subj] = new
-        for ch in new.ch_names:
-            all_channel_name.append(f"{subj}-{ch}")
+#     all_channel_name = []
+#     for subj, inst in sigs.items():
+#         if isinstance(inst, mne.Info):
+#             new = inst.copy()
+#         elif isinstance(inst, Signal):
+#             new = inst.info.copy()
+#         elif isinstance(inst, str):
+#             new = subject_to_info(subj)
+#             new['subject_info'] = dict(his_id=f"sub-{inst}")
+#         else:
+#             raise TypeError(type(inst))
+#         sigs[subj] = new
+#         for ch in new.ch_names:
+#             all_channel_name.append(f"{subj}-{ch}")
 
-    if picks is None:
-        picks = all_channel_name
-    elif isinstance(picks[0], int):
-        picks = [all_channel_name[p] for p in picks]
-    elif isinstance(picks[0], str):
-        if len(sigs) == 1 and not picks[0].startswith(list(sigs.keys())[0]):
-            picks = [subj + '-' + p for p in picks]
-        picks_in = [p in all_channel_name for p in picks]
-        assert all(picks_in), (f"Channel not found: "
-                               f"{picks[picks_in.index(False)]}")
-    else:
-        raise TypeError(f"picks must be list of str or int, not "
-                        f"{type(picks[0])}")
+#     if picks is None:
+#         picks = all_channel_name
+#     elif isinstance(picks[0], int):
+#         picks = [all_channel_name[p] for p in picks]
+#     elif isinstance(picks[0], str):
+#         if len(sigs) == 1 and not picks[0].startswith(list(sigs.keys())[0]):
+#             picks = [subj + '-' + p for p in picks]
+#         picks_in = [p in all_channel_name for p in picks]
+#         assert all(picks_in), (f"Channel not found: "
+#                                f"{picks[picks_in.index(False)]}")
+#     else:
+#         raise TypeError(f"picks must be list of str or int, not "
+#                         f"{type(picks[0])}")
 
-    default_c = parula.mat_colors.copy()
-    for subj, new in sigs.items():
+#     default_c = parula.mat_colors.copy()
+#     for subj, new in sigs.items():
 
-        to_fsaverage = mne.read_talxfm(subj, subj_dir)
-        if average == 'fsaverage':
-            trans = mne.transforms.Transform(fro='head', to='mri',
-                                             trans=to_fsaverage['trans'])
-        else:
-            from_average = mne.read_talxfm(average, subj_dir)
-            to_average = np.dot(np.linalg.inv(from_average['trans']),
-                                to_fsaverage['trans'])
-            trans = mne.transforms.Transform(fro='head', to='mri',
-                                             trans=to_average)
+#         to_fsaverage = mne.read_talxfm(subj, subj_dir)
+#         if average == 'fsaverage':
+#             trans = mne.transforms.Transform(fro='head', to='mri',
+#                                              trans=to_fsaverage['trans'])
+#         else:
+#             from_average = mne.read_talxfm(average, subj_dir)
+#             to_average = np.dot(np.linalg.inv(from_average['trans']),
+#                                 to_fsaverage['trans'])
+#             trans = mne.transforms.Transform(fro='head', to='mri',
+#                                              trans=to_average)
 
-        pick_gen = (p.split('-') for p in picks)
-        these_picks = [p[1] for p in pick_gen if p[0] == subj]
+#         pick_gen = (p.split('-') for p in picks)
+#         these_picks = [p[1] for p in pick_gen if p[0] == subj]
 
-        if rm_wm:
-            these_picks = pick_no_wm(these_picks, gen_labels(
-                new, subj, subj_dir, picks=new.ch_names))
+#         if rm_wm:
+#             these_picks = pick_no_wm(these_picks, gen_labels(
+#                 new, subj, subj_dir, picks=new.ch_names))
 
-        if len(these_picks) == 0:
-            continue
+#         if len(these_picks) == 0:
+#             continue
 
-        # select colors
-        if color is None and len(sigs) > 1:
-            this_color = []
-            p_int = [new.ch_names.index(p) for p in these_picks]
-            groups = _group_channels(mne.pick_info(new, p_int))
-            n_groups = len(set(groups.values()))
-            while len(this_color) < n_groups:
-                this_color += [default_c.pop(0)]
-        elif np.isscalar(color) or color is None:
-            this_color = color
-        elif len(color) == len(picks):
-            this_color = [color[picks.index(subj + '-' + p)]
-                          for p in these_picks]
-        else:
-            this_color = color
+#         # select colors
+#         if color is None and len(sigs) > 1:
+#             this_color = []
+#             p_int = [new.ch_names.index(p) for p in these_picks]
+#             groups = _group_channels(mne.pick_info(new, p_int))
+#             n_groups = len(set(groups.values()))
+#             while len(this_color) < n_groups:
+#                 this_color += [default_c.pop(0)]
+#         elif np.isscalar(color) or color is None:
+#             this_color = color
+#         elif len(color) == len(picks):
+#             this_color = [color[picks.index(subj + '-' + p)]
+#                           for p in these_picks]
+#         else:
+#             this_color = color
 
-        if not np.isscalar(size):
-            size = list(size)
-            this_size = [size.pop(0) for p in these_picks]
-        else:
-            this_size = [size] * len(these_picks)
+#         if not np.isscalar(size):
+#             size = list(size)
+#             this_size = [size.pop(0) for p in these_picks]
+#         else:
+#             this_size = [size] * len(these_picks)
 
-        # plot the data
-        plot_subj(new, subj_dir, these_picks, False, fig=fig,
-                  trans=trans, color=this_color, size=this_size,
-                  labels_every=label_every, hemi=hemi, background=background,
-                  show=show)
+#         # plot the data
+#         plot_subj(new, subj_dir, these_picks, False, fig=fig,
+#                   trans=trans, color=this_color, size=this_size,
+#                   labels_every=label_every, hemi=hemi, background=background,
+#                   show=show)
 
-    return fig
+#     return fig
 
 
 def remove_A1(data_inp, ch_labels_roi, sig):
