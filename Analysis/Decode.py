@@ -5,6 +5,7 @@ from itertools import product
 from ieeg.io import get_data
 import traceback
 from Decoders import *
+from decode_helpers import *
 
 
 from sys import platform
@@ -20,12 +21,6 @@ utils = os.path.join(directory, 'Preprocessing', 'utils')
 analysis = os.path.join(directory, 'Analysis')
 sys.path.append(utils)
 sys.path.append(analysis)
-
-try:
-    import decode_plotters as dp
-except:
-    pass
-
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Decoding pipeline for PictureNaming")
@@ -63,156 +58,6 @@ import numpy as np
 import mne
 mne.viz.set_3d_backend('pyvistaqt')
 debug = False
-
-
-def get_subject_list(layout, allowed_subjects=None):
-    all_subjects = layout.get(return_type="id", target="subject")
-    subjects = [s for s in all_subjects if s not in config.BAD_PATIENTS]
-    if allowed_subjects:
-        subjects = [s for s in subjects if s in allowed_subjects]
-    return subjects
-
-
-def get_epoch_config(epoch_mode):
-    if epoch_mode == 0:
-        return ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
-    elif epoch_mode == 1:
-        return ('Stimulus/image/ListenSpeak', 'Stimulus/text/ListenSpeak', 'Stimulus/sound/ListenSpeak')
-    elif epoch_mode == 2:
-        return tuple(e for e in ["StartCue"] + list(map("/".join, product(["Stimulus", "GoCue/ListenSpeak", "Response"], ["image", "sound", "text"]))))
-    elif epoch_mode == 3:
-        return ('StartCue', 'Stimulus/text')
-    elif epoch_mode == 4:
-        return ('Stimulus/image/ListenSpeak', 'Stimulus/text/ListenSpeak')
-    
-
-def get_tuples_to_decode(use_var, percent=False, single_cond=False):
-    '''Returns all defaults to run decoding on
-    '''
-    import itertools
-    if single_cond:
-        best_vars = [0.5, 0.8, 0.9]
-    else:
-        best_vars = [0.6, 0.7, 0.9] # ORDER: sound, image, text
-    best_vars = [int(v * 100) for v in best_vars] if percent else best_vars
-
-    if use_var:
-        bv = best_vars
-    else:
-        bv=None
-
-    combos = []
-    # combos += list(itertools.product(['stim_sound_LS'], ['sensory_sound', 'stim_sound_LS', 'sound_SM', 'sound_SM_AIT', 'SM_common_AIT']))
-    # combos += list(itertools.product(['stim_image_LS'], ['sensory_image', 'occipital', 'stim_image_LS', 'image_SM', 'image_SM_AIT', 'SM_common_AIT']))
-    # combos += list(itertools.product(['stim_text_LS'], ['sensory_text', 'occipital', 'vwfa', 'stim_text_LS', 'text_SM', 'text_SM_AIT', 'SM_common_AIT']))
-    
-    combos += list(itertools.product(['stim_sound_LS'], ['occipital', 'stim_image_LS', 'image_SM_AIT', 'stim_text_LS', 'text_SM_AIT', 'sensory_image', 'sensory_text']))
-    combos += list(itertools.product(['stim_image_LS'], ['sensory_sound', 'stim_sound_LS', 'sound_SM_AIT', 'stim_text_LS', 'text_SM_AIT','sensory_text']))
-    combos += list(itertools.product(['stim_text_LS'], ['sensory_sound', 'stim_sound_LS', 'sound_SM_AIT', 'stim_image_LS', 'image_SM_AIT','sensory_image']))
-
-    # combos += list(itertools.product(['stim_sound_LS'], ['stim_sound_LS']))
-    # combos += list(itertools.product(['stim_image_LS'], ['stim_image_LS']))
-    # combos += list(itertools.product(['stim_text_LS'], ['stim_text_LS']))
-
-    return combos, bv
-
-
-def get_times(name, samples=False):
-    '''Times to use in decoding
-    Time is used as a feature in our decoding
-    '''
-    if 'stim' in name:
-        if samples:
-            tmin=50
-            tmax=150
-        else:
-            tmin = 0
-            tmax = 1
-    elif 'resp' in name:
-        tmin = -1
-        tmax = 1
-    else:
-        tmin = -0.5
-        tmax = 1
-    return tmin, tmax
-
-
-def load_data(root, data_type, name):
-    '''Loads in zscores from LabeledArray.tofile() located in derivatives/stats/group
-    '''
-    from ieeg.arrays.label import LabeledArray
-    import pickle
-
-
-    with open(os.path.join(root, 'derivatives', 'stats', 'group', 'sig_indices.pkl'), 'rb') as f:
-        sig_idx = pickle.load(f)
-
-
-    z_path = os.path.join(root, 'derivatives', 'stats', 'group', data_type)
-
-    out = LabeledArray.fromfile(z_path)
-    
-    # trim data
-    tmin, tmax = get_times(name, samples=True)
-    out = out[... , tmin:tmax]
-
-    
-    return out, sig_idx
-
-
-def subselect_elecs(data, sig_idx, cond, elecs):
-    '''Given the full data array (all subs), select certain chans
-
-    Args:
-        data (LabeledArray): zscored data of shape 
-            [epochs (eg. stim_image_LS), condition (eg. star.png), channels ('sub-chan' format), trials, times]
-        sig_idx (dictionary): dictionary of signficant indices given a certain condition
-        cond (string): condition to find signficiant idx in
-    Returns:
-        out (LabeledArray): of shape
-            [channels ('sub-chan' format), condition (eg. star.png), trials, times]
-    '''
-    chans = [c for c in data.labels[2][list(sig_idx[elecs])]] # find the electrodes to use
-
-    data_split = {}
-
-    for stim in data.labels[1]: # iterating through stimuli (apple, duck, umbrella, star) and adding sig chans data to a dict with keys that are stim
-        data_split[stim] = data[cond,stim,chans,:,:]
-
-    X_list = []
-    y_list = []
-
-    for stim, arr in data_split.items():
-        data_np = arr.data  # shape: channels × trials × time
-        logging.debug(f"{stim}: {data_np.shape}")
-        n_trials = data_np.shape[1]
-        
-        # Add to the big array list
-        X_list.append(data_np)  # will stack along trial axis
-        y_list.extend([stim] * n_trials)
-
-    # Stack along trial axis: shape becomes (channels, total_trials, time)
-    X = np.concatenate(X_list, axis=1)  # shape: channels × total_trials × time
-    y = np.array(y_list)                # shape: total_trials
-    logging.debug(f"selected data shape: {X.shape}")
-    return X, y
-
-
-def shuffle_wrapper(X, y, decode, cond, elecs, out_dir, var, window, shuffle=True):
-    '''Runs sliding window with shuffled labels
-    '''
-
-    print(f'Running sliding_window {cond}, {elecs}')
-    fig_dir = os.path.join(out_dir, 'sliding_window')
-    os.makedirs(fig_dir, exist_ok=True)
-    cm, cats = decode(X, y, cond, elecs, fig_dir, var, window=int(window), shuffle=True)
-    dp.plot_window_group(results=cm,
-                            cond_elec_pairs=[(cond, elecs, elecs)],
-                            window=int(window),
-                            plot_dir=fig_dir,
-                            fig_title=f"{cond}_{elecs}_{int(var * 100)}.png",
-                            var=var,
-                            subtitle=f"Event: {cond}, Electrodes: {elecs}")
 
 
 def run_decoding(decode_opts):

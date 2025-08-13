@@ -325,7 +325,7 @@ def decode_hyperparams(model, param_grid, X, y, decode_opts, n_folds=15, nIter=1
     from sklearn.model_selection import StratifiedKFold
     from ieeg.decoding.decode import sample_fold
     from sklearn.model_selection import GridSearchCV
-    from sklearn.metrics import balanced_accuracy_score, confusion_matrix
+    from sklearn.metrics import balanced_accuracy_score
     import pickle
 
     X = X.swapaxes(0, 1)
@@ -339,7 +339,7 @@ def decode_hyperparams(model, param_grid, X, y, decode_opts, n_folds=15, nIter=1
     y_true_all = []
     best_params = []
     accs_all = np.zeros(nIter)
-    logging.info(f"Starting {nIter} Iterations...")
+    print(f"Starting {nIter} Iterations...")
     for i in range(nIter):
         # y_pred = cross_val_predict(model, X, y, cv=cv, n_jobs=-1)
         # y_true = y
@@ -366,7 +366,7 @@ def decode_hyperparams(model, param_grid, X, y, decode_opts, n_folds=15, nIter=1
         y_true_all.append(y_true)
         best_params.append(grid.best_params_)
         score = balanced_accuracy_score(y_true, y_pred)
-        logging.info(f'Iteration {i+1}, Balanced Accuracy Score: {score:.4f}')
+        print(f'Iteration {i+1}, Balanced Accuracy Score: {score:.4f}')
         accs_all[i] = score
 
     
@@ -387,8 +387,81 @@ def decode_hyperparams(model, param_grid, X, y, decode_opts, n_folds=15, nIter=1
     cond = decode_opts['epoch']
     elecs = decode_opts['idx']
     postfix = decode_opts['postfix']
-    logging.info(f"Saving {cond} {elecs} results")
+    print(f"Saving {cond} {elecs} results")
     fname = f"{cond}-{elecs}-{postfix}-cm.pkl"
+    with open(os.path.join(o_path, fname), "wb") as f:
+        pickle.dump(results, f)
+
+
+def run_cross_decoding(model, param_grid, data, sig_idx, decode_opts, n_folds=15, nIter=10, n_jobs=-1):
+    from sklearn.metrics import balanced_accuracy_score
+    from sklearn.model_selection import StratifiedKFold
+    from decode_helpers import preprocess_conds
+    from sklearn.model_selection import GridSearchCV
+
+    cv = StratifiedKFold(n_splits=n_folds, shuffle=True)
+    cond1 = decode_opts['cond1']
+    cond2 = decode_opts['cond2']
+    elecs = decode_opts['elecs']
+    cond1_x, cond1_y, cond2_x, cond2_y, cats = preprocess_conds(data, sig_idx, decode_opts)
+    
+    y_pred_all = []
+    y_true_all = []
+    best_params = []
+    accs_all = np.zeros(nIter)
+
+    print(f"Starting {nIter} Iterations...")
+    for i in range(nIter):
+        y_pred = []
+        y_true = []
+        for train_idx, test_idx in cv.split(cond1_x, cond1_y):
+            x_train = cond1_x[train_idx]
+            y_train = cond1_y[train_idx]
+
+            x_test = cond2_x[test_idx]
+            y_test = cond2_y[test_idx]
+
+            # RESHAPE ARRAYS
+            x_train_flat = x_train.reshape(x_train.shape[0], -1)
+            x_test_flat = x_test.reshape(x_test.shape[0], -1)
+            
+            # fit model
+            grid = GridSearchCV(model, param_grid, cv=cv, scoring='balanced_accuracy', n_jobs=n_jobs)
+            #model.fit(x_train_flat, y_train)
+            grid.fit(x_train_flat, y_train)
+            y_pred.extend(grid.predict(x_test_flat))
+            # y_pred.extend(model.predict(x_test_flat))
+            y_true.extend(y_test)
+        
+        y_pred_all.append(y_pred)
+        y_true_all.append(y_true)
+        best_params.append(grid.best_params_)
+        score = balanced_accuracy_score(y_true, y_pred)
+        print(f'Iteration {i+1}, Balanced Accuracy Score: {score:.4f}')
+        accs_all[i] = score
+    
+    ##### SAVING #####
+    results = {
+        'train': cond1,
+        'test': cond2,
+        'y_pred_all': y_pred_all,
+        'y_true_all': y_true_all,
+        'accs_all': accs_all,
+        'best_params': best_params,
+        'cats': cats,
+        'decode_opts': decode_opts
+    }
+
+    out_dir = decode_opts['out_dir']
+    o_path = os.path.join(out_dir, 'cm')
+    os.makedirs(o_path, exist_ok=True)
+
+    print(f"SAVING: trained: {cond1}, tested: {cond2}, using: {elecs} results")
+    if decode_opts.get('postfix'):
+        fname = f"{cond1}-{cond2}-{elecs}-{decode_opts['postfix']}-cm.pkl"
+    else:
+        fname = f"{cond1}-{cond2}-{elecs}-cm.pkl"
+    
     with open(os.path.join(o_path, fname), "wb") as f:
         pickle.dump(results, f)
 
@@ -404,13 +477,13 @@ def make_model(algo):
                 ('lda', LinearDiscriminantAnalysis())
             ])
 
-            #param_grid = {'pca__n_components': np.arange(0.7, 1, 0.1)} 
+            #param_grid = {'pca__n_components': np.arange(0.2, 1, 0.1)} 
             param_grid = {'pca__n_components': [0.8]} 
 
         case 'SVM':
             from sklearn.svm import SVC
             model = SVC(class_weight='balanced')
-            param_grid = [{'kernel': ['linear'],'C': [0.1]}]
+            param_grid = [{'kernel': ['linear'],'C': [0.1, 1]}]
         
         case 'PCA_SVM':
             from sklearn.decomposition import PCA
@@ -420,10 +493,11 @@ def make_model(algo):
                 ('svm', SVC(kernel='linear'))
             ])
             param_grid = [
-                {'pca__n_components': [0.8], 'svm__C': [0.1]}
+                {'pca__n_components': np.arange(0.2, 1, 0.1), 'svm__C': [0.1, 1]}
             ]
 
 
 
     return model, param_grid
+
 

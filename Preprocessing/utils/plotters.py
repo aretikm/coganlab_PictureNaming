@@ -19,7 +19,7 @@ def get_conjunctions(sig):
     all_elecs = set()
     for key in sig.keys():
         all_elecs |= sig[key]
-
+    sig['all_elecs'] = all_elecs
     ##### STIMS #####
     sig['stim_sound'] = sig['stim_sound_LS']
     sig['stim_image'] = sig['stim_image_LS']
