@@ -398,6 +398,7 @@ def run_cross_decoding(model, param_grid, data, sig_idx, decode_opts, n_folds=15
     from sklearn.model_selection import StratifiedKFold
     from decode_helpers import preprocess_conds
     from sklearn.model_selection import GridSearchCV
+    from sklearn.preprocessing import StandardScaler
 
     cv = StratifiedKFold(n_splits=n_folds, shuffle=True)
     cond1 = decode_opts['cond1']
@@ -424,12 +425,19 @@ def run_cross_decoding(model, param_grid, data, sig_idx, decode_opts, n_folds=15
             # RESHAPE ARRAYS
             x_train_flat = x_train.reshape(x_train.shape[0], -1)
             x_test_flat = x_test.reshape(x_test.shape[0], -1)
+
+            ## TRYING SCALING - FITTING ONLY ON TRAINING SET
+            scaler = StandardScaler().fit(x_train_flat)
+            x_train_norm = scaler.transform(x_train_flat)
+            x_test_norm  = scaler.transform(x_test_flat)
             
             # fit model
             grid = GridSearchCV(model, param_grid, cv=cv, scoring='balanced_accuracy', n_jobs=n_jobs)
             #model.fit(x_train_flat, y_train)
-            grid.fit(x_train_flat, y_train)
-            y_pred.extend(grid.predict(x_test_flat))
+            # grid.fit(x_train_flat, y_train)
+            grid.fit(x_train_norm, y_train)
+            # y_pred.extend(grid.predict(x_test_flat))
+            y_pred.extend(grid.predict(x_test_norm))
             # y_pred.extend(model.predict(x_test_flat))
             y_true.extend(y_test)
         
