@@ -103,7 +103,7 @@ def decoding_wrapper(config_opts):
         
     Parallel(n_jobs=-1)(
         delayed(run_decoding)({**deepcopy(decode_opts), 'cond1': cond1, 'cond2': cond2, 'elecs': elecs})
-        for i, (cond1, cond2, elecs) in enumerate(tqdm(combos, desc='Running cross-modalitt decoding'))
+        for i, (cond1, cond2, elecs) in enumerate(tqdm(combos, desc='Running cross-modality decoding'))
     )
 
 

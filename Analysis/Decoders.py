@@ -490,10 +490,10 @@ def make_model(algo):
             from sklearn.svm import SVC
             model = Pipeline([
                 ('pca', PCA()),
-                ('svm', SVC(kernel='linear'))
+                ('svm', SVC(kernel='linear', C=0.1))
             ])
             param_grid = [
-                {'pca__n_components': np.arange(0.2, 1, 0.1), 'svm__C': [0.1, 1]}
+                {'pca__n_components': np.arange(0.2, 1, 0.1)}
             ]
 
 
