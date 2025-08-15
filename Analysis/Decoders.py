@@ -426,9 +426,10 @@ def run_cross_decoding(model, param_grid, data, sig_idx, decode_opts, n_folds=15
             x_train_flat = x_train.reshape(x_train.shape[0], -1)
             x_test_flat = x_test.reshape(x_test.shape[0], -1)
 
-            ## TRYING SCALING - FITTING ONLY ON TRAINING SET
+            ## TRYING SCALING - FITTING ON EACH
             scaler = StandardScaler().fit(x_train_flat)
             x_train_norm = scaler.transform(x_train_flat)
+            scaler = StandardScaler().fit(x_test_flat)
             x_test_norm  = scaler.transform(x_test_flat)
             
             # fit model
