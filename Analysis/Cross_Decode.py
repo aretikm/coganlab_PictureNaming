@@ -15,7 +15,7 @@ if platform == 'linux':
 elif platform == 'darwin':
     directory = '/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming'
 else:
-    directory ='C:\\Users\\akm87.DHE\\Documents\\github\\coganlab_PictureNaming'
+    directory ='C:\\Users\\akm87\\Documents\\github\\coganlab_PictureNaming'
 
 utils = os.path.join(directory, 'Preprocessing', 'utils')
 analysis = os.path.join(directory, 'Analysis')
@@ -57,7 +57,6 @@ def run_decoding(decode_opts):
     cond2 = decode_opts['cond2']
     elecs = decode_opts['elecs']
 
-    model, param_grid = make_model(algo)
     decode_opts['out_dir'] = os.path.join(decode_opts['config']['root'], "derivatives", "decoding", 'cross_modality', algo)
     logging.info(f"Running decoding trained on {cond1}, tested on {cond2}, electrodes: {elecs}")
 
@@ -68,7 +67,14 @@ def run_decoding(decode_opts):
             continue
         all_elecs |= sig_idx[key]
     sig_idx['all_elecs'] = all_elecs
-    run_cross_decoding(model, param_grid, data, sig_idx, decode_opts)
+
+    if decode_opts['hypertune']:
+        model, param_grid = make_model_params(algo)
+        run_cross_decoding(model, param_grid, data, sig_idx, decode_opts)
+    else:
+        model = make_model(algo)
+        
+
     logging.info(f"Finished decoding trained on {cond1}, tested on {cond2}, electrodes: {elecs}")
 
 

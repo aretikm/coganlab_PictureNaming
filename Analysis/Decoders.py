@@ -393,7 +393,7 @@ def decode_hyperparams(model, param_grid, X, y, decode_opts, n_folds=15, nIter=1
         pickle.dump(results, f)
 
 
-def run_cross_decoding(model, param_grid, data, sig_idx, decode_opts, n_folds=15, nIter=10, n_jobs=-1):
+def run_cross_decoding_tuning(model, param_grid, data, sig_idx, decode_opts, n_folds=15, nIter=10, n_jobs=-1):
     from sklearn.metrics import balanced_accuracy_score
     from sklearn.model_selection import StratifiedKFold
     from decode_helpers import preprocess_conds
@@ -475,7 +475,86 @@ def run_cross_decoding(model, param_grid, data, sig_idx, decode_opts, n_folds=15
         pickle.dump(results, f)
 
 
-def make_model(algo):
+def run_cross_decoding_base(model, data, sig_idx, decode_opts, n_folds=15, nIter=10, n_jobs=-1):
+    from sklearn.metrics import balanced_accuracy_score
+    from sklearn.model_selection import StratifiedKFold
+    from decode_helpers import preprocess_conds
+    from sklearn.model_selection import GridSearchCV
+    from sklearn.preprocessing import StandardScaler
+
+    cv = StratifiedKFold(n_splits=n_folds, shuffle=True)
+    cond1 = decode_opts['cond1']
+    cond2 = decode_opts['cond2']
+    elecs = decode_opts['elecs']
+    cond1_x, cond1_y, cond2_x, cond2_y, cats = preprocess_conds(data, sig_idx, decode_opts)
+    
+    y_pred_all = []
+    y_true_all = []
+    params = []
+    accs_all = np.zeros(nIter)
+
+    print(f"Starting {nIter} Iterations...")
+    for i in range(nIter):
+        y_pred = []
+        y_true = []
+        for train_idx, test_idx in cv.split(cond1_x, cond1_y):
+            x_train = cond1_x[train_idx]
+            y_train = cond1_y[train_idx]
+
+            x_test = cond2_x[test_idx]
+            y_test = cond2_y[test_idx]
+
+            # RESHAPE ARRAYS
+            x_train_flat = x_train.reshape(x_train.shape[0], -1)
+            x_test_flat = x_test.reshape(x_test.shape[0], -1)
+
+            ## TRYING SCALING - FITTING ON EACH
+            scaler = StandardScaler().fit(x_train_flat)
+            x_train_norm = scaler.transform(x_train_flat)
+            scaler = StandardScaler().fit(x_test_flat)
+            x_test_norm  = scaler.transform(x_test_flat)
+            
+            # fit model
+            #model.fit(x_train_flat, y_train)
+            model.fit(x_train_norm, y_train)
+            # y_pred.extend(model.predict(x_test_flat))
+            y_pred.extend(model.predict(x_test_norm))
+            y_true.extend(y_test)
+        
+        y_pred_all.append(y_pred)
+        y_true_all.append(y_true)
+        params.append(model.get_params())
+        score = balanced_accuracy_score(y_true, y_pred)
+        print(f'Iteration {i+1}, Balanced Accuracy Score: {score:.4f}')
+        accs_all[i] = score
+    
+    ##### SAVING #####
+    results = {
+        'train': cond1,
+        'test': cond2,
+        'y_pred_all': y_pred_all,
+        'y_true_all': y_true_all,
+        'accs_all': accs_all,
+        'params': params,
+        'cats': cats,
+        'decode_opts': decode_opts
+    }
+
+    out_dir = decode_opts['out_dir']
+    o_path = os.path.join(out_dir, 'cm')
+    os.makedirs(o_path, exist_ok=True)
+
+    print(f"SAVING: trained: {cond1}, tested: {cond2}, using: {elecs} results")
+    if decode_opts.get('postfix'):
+        fname = f"{cond1}-{cond2}-{elecs}-{decode_opts['postfix']}-cm.pkl"
+    else:
+        fname = f"{cond1}-{cond2}-{elecs}-cm.pkl"
+    
+    with open(os.path.join(o_path, fname), "wb") as f:
+        pickle.dump(results, f)
+
+
+def make_model_params(algo):
     from sklearn.pipeline import Pipeline
     match algo:
         case 'PCA_LDA':
@@ -502,11 +581,34 @@ def make_model(algo):
                 ('svm', SVC(kernel='linear', C=0.1))
             ])
             param_grid = [
-                {'pca__n_components': np.arange(0.2, 1, 0.1)}
+                #{'pca__n_components': np.arange(0.2, 1, 0.1)}
+                {'pca__n_components': [0.8]}
             ]
-
-
 
     return model, param_grid
 
 
+def make_model(algo):
+    from sklearn.pipeline import Pipeline
+    match algo:
+        case 'PCA_LDA':
+            from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+            from sklearn.decomposition import PCA
+            model = Pipeline([
+                ('pca', PCA(n_components=0.8)),
+                ('lda', LinearDiscriminantAnalysis())
+            ])
+
+        case 'SVM':
+            from sklearn.svm import SVC
+            model = SVC(class_weight='balanced', kernel='linear', C=0.1)
+        
+        case 'PCA_SVM':
+            from sklearn.decomposition import PCA
+            from sklearn.svm import SVC
+            model = Pipeline([
+                ('pca', PCA(n_components=0.8)),
+                ('svm', SVC(kernel='linear', C=0.1))
+            ])
+
+    return model

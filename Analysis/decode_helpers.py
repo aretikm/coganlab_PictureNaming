@@ -9,7 +9,7 @@ if platform == 'linux':
 elif platform == 'darwin':
     directory = '/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming'
 else:
-    directory ='C:\\Users\\akm87.DHE\\Documents\\github\\coganlab_PictureNaming'
+    directory ='C:\\Users\\akm87\\Documents\\github\\coganlab_PictureNaming'
 
 utils_path = os.path.join(directory, 'Preprocessing/utils/')
 analysis_path = os.path.join(directory, 'Analysis')
