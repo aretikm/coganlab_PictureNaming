@@ -93,7 +93,8 @@ def decoding_wrapper(config_opts):
     decode_opts = {
                 'config': config_opts,  
                 'augment':False,#{'steps': 1, 'reps': 1},
-                'flatten': flatten
+                'flatten': flatten,
+                'hypertune': False
                 }
     
     combos = get_tuples_cross()
