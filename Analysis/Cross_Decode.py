@@ -70,10 +70,11 @@ def run_decoding(decode_opts):
 
     if decode_opts['hypertune']:
         model, param_grid = make_model_params(algo)
-        run_cross_decoding(model, param_grid, data, sig_idx, decode_opts)
+        run_cross_decoding_tuning(model, param_grid, data, sig_idx, decode_opts)
     else:
         model = make_model(algo)
-        
+        run_cross_decoding_base(model, data, sig_idx, decode_opts)
+
 
     logging.info(f"Finished decoding trained on {cond1}, tested on {cond2}, electrodes: {elecs}")
 

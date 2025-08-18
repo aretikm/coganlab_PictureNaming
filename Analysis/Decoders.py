@@ -479,7 +479,6 @@ def run_cross_decoding_base(model, data, sig_idx, decode_opts, n_folds=15, nIter
     from sklearn.metrics import balanced_accuracy_score
     from sklearn.model_selection import StratifiedKFold
     from decode_helpers import preprocess_conds
-    from sklearn.model_selection import GridSearchCV
     from sklearn.preprocessing import StandardScaler
 
     cv = StratifiedKFold(n_splits=n_folds, shuffle=True)
