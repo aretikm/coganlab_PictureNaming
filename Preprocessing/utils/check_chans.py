@@ -23,17 +23,18 @@ subjects = layout.get(return_type="id", target="subject")
 
 print("_________________paths and layout set_______________")
 
-# subjects = ['D0097']
+subjects = ['D0091']
 not_done = []
 
 for sub in subjects:
     if '75' in sub or '76' in sub:
         continue
     try:
-        spec_type = 'multitaper'
+        spec_type = 'wavelet'
         if spec_type == 'wavelet':
-            conds = ["start", "stim_vis", "stim_text", "stim_aud", "go", "resp"] #WAVELET
-            # conds = ["stim_aud", "stim_vis", "resp", "go"]
+            #conds = ["start", "stim_vis", "stim_text", "stim_aud", "go", "resp"] #WAVELET
+            #conds = ["resp", "stim_aud", "stim_vis"]
+            conds=['resp', 'stim_sound_LS', 'stim_image_LS']
         elif spec_type == 'multitaper':
             conds = ["start", "stim_vis", "stim_text", "stim_aud", "go", "resp"]
         for cond in conds:
@@ -41,6 +42,7 @@ for sub in subjects:
             spec = mne.time_frequency.read_tfrs(filename)
             info_file = os.path.join(layout.root, spec.info['subject_info']['files'][0])
             all_bad = get_bad_chans(info_file)
+            print(all_bad)
             spec.info.update(bads=[b for b in all_bad if b in spec.ch_names])
             import matplotlib as mpl
             if spec_type == 'wavelet':

@@ -30,7 +30,7 @@ def get_bids_layout(task_name, task_v):
     return layout
 
 
-def line_filter_wrapper(layout, sub):
+def line_filter_wrapper(layout, sub, njobs: int = -1):
     ''' Perform line filtering
 
     Function takes a BIDS layout and subject ID
@@ -48,9 +48,9 @@ def line_filter_wrapper(layout, sub):
     print("Line Filtering Subject: {}".format(sub))
     raw = raw_from_layout(layout, subject=sub, extension='.edf', preload=True)
 
-    line_filter(raw, mt_bandwidth=10., n_jobs=-3, copy=False, verbose=10,
+    line_filter(raw, mt_bandwidth=10., n_jobs=njobs, copy=False, verbose=10,
         filter_length='700ms', freqs=[60], notch_widths=20)
-    line_filter(raw, mt_bandwidth=10., n_jobs=-3, copy=False, verbose=10,
+    line_filter(raw, mt_bandwidth=10., n_jobs=njobs, copy=False, verbose=10,
         filter_length='700ms', freqs=None,
         notch_widths=20)
 
@@ -69,7 +69,7 @@ def line_filter_wrapper(layout, sub):
     return True
 
 
-def load_data_wrapper(layout, sub, deriv, car, mark_chans):
+def load_data_wrapper(layout, sub, deriv, car, mark_chans, crop_empty=True):
     '''Loads data based on subject and derivative
 
     Args:
@@ -82,67 +82,112 @@ def load_data_wrapper(layout, sub, deriv, car, mark_chans):
     '''
     from ieeg.io import raw_from_layout
     from ieeg.navigate import crop_empty_data, channel_outlier_marker
-    logging.info("Loading raw data for subject {}".format(sub))
+    logging.debug("Loading raw data for subject {}".format(sub))
     raw = raw_from_layout(layout.derivatives[("derivatives/" + deriv)],
                           subject=sub, desc=deriv,
                           extension='.edf', preload=False)
     if "Trigger" in raw.ch_names:
         raw.drop_channels(["Trigger"])
-    
-    good = crop_empty_data(raw, )
+
+    if crop_empty:
+        good = crop_empty_data(raw, )
+    else:
+        good = raw
     if mark_chans:
         raw.info['bads'] = channel_outlier_marker(good, 3, 2)
     
     print("Dropping bad channels: {}".format(raw.info['bads']))
     good.drop_channels(raw.info['bads'])
     
-    good.load_data()
+    good.load_data(verbose='INFO')
 
     if car:
         ch_type = raw.get_channel_types(only_data_chs=True)[0]
         good.set_eeg_reference(ref_channels="average", ch_type=ch_type)
-        logging.info(f"Sub {sub}: Common Average Referencing")
+        logging.debug(f"{sub}: Common Average Referencing")
     
-    logging.info(f"Sub {sub} data loaded")
+    logging.info(f"{sub} data loaded")
     return good
 
 
 def zip_epochs(epochs):
-    '''Creates a zip object (iterator of tuples) in the format
-    of epoch, times, and names
-    '''
-    t_s = []
-    names = []
+    """
+    Returns a zip object of (epoch, times, name) tuples.
+    'visual' is split into 'Stimulus/image' and 'Stimulus/text' with appropriate names.
+    """
+    special_cases = {
+        'StartCue': {'times': (-1, 1), 'name': 'start'},
+        'GoCue':       {'times': (-2, 2), 'name': 'go'},
+        'Response':     {'times': (-2, 2), 'name': 'resp'},
+    }
+    out_epochs, t_s, names = [], [], []
     for epoch in epochs:
-        if "Start" in epoch:
-            t_s.append((-0.5, 0.5))
-            names.append("start")
-        elif "Stimulus" in epoch:
-            t_s.append((-0.5, 2))
+        if epoch in special_cases:
+            case = special_cases[epoch]
+            out_epochs.append(epoch)
+            t_s.append(case['times'])
+            names.append(case['name'])
+        elif 'visual' in epoch and 'Stimulus' in epoch:
+            # Maybe split later
             n = epoch.split('/')[1]
-            cond = "stim_" + n
+            cond = f"stim_{n}"
+            cond += "_JL" if "JustListen" in epoch else "_LS"
+            if "JustListen" in epoch:
+                out_epochs.append(list(['Stimulus/image/JustListen', 'Stimulus/text/JustListen']))
+            else:
+                out_epochs.append(list(['Stimulus/image/ListenSpeak', 'Stimulus/text/ListenSpeak']))            
+            t_s.append((-2, 5))
             names.append(cond)
-        elif "Go" in epoch:
-            t_s.append((-1, 2))
-            try:
-                n = epoch.split('/')[2]
-                cond = "go_" + n
-            except IndexError:
-                cond = "go"
+        elif 'visual' in epoch and 'Response' in epoch:
+            # Maybe split later
+            n = epoch.split('/')[1]
+            cond = f"resp_{n}"
+            cond += "_JL" if "JustListen" in epoch else "_LS"
+            if "JustListen" in epoch:
+                out_epochs.append(list(['Response/image/JustListen', 'Response/text/JustListen']))
+            else:
+                out_epochs.append(list(['Response/image/ListenSpeak', 'Response/text/ListenSpeak']))            
+            t_s.append((-2, 2))
+            names.append(cond)
+        elif "Stimulus" in epoch:
+            n = epoch.split('/')[1]
+            cond = f"stim_{n}"
+            if 'JustListen' in epoch:
+                cond += '_JL'
+                out_epochs.append(epoch)
+            elif 'ListenSpeak' in epoch:
+                cond += '_LS'
+                out_epochs.append(epoch)
+            else:
+                out_epochs.append(list([f'Stimulus/{n}/JustListen', f'Stimulus/{n}/ListenSpeak']))
+            
+            t_s.append((-2, 5))
             names.append(cond)
         elif "Response" in epoch:
-            t_s.append((-1, 2))
-            try:
-                n = epoch.split('/')[1]
-                cond = "resp_" + n
-            except IndexError:
-                cond = "resp"
+            n = epoch.split('/')[1]
+            cond = f"resp_{n}"
+            if 'JustListen' in epoch:
+                cond += '_JL'
+            elif 'ListenSpeak' in epoch:
+                cond += '_LS'
+            out_epochs.append(epoch)
+            t_s.append((-2, 2))
             names.append(cond)
-    out = zip(epochs, t_s, names)
-    return out
+    print(f"Epochs: {out_epochs}, Times: {t_s}, Conds: {names}")
+    return zip(out_epochs, t_s, names)
 
 
-def plot_chans(layout, sub, conds, spec_type):
+def plot_specs(layout, sub, ep):
+    '''Wrapper function to plot spectrograms without rerunning multitaper and wavelet.
+    Can add param to plot only one or the other later.
+    '''
+    epochs = zip_epochs(ep)
+    epoch, t, names = zip(*epochs) #unzips into epoch, t, and name
+    plot_chans(layout, sub, conds=names, spec_type='wavelet')
+    #plot_chans(layout, sub, conds=names, spec_type='multitaper')
+
+
+def plot_chans(layout, sub, conds, spec_type, njobs: int = -1):
     '''Plots channel grids
 
     Args:
@@ -163,7 +208,7 @@ def plot_chans(layout, sub, conds, spec_type):
         spec.info.update(bads=[b for b in all_bad if b in spec.ch_names])
 
         if spec_type == 'wavelet':
-            figs = chan_grid(spec, size=(20,1),
+            figs = chan_grid(spec, size=(20,10),
                              vlim=(-2, 2), cmap=parula_map,
                              show=False, yscale="log")
         elif spec_type == 'multitaper':
@@ -181,7 +226,7 @@ def plot_chans(layout, sub, conds, spec_type):
     return True
 
 
-def run_wavelet_spec(layout, sub, good, ep, plot):
+def run_wavelet_spec(layout, sub, good, ep, plot, njobs: int = -1):
     '''Creates wavelet spectrogram trf files and plots (optional)
     based on inputted zip object
 
@@ -195,8 +240,7 @@ def run_wavelet_spec(layout, sub, good, ep, plot):
     from ieeg.calc.scaling import rescale
     import numpy as np
     import mne
-    
-    # maybe can get layout.root and sub from data (good)?
+    logging.info(f"{sub}: Running Wavelet")
     save_dir = os.path.join(layout.root, 'derivatives', 'spec', 'wavelet', sub)
     if not os.path.exists(save_dir):
         os.makedirs(save_dir)
@@ -208,7 +252,7 @@ def run_wavelet_spec(layout, sub, good, ep, plot):
 
         trials = trial_ieeg(good, epoch, times, preload=True)
         outliers_to_nan(trials, outliers=10)
-        spec = wavelet_scaleogram(trials, n_jobs=5, decim=int(
+        spec = wavelet_scaleogram(trials, n_jobs=njobs, decim=int(
             good.info['sfreq'] / 100))
         crop_pad(spec, "0.5s")
         if name == "start":
@@ -227,13 +271,12 @@ def run_wavelet_spec(layout, sub, good, ep, plot):
         mne.time_frequency.write_tfrs(filename, spec_a, overwrite=True)
 
     if plot:
+        epochs = zip_epochs(ep)
         epoch, t, names = zip(*epochs) #unzips into epoch, t, and name
         check = plot_chans(layout, sub, conds=names, spec_type='wavelet')
 
-    logging.info(f"Sub {sub} wavelets done")
 
-
-def run_multitaper_spec(layout, sub, good, ep, plot):
+def run_multitaper_spec(layout, sub, good, ep, plot, njobs: int = -1):
     '''Creates multitaper spectrogram trf files and plots (optional)
     based on inputted zip object
 
@@ -247,6 +290,7 @@ def run_multitaper_spec(layout, sub, good, ep, plot):
     from ieeg.calc.scaling import rescale
     import numpy as np
     import mne
+    logging.info(f"{sub}: Running Multitaper")
     save_dir = os.path.join(layout.root, 'derivatives', 'spec', 'multitaper', sub)
     if not os.path.exists(save_dir):
         os.makedirs(save_dir)
@@ -260,7 +304,7 @@ def run_multitaper_spec(layout, sub, good, ep, plot):
         trials = trial_ieeg(good, epoch, times, preload=True)
         outliers_to_nan(trials, outliers=10)
         freq = np.linspace(0.5, 200, num=80)
-        kwargs = dict(average=False, n_jobs=-2, freqs=freq, return_itc=False,
+        kwargs = dict(average=False, n_jobs=njobs, freqs=freq, return_itc=False,
                             n_cycles=freq/2, time_bandwidth=4,
                             # n_fft=int(trials.info['sfreq'] * 2.75),
                             decim=20, )
@@ -282,20 +326,21 @@ def run_multitaper_spec(layout, sub, good, ep, plot):
         mne.time_frequency.write_tfrs(filename, spectra, overwrite=True)
     
     if plot:
+        epochs = zip_epochs(ep)
         epoch, t, names = zip(*epochs) #unzips into epoch, t, and name
         check = plot_chans(layout, sub, conds=names, spec_type='multitaper')
 
-    logging.info(f"Sub {sub} multitaper done")
 
-
-def run_gamma_perm(layout, sub, good, ep, plot):
+def run_gamma_perm(layout, sub, good, ep, base_epoch: str = 'start', base_time: tuple = (-0.5, 0), plot: bool = False, njobs: int = -1):
     from ieeg.calc import stats, scaling
     import mne
+    import numpy as np
+    logging.info(f"{sub}: Running Gamma")
     epochs = zip_epochs(ep)
-    out = extract_gamma(good, epochs)
+    out = extract_gamma(good, epochs, sub)
 
-    base = out[0].copy().crop(-0.5, 0)
-
+    # base = out[0].copy().crop(-0.5, 0)
+    base = out[base_epoch].copy().crop(base_time[0], base_time[1])
     # run time cluster stats
     save_dir = os.path.join(layout.root, 'derivatives', 'stats', sub)
     gamma_dir = os.path.join(layout.root, 'derivatives', 'gamma', sub)
@@ -304,24 +349,30 @@ def run_gamma_perm(layout, sub, good, ep, plot):
     if not os.path.exists(gamma_dir):
         os.makedirs(gamma_dir)
 
-    nperm = 100000 # permutation parameters
+    nperm = 20000 # permutation parameters
     mask = dict() # mask is a bool array marking time points where significant cluster was found
     data = []
     sig2 = base.get_data(copy=True)
+    sig2 = sig2.astype(np.float16)
     epochs = zip_epochs(ep)
     count = 0
+    logging.debug("{}: Starting Permutation testing".format(sub))
     for ep, t, name in epochs:
-        print(name)
-        epoch = out[count]
+        if name == base_epoch:
+            continue
+        epoch = out[name]
         times = [None, None]
         times[0] = t[0] - 0.5
         times[1] = t[1] + 0.5
-        logging.info(f"Sub:{sub}, cond: {name}, times: {times}")
+        logging.debug(f"{sub}: cond: {name}, times: {times}, nperm: {nperm}, n_jobs: {njobs}, arrays converted to dtype16, plot: {plot}")
         sig1 = epoch.get_data(tmin=times[0], tmax=times[1], copy=True)
+        sig1 = sig1.astype(np.float16)
+        logging.debug(f"{sub}: Starting time perm")
         # time-perm: test whether signal is greater than baseline, one-tailed t-test
         mask[name], p_act = stats.time_perm_cluster(
-            sig1, sig2, p_thresh=0.05, axis=0, n_perm=nperm, n_jobs=1, ignore_adjacency=1
+            sig1, sig2, p_thresh=0.05, axis=0, n_perm=nperm, n_jobs=njobs, ignore_adjacency=1
         )
+        logging.debug(f"{sub}: Creating Epoch Mask")
         # epoch_mask holds significance mask over time
         #       - stores which time points have significant differences between conditions
         #       - plotting mask - visualize sig time windows in gamma band
@@ -329,36 +380,39 @@ def run_gamma_perm(layout, sub, good, ep, plot):
         epoch_mask = mne.EvokedArray(mask[name], epoch.average().info, tmin=t[0])
 
         if plot:
+            logging.debug(f"{sub}: plotting gamma mask")
             plot_gamma_mask(mask[name], epoch_mask, gamma_dir, f'{name}.jpg')
 
         power = scaling.rescale(epoch, base, 'mean', copy=True).crop(*t)
         z_score = scaling.rescale(epoch, base, 'zscore', copy=True).crop(*t) 
+        percent = scaling.rescale(epoch, base, 'percent', copy=True).crop(*t)
 
         # calculate the p-value
         p_vals = mne.EvokedArray(p_act, epoch_mask.info, tmin=t[0])
 
-        data.append((name, epoch_mask.copy(), power.copy(), z_score.copy(), p_vals.copy()))
+        data.append((name, epoch_mask.copy(), power.copy(), z_score.copy(), percent.copy(), p_vals.copy()))
         count += 1
-
-    for tag, epoch_mask, power, z_score, p_vals in data:
-        power.save(save_dir + f"/{tag}_power-epo.fif", overwrite=True,fmt='double')
-        z_score.save(save_dir + f"/{tag}_zscore-epo.fif", overwrite=True,fmt='double')
-        epoch_mask.save(save_dir + f"/{tag}_mask-ave.fif", overwrite=True)
-        p_vals.save(save_dir + f"/{tag}_pval-ave.fif", overwrite=True)
+    logging.debug(f"{sub}: Saving stats")
+    for tag, epoch_mask, power, z_score, percent, p_vals in data:
+        power.save(save_dir + f"/{tag}_v_{base_epoch}_power-epo.fif", overwrite=True,fmt='double')
+        z_score.save(save_dir + f"/{tag}_v_{base_epoch}_zscore-epo.fif", overwrite=True,fmt='double')
+        epoch_mask.save(save_dir + f"/{tag}_v_{base_epoch}_mask-ave.fif", overwrite=True)
+        p_vals.save(save_dir + f"/{tag}_v_{base_epoch}_pval-ave.fif", overwrite=True)
+        percent.save(save_dir + f"/{tag}_v_{base_epoch}_percent-epo.fif", overwrite=True, fmt='double')
     
-    base.save(save_dir + f"/base-epo.fif", overwrite=True)
+    base.save(save_dir + f"/{base_epoch}-epo.fif", overwrite=True)
 
-    logging.info(f"Sub {sub} gamma perm done")
     del data
 
 
-def extract_gamma(good, epochs):
+def extract_gamma(good, epochs, sub, njobs: int = -1):
     from ieeg.navigate import trial_ieeg, outliers_to_nan
     from ieeg.timefreq import gamma, utils
-    out = []
-
+    # out = []
+    out = {}
     # High Gamma filter and epoching
     for epoch, t, name in epochs:
+        logging.debug(f"{sub}: Extracting Gamma for {name}")
         times = [None, None]
         times[0] = t[0] - 0.5
         times[1] = t[1] + 0.5
@@ -366,13 +420,14 @@ def extract_gamma(good, epochs):
         trials = trial_ieeg(good, epoch, times, preload=True)
         outliers_to_nan(trials, outliers=10)
 
-        gamma.extract(trials, copy=False, n_jobs=-1)
+        gamma.extract(trials, copy=False, n_jobs=njobs)
         utils.crop_pad(trials, "0.5s")
         trials.resample(100)
         trials.filenames = good.filenames
-        out.append(trials)
+        #out.append(trials)
+        out[name] = trials
         del trials
-    
+    logging.info(f"{sub}: Gamma extraction done")
     return out
 
 
@@ -400,10 +455,12 @@ def plot_gamma_mask(mask, epoch_mask, gamma_dir, fname):
 if __name__ == "__main__":
     # testing funcs
     from itertools import product
+    from ieeg.io import get_data
+    import config as config
+    layout = get_data("PictureNaming", root=config.LAB_root)
+    sub='D0077'
+    ep = ('Stimulus/text/ListenSpeak', 'Stimulus/image/ListenSpeak', 'Stimulus/sound/ListenSpeak')
+    epochs, t, names = zip(*(zip_epochs(ep)))
+    good = load_data_wrapper(layout, sub, deriv="clean", car=False, mark_chans=False)
 
-    layout = get_bids_layout('PictureNaming', 1.3)
-    subjects = layout.get(return_type="id", target="subject")
-    sub = 'D0096'
-    ep = tuple(e for e in ["StartCue"] + list(map("/".join, product(["Stimulus", "GoCue/ListenSpeak", "Response"], ["image", "sound", "text"]))))    
-    good = load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=False)
-    run_gamma_perm(layout, sub, good, ep)
+    

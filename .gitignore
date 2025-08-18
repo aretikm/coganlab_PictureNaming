@@ -1,6 +1,9 @@
 # me specific
 .vscode/
 .ipynb_checkpoints
+.DS_Store
+
+out/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

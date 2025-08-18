@@ -1,0 +1,315 @@
+import logging  # FIGURE OUT LOGGING
+import os
+def setup_logging(debug):
+    logs_dir = os.path.join(os.path.dirname(__file__), "logs")
+    os.makedirs(logs_dir, exist_ok=True)
+    log_path = os.path.join(logs_dir, "pca_lda_decoding.log")
+    lev = logging.DEBUG if debug else logging.INFO
+    # Remove all handlers associated with the root logger object
+    for handler in logging.root.handlers[:]:
+        logging.root.removeHandler(handler)
+
+    file_handler = logging.FileHandler(log_path)
+    file_handler.setLevel(lev)
+    formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
+    file_handler.setFormatter(formatter)
+    logging.getLogger().addHandler(file_handler)
+    logging.getLogger().setLevel(lev)
+setup_logging(0)
+import pickle
+from ieeg.arrays.label import LabeledArray
+from ieeg.io import get_data
+
+from sys import platform
+import sys
+if platform == 'linux':
+    directory ='/hpc/home/akm87/scripts/coganlab_PictureNaming/Preprocessing/utils/'
+elif platform == 'darwin':
+    directory = '/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming/Preprocessing/utils/'
+else:
+    directory ='C:\\Users\\akm87.DHE\\Documents\\github\\coganlab_PictureNaming\\Preprocessing\\utils\\'
+sys.path.append(directory)
+import config as config
+
+
+def plot_cm(cm, cats, cond, elecs_used, plot_dir):
+    from sklearn.metrics import ConfusionMatrixDisplay, confusion_matrix
+    import matplotlib.pyplot as plt
+    import numpy as np
+
+    fig, ax = plt.subplots()
+    disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=cats)
+    disp.plot(ax=ax)
+    ax.set_title(f"Event: {cond}, Electrodes Used: {elecs_used}")
+    print(cond)
+    fig.savefig(os.path.join(plot_dir, f"{cond}-{elecs_used}-agg.png"), bbox_inches='tight')
+    plt.close(fig)
+
+
+def plot_sliding_window(sub_acc, window, cond_key, elec_key, plot_dir, ylim=(0.2, 0.65)):
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from Decode import get_times
+    from group import get_color
+    tbounds = get_times(cond_key)
+    fs = 100
+
+    mean_acc = np.mean(sub_acc, axis=0)
+    std_acc = np.std(sub_acc, axis=0)
+    n_windows = mean_acc.shape[0]
+    
+    samples = int((tbounds[1] - tbounds[0]) * fs)
+    start_indices = np.arange(samples - window + 2)
+    center = start_indices + window // 2
+    center = center[:n_windows]
+    plot_times = tbounds[0] + center / fs
+
+
+    sem_acc = std_acc / np.sqrt(sub_acc.shape[0])
+    chance_level = 1 / 4 # assuming cm is [n_timepoints, n_classes, n_classes]
+    
+    col = get_color(elec_key)
+
+    fig, ax = plt.subplots(figsize=(8, 4))
+    ax.plot(plot_times, mean_acc, label='Mean Accuracy', color=col)
+    ax.fill_between(plot_times, mean_acc - sem_acc, mean_acc + sem_acc, alpha=0.3, color=col)
+    ax.axvline(0, color='k', linestyle='-')
+    ax.axhline(chance_level, linestyle='--', color='gray')
+
+    ax.set_xlabel('Time (s)')
+    ax.set_ylabel('Decoding Accuracy')
+    ax.set_ylim(ylim)
+    #ax.set_title(f'Decoding Accuracy Across Subjects\nWindow: {window} Event: {cond_key}, Electrodes Used: {elec_key}')
+    fig.suptitle('Decoding Accuracy Across Subjects', fontsize=12, fontweight='bold')
+    subtitle = f"Window: {window}   |   Event: {cond_key}   |   Electrodes Used: {elec_key}"
+
+    ax.set_title(subtitle, fontsize=10, loc='center')
+
+    ax.grid(True)
+    ax.legend()
+    plt.tight_layout()
+    
+    fig.savefig(os.path.join(plot_dir, f"{cond_key}-{elec_key}-{window}-agg.png"), bbox_inches='tight')
+    plt.close(fig)
+
+
+def load_results(layout, decode_type, contrast):
+    ''' Loads dictionaries of results and returns as a dictionary of dictionaries (results)
+    '''
+    cm_dir = os.path.join(layout.root, 'derivatives', 'decoding', decode_type, contrast, 'cm')
+    results={}
+    for fname in os.listdir(cm_dir):
+        if fname.endswith('.pkl'):
+            parts = fname.replace('.pkl', '').split('-')
+
+            cond_key = parts[1]   # e.g. 'stim_sound_LS'
+            elec_key = parts[2]   # e.g. 'sound_SM'
+
+            with open(os.path.join(cm_dir, fname), 'rb') as f:
+                cm = pickle.load(f)
+
+            if cond_key not in results:
+                results[cond_key] = {}
+            if elec_key not in results[cond_key]:
+                results[cond_key][elec_key] = []
+
+            results[cond_key][elec_key].append(cm['cm'])
+
+    results['categories'] = cm['categories']
+    if contrast == 'sliding_window':
+        results['window'] = cm['window']
+    return results
+
+
+def agg_and_plot_single(layout, results, decode_type, contrast):
+    import numpy as np
+    # Stack all matrices into a 3D array
+    plot_dir = os.path.join(layout.root, 'derivatives', 'decoding', decode_type, contrast, 'cm', 'Aggregate')
+
+    os.makedirs(plot_dir, exist_ok=True)
+
+    agg_results = {}
+    cats = results['categories']
+    for cond_key in results.keys():
+        if cond_key == 'condition' or cond_key == 'categories':
+            continue
+        for elec_key, mat in results[cond_key].items():
+            avg = np.mean(mat, axis=0)
+            print(f"Key: {cond_key}, Cats: {cats},Elecs: {elec_key}")
+            try:
+                plot_cm(avg, cats, cond_key, elec_key, plot_dir)
+            except Exception as e:
+                logging.error(f"NOT SUCCESSFUL: Key: {cond_key}, Cats: {cats},Elecs: {elec_key}, error: {e}")
+
+
+def agg_and_plot_sliding(layout, results, decode_type, contrast):
+    import numpy as np
+    plot_dir = os.path.join(layout.root, 'derivatives', 'decoding', decode_type, contrast, 'cm', 'Aggregate')
+    os.makedirs(plot_dir, exist_ok=True)
+
+    cats = results['categories']
+    window = results['window']
+    for cond_key in results.keys():
+        if cond_key == 'condition' or cond_key == 'categories' or cond_key == 'window':
+            continue
+        for elec_key, mat in results[cond_key].items():
+            print(f"Key: {cond_key}, Cats: {cats},Elecs: {elec_key}")
+            sub_acc = [
+                np.trace(cm, axis1=1, axis2=2) / np.sum(cm, axis=(1, 2)) for cm in mat
+            ] 
+            sub_acc = np.stack(sub_acc, axis=0)
+            
+            try:
+                plot_sliding_window(sub_acc, window, cond_key, elec_key, plot_dir)
+            except Exception as e:
+                logging.error(f"NOT SUCCESSFUL: Key: {cond_key}, Cats: {cats},Elecs: {elec_key}, error: {e}")
+
+
+def plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title, title=None, subtitle=None, figsize=(10, 6),
+                      linewidth=2, alpha=0.2, legend_loc='upper right', col_to_use=None, ylim=(0.2, 0.65)):
+    '''Plot decoding traces with SEM for multiple (condition, electrode) pairs.
+    
+    Args:
+        results: dict
+            Nested dict: results[cond_key][elec_key] = list of confusion matrix traces (per subject)
+        cond_elec_pairs: list of tuples
+            List of (cond_key, elec_key, color to use) tuples to plot.
+        window: int
+            Sliding window size (in timepoints or ms).
+        title: str
+            Title for the figure.
+        subtitle: str
+            Subtitle for additional context.
+        colors: list
+            List of colors for each trace.
+        figsize: tuple
+            Figure size.
+        linewidth: float
+            Thickness of the mean trace lines.
+        alpha: float
+            Alpha for SEM shading.
+        legend_loc: str
+            Location of the legend.
+    '''
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from Decode import get_times
+    from group import get_color
+    fig, ax = plt.subplots(figsize=figsize)
+    
+    for i, (cond_key, elec_key, color) in enumerate(cond_elec_pairs):
+        sub_acc = [
+                np.trace(cm, axis1=1, axis2=2) / np.sum(cm, axis=(1, 2)) for cm in results[cond_key][elec_key]
+            ] 
+        sub_acc = np.stack(sub_acc, axis=0)
+
+        tbounds = get_times(cond_key)
+        fs = 100
+
+        mean_acc = np.mean(sub_acc, axis=0)
+        std_acc = np.std(sub_acc, axis=0)
+        n_windows = mean_acc.shape[0]
+        
+        samples = int((tbounds[1] - tbounds[0]) * fs)
+        start_indices = np.arange(samples - window + 2)
+        center = start_indices + window // 2
+        center = center[:n_windows]
+        plot_times = tbounds[0] + center / fs
+        sem_acc = std_acc / np.sqrt(sub_acc.shape[0]) 
+            
+        if 'elec' in col_to_use:
+            label = f"Electrodes: {elec_key}"
+        elif 'both' in col_to_use:
+            label = f'Event: {cond_key}, Electrodes: {elec_key}'
+        else:
+            label = f"Event: {cond_key}"
+        ax.plot(plot_times, mean_acc, label=label, color=get_color(color), linewidth=linewidth)
+        ax.fill_between(plot_times, mean_acc - sem_acc, mean_acc + sem_acc,
+                        color=get_color(color), alpha=alpha)
+        
+    ax.axhline(0.25, color='grey', linestyle='--', linewidth=1.5)
+    ax.text(x=0.94, y=0.24, s='Chance', va='center', ha='left', weight='bold', color='grey')
+    ax.axvline(0, color='k', linestyle='-', linewidth=2)
+    ax.text(x=0, y=0.16, s='Stimulus\nOnset', va='center', ha='left', color='k', fontstyle='italic', fontsize=7)
+    ax.set_xlabel("Time (s)")
+    ax.set_ylabel("Decoding Accuracy")
+    if title is None:
+        title = "Decoding Accuracy across Subjects"
+    else:
+        title = f"Decoding Accuracy across Subjects | {title}"
+    ax.set_title(title, fontsize=14, weight='bold')
+    if subtitle:
+        ax.set_title(subtitle, fontsize=10, loc='right')
+    ax.legend(loc=legend_loc)
+    ax.set_ylim(ylim)
+    ax.grid(True)
+    plt.tight_layout()
+    fig.savefig(os.path.join(plot_dir, fig_title), bbox_inches='tight')
+    plt.close(fig)
+
+
+def run_pairs(layout, results, decode_type, window=10):
+    plot_dir = os.path.join(layout.root, 'derivatives', 'decoding', decode_type, 'group')
+    os.makedirs(plot_dir, exist_ok=True)
+    cond_elec_pairs = [
+        ('stim_sound', 'stim_sound', 'stim'),
+        ('stim_sound', 'sound_SM_AIT', 'SM'),
+        ('stim_sound', 'SM_common_AIT', 'sensorimotor')
+    ]
+    plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_sound-common_uniq.png', title='Event: stim_sound_LS', col_to_use='elec')
+
+    cond_elec_pairs = [
+        ('stim_sound', 'stim_sound', 'stim'),
+        ('stim_sound', 'sound_SM', 'both')
+    ]
+    plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_sound-SM.png', title='Event: stim_sound_LS', col_to_use='elec')
+
+    cond_elec_pairs = [
+        ('stim_image', 'stim_image', 'stim'),
+        ('stim_image', 'image_SM_AIT', 'SM'),
+        ('stim_image', 'SM_common_AIT', 'sensorimotor')
+    ]
+    plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_image-common_uniq.png', title='Event: stim_image_LS', col_to_use='elec')
+    
+    cond_elec_pairs = [
+        ('stim_image', 'stim_image', 'stim'),
+        ('stim_image', 'image_SM', 'both')
+    ]
+    plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_image-SM.png', title='Event: stim_image_LS', col_to_use='elec')
+
+    cond_elec_pairs = [
+        ('stim_text', 'stim_text', 'stim'),
+        ('stim_text', 'text_SM_AIT', 'SM'),
+        ('stim_text', 'SM_common_AIT', 'sensorimotor')
+    ]
+    plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_text-common_uniq.png', title='Event: stim_text_LS', col_to_use='elec')
+
+    cond_elec_pairs = [
+        ('stim_text', 'stim_text', 'stim'),
+        ('stim_text', 'text_SM', 'both')
+    ]
+    plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_text-SM.png', title='Event: stim_text_LS', col_to_use='elec')
+
+    cond_elec_pairs = [
+        ('stim_sound', 'stim_sound', 'sound'),
+        ('stim_image', 'stim_image', 'image'),
+        ('stim_text', 'stim_text', 'text')
+    ]
+    plot_window_group(results, cond_elec_pairs, window, plot_dir, fig_title='stim_AIT.png', col_to_use='both')
+    
+
+
+
+def main():
+    ## TO DO: add number of electrodes to titles of figures - use from sig_indices
+    layout = get_data("PictureNaming", root=config.LAB_root)
+    decode_type = 'PCA_LDA'
+    results = load_results(layout, decode_type, 'single_cond')
+    agg_and_plot_single(layout, results, decode_type, 'single_cond')
+    results = load_results(layout, decode_type, 'sliding_window')
+    agg_and_plot_sliding(layout, results, decode_type, 'sliding_window')
+    
+
+
+if __name__ == '__main__':
+    main()
