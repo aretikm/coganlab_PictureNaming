@@ -17,11 +17,12 @@ sys.path.append(analysis)
 
 from Decoders import *
 from decode_helpers import *
-root = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
+root = '/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS'
 
 from sklearn.cross_decomposition import CCA
 from sklearn.svm import SVC
 from sklearn.model_selection import StratifiedKFold
+print("imports Done")
 
 
 decode_opts = {
@@ -35,9 +36,13 @@ decode_opts = {
     'flatten': True,
     'cond1': 'stim_sound_LS',
     'cond2': 'stim_image_LS',
-    'elecs': 'SM_all_AIT'
+    'elecs': 'SM_all_AIT',
+    'out_dir': os.path.join(root, 'derivatives', 'decoding', 'cross_modality', 'CCA_SVM')
 }
 
+cond1 = decode_opts['cond1']
+cond2 = decode_opts['cond2']
+print("Loading data...")
 data, sig_idx = load_data(root, 'zscore', name='stim')
 all_elecs = set()
 for key in sig_idx.keys():
@@ -48,21 +53,24 @@ for key in sig_idx.keys():
 sig_idx['all_elecs'] = all_elecs
 
 X_1, y_1, X_2, y_2, cats = preprocess_conds(data, sig_idx, decode_opts)
-print(X_1.shape, y_1.shape, X_2.shape, y_2.shape)
+print("\tX1: {}\n\ty1: {}\n\tX2: {}\n\ty2: {}".format(X_1.shape, y_1.shape, X_2.shape, y_2.shape))
 
-cv = StratifiedKFold(n_splits=10, shuffle=True)
+print("...Data loaded")
+
+cv = StratifiedKFold(n_splits=15, shuffle=True)
 model = make_model(decode_opts['config']['algo'])
-print(model)
+print(f"Model: {model}")
 
 nIter=1
 y_pred_all = []
 y_true_all = []
-best_params = []
+params = []
 accs_all = np.zeros(nIter)
 
 cca = CCA(n_components=10)
 svm = SVC(C=0.1, kernel='linear')
 
+print("Starting Iterations...")
 for i in range(nIter):
     y_pred = []
     y_true = []
@@ -81,7 +89,7 @@ for i in range(nIter):
         x_train_2_flat = x_2_train.reshape(x_2_train.shape[0], -1)
         x_test_flat = x_test.reshape(x_test.shape[0], -1)
 
-        print(x_train_flat.shape, x_train_2_flat.shape, x_test_flat.shape)
+        print(f"Flattened Shapes:\n\tX1 train: {x_train_flat.shape}\n\tX2 train: {x_train_2_flat.shape}\n\tX2 test: {x_test_flat.shape}")
 
         x_train_cca, x_2_train_cca = cca.fit_transform(x_train_flat, x_train_2_flat)
         print(x_train_cca.shape, x_2_train_cca.shape)
@@ -89,5 +97,36 @@ for i in range(nIter):
         # svm.fit(x_train_cca, y_train)
 
         x_test_cca = cca.transform(x_test_flat)[1]
-        print(x_test_cca.shape)
+        y_pred = svm.predict(x_test_cca)
+        y_true.extend(y_test)
+    
+    y_pred_all.append(y_pred)
+    y_true_all.append(y_true)
+    params.append(svm.get_params())
+    score = balanced_accuracy_score(y_true, y_pred)
+    print(f'Iteration {i+1}, Balanced Accuracy Score: {score:.4f}')
+    accs_all[i] = score
 
+results = {
+        'train': cond1,
+        'test': cond2,
+        'y_pred_all': y_pred_all,
+        'y_true_all': y_true_all,
+        'accs_all': accs_all,
+        'params': params,
+        'cats': cats,
+        'decode_opts': decode_opts
+    }
+
+
+out_dir = decode_opts['out_dir']
+print(f"Saving results to {out_dir}")
+
+o_path = os.path.join(out_dir, 'cm')
+os.makedirs(o_path, exist_ok=True)
+print(f"SAVING: trained: {cond1}, tested: {cond2}, using: {elecs} results, ACC: {accs_all.mean():.4f}")
+
+fname = f"{cond1}-{cond2}-{elecs}-cm.pkl"
+
+with open(os.path.join(o_path, fname), "wb") as f:
+    pickle.dump(results, f)
