@@ -57,11 +57,11 @@ print("\tX1: {}\n\ty1: {}\n\tX2: {}\n\ty2: {}".format(X_1.shape, y_1.shape, X_2.
 
 print("...Data loaded")
 
-cv = StratifiedKFold(n_splits=15, shuffle=True)
+cv = StratifiedKFold(n_splits=10, shuffle=True)
 model = make_model(decode_opts['config']['algo'])
 print(f"Model: {model}")
 
-nIter=1
+nIter=5
 y_pred_all = []
 y_true_all = []
 params = []
@@ -72,6 +72,7 @@ svm = SVC(C=0.1, kernel='linear')
 
 print("Starting Iterations...")
 for i in range(nIter):
+    print(f"Running iteration: {i+1}")
     y_pred = []
     y_true = []
     for train_idx, test_idx in cv.split(X_1, y_1):
@@ -91,12 +92,17 @@ for i in range(nIter):
 
         print(f"Flattened Shapes:\n\tX1 train: {x_train_flat.shape}\n\tX2 train: {x_train_2_flat.shape}\n\tX2 test: {x_test_flat.shape}")
 
+        print("Fitting CCA...")
         x_train_cca, x_2_train_cca = cca.fit_transform(x_train_flat, x_train_2_flat)
-        print(x_train_cca.shape, x_2_train_cca.shape)
-
-        # svm.fit(x_train_cca, y_train)
-
+        print("CCA fit, Transforming test data...")
         x_test_cca = cca.transform(x_test_flat)[1]
+        print("CCA transformation complete")
+        print(f"Transformed Shapes:\n\tX1 train CCA: {x_train_cca.shape}\n\tX2 train CCA: {x_2_train_cca.shape}\n\tX2 test CCA: {x_test_cca.shape}")
+
+
+        print("Fitting SVM...")
+        svm.fit(x_train_cca, y_train)
+        print("SVM fit complete, making predictions...")
         y_pred = svm.predict(x_test_cca)
         y_true.extend(y_test)
     
