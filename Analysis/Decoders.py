@@ -543,7 +543,7 @@ def run_cross_decoding_base(model, data, sig_idx, decode_opts, n_folds=15, nIter
     o_path = os.path.join(out_dir, 'cm')
     os.makedirs(o_path, exist_ok=True)
 
-    print(f"SAVING: trained: {cond1}, tested: {cond2}, using: {elecs} results")
+    print(f"SAVING: trained: {cond1}, tested: {cond2}, using: {elecs} results, ACC: {accs_all.mean():.4f}")
     if decode_opts.get('postfix'):
         fname = f"{cond1}-{cond2}-{elecs}-{decode_opts['postfix']}-cm.pkl"
     else:
