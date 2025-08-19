@@ -75,24 +75,26 @@ N_JOBS = -1  # use all CPUs
 
 def run_fold(train_idx, test_idx, X_1, X_2, y_1, y_2, n_components=10, C=0.1):
     # Prepare data
-    x_train = X_1[train_idx].reshape(len(train_idx), -1)
+    x_1_train = X_1[train_idx].reshape(len(train_idx), -1)
     x_2_train = X_2[train_idx].reshape(len(train_idx), -1)
-    y_train = y_1[train_idx]
+    y_1_train = y_1[train_idx]
     
-    x_test = X_2[test_idx].reshape(len(test_idx), -1)
-    y_test = y_2[test_idx]
+    x_1_test = X_1[test_idx].reshape(len(test_idx), -1)
+    x_2_test = X_2[test_idx].reshape(len(test_idx), -1)
+    y_2_test = y_2[test_idx]
 
     # CCA
     cca = CCA(n_components=n_components)
-    x_train_cca, _ = cca.fit_transform(x_train, x_2_train)
-    x_test_cca = cca.transform(x_test)
+    cca.fit(x_1_train, x_2_train)
+    x_1_train_cca, x_1_train_cca = cca.transform(x_1_train, x_2_train)
+    x_1_test_cca, x_2_test_cca = cca.transform(x_1_test, x_2_test)
 
     # SVM
     svm = SVC(C=C, kernel='linear')
-    svm.fit(x_train_cca, y_train)
-    y_pred = svm.predict(x_test_cca)
+    svm.fit(x_1_train_cca, y_1_train)
+    y_pred = svm.predict(x_2_test_cca)
 
-    return y_pred, y_test
+    return y_pred, y_2_test
 
 
 # Loop over iterations
