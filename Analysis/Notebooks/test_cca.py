@@ -22,6 +22,9 @@ root = '/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS'
 from sklearn.cross_decomposition import CCA
 from sklearn.svm import SVC
 from sklearn.model_selection import StratifiedKFold
+from sklearn.metrics import balanced_accuracy_score
+import time
+
 print("imports Done")
 
 
@@ -42,6 +45,7 @@ decode_opts = {
 
 cond1 = decode_opts['cond1']
 cond2 = decode_opts['cond2']
+elecs = decode_opts['elecs']
 print("Loading data...")
 data, sig_idx = load_data(root, 'zscore', name='stim')
 all_elecs = set()
@@ -66,52 +70,56 @@ y_pred_all = []
 y_true_all = []
 params = []
 accs_all = np.zeros(nIter)
+from joblib import Parallel, delayed
+N_JOBS = -1  # use all CPUs
 
-cca = CCA(n_components=10)
-svm = SVC(C=0.1, kernel='linear')
-
-print("Starting Iterations...")
-for i in range(nIter):
-    print(f"Running iteration: {i+1}")
-    y_pred = []
-    y_true = []
-    for train_idx, test_idx in cv.split(X_1, y_1):
-        x_train = X_1[train_idx]
-        y_train = y_1[train_idx]
-
-        x_2_train = X_2[train_idx]
-        y_2_train = y_2[train_idx]
-
-        x_test = X_2[test_idx]
-        y_test = y_2[test_idx]
-
-        # RESHAPE ARRAYS
-        x_train_flat = x_train.reshape(x_train.shape[0], -1)
-        x_train_2_flat = x_2_train.reshape(x_2_train.shape[0], -1)
-        x_test_flat = x_test.reshape(x_test.shape[0], -1)
-
-        print(f"Flattened Shapes:\n\tX1 train: {x_train_flat.shape}\n\tX2 train: {x_train_2_flat.shape}\n\tX2 test: {x_test_flat.shape}")
-
-        print("Fitting CCA...")
-        x_train_cca, x_2_train_cca = cca.fit_transform(x_train_flat, x_train_2_flat)
-        print("CCA fit, Transforming test data...")
-        x_test_cca = cca.transform(x_test_flat)[1]
-        print("CCA transformation complete")
-        print(f"Transformed Shapes:\n\tX1 train CCA: {x_train_cca.shape}\n\tX2 train CCA: {x_2_train_cca.shape}\n\tX2 test CCA: {x_test_cca.shape}")
-
-
-        print("Fitting SVM...")
-        svm.fit(x_train_cca, y_train)
-        print("SVM fit complete, making predictions...")
-        y_pred = svm.predict(x_test_cca)
-        y_true.extend(y_test)
+def run_fold(train_idx, test_idx, X_1, X_2, y_1, y_2, n_components=10, C=0.1):
+    # Prepare data
+    x_train = X_1[train_idx].reshape(len(train_idx), -1)
+    x_2_train = X_2[train_idx].reshape(len(train_idx), -1)
+    y_train = y_1[train_idx]
     
-    y_pred_all.append(y_pred)
-    y_true_all.append(y_true)
-    params.append(svm.get_params())
-    score = balanced_accuracy_score(y_true, y_pred)
-    print(f'Iteration {i+1}, Balanced Accuracy Score: {score:.4f}')
+    x_test = X_2[test_idx].reshape(len(test_idx), -1)
+    y_test = y_2[test_idx]
+
+    # CCA
+    cca = CCA(n_components=n_components)
+    x_train_cca, _ = cca.fit_transform(x_train, x_2_train)
+    x_test_cca = cca.transform(x_test)
+
+    # SVM
+    svm = SVC(C=C, kernel='linear')
+    svm.fit(x_train_cca, y_train)
+    y_pred = svm.predict(x_test_cca)
+
+    return y_pred, y_test
+
+
+# Loop over iterations
+for i in range(nIter):
+    print(f"Running iteration {i+1}")
+    splits = list(cv.split(X_1, y_1))
+    
+    # Parallel execution
+    results = Parallel(n_jobs=N_JOBS)(
+        delayed(run_fold)(train_idx, test_idx, X_1, X_2, y_1, y_2)
+        for train_idx, test_idx in splits
+    )
+
+    # Collect results
+    y_pred_all_iter = []
+    y_true_all_iter = []
+    for y_pred, y_true in results:
+        y_pred_all_iter.extend(y_pred)
+        y_true_all_iter.extend(y_true)
+
+    score = balanced_accuracy_score(y_true_all_iter, y_pred_all_iter)
+    print(f"Iteration {i+1}, Balanced Accuracy: {score:.4f}")
+
+    y_pred_all.append(y_pred_all_iter)
+    y_true_all.append(y_true_all_iter)
     accs_all[i] = score
+
 
 results = {
         'train': cond1,
