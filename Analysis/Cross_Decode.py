@@ -71,6 +71,9 @@ def run_decoding(decode_opts):
     if decode_opts['hypertune']:
         model, param_grid = make_model_params(algo)
         run_cross_decoding_tuning(model, param_grid, data, sig_idx, decode_opts)
+    elif decode_opts['cca']:
+        model = make_model(algo)
+        run_cross_decoding_CCA(model, data, sig_idx, decode_opts)
     else:
         model = make_model(algo)
         run_cross_decoding_base(model, data, sig_idx, decode_opts)
@@ -94,7 +97,8 @@ def decoding_wrapper(config_opts):
                 'config': config_opts,  
                 'augment':False,#{'steps': 1, 'reps': 1},
                 'flatten': flatten,
-                'hypertune': False
+                'hypertune': False,
+                'cca': True
                 }
     
     combos = get_tuples_cross()

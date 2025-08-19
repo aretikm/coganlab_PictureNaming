@@ -491,7 +491,6 @@ def run_cross_decoding_base(model, data, sig_idx, decode_opts, n_folds=15, nIter
     y_true_all = []
     params = []
     accs_all = np.zeros(nIter)
-
     print(f"Starting {nIter} Iterations...")
     for i in range(nIter):
         y_pred = []
@@ -611,3 +610,97 @@ def make_model(algo):
             ])
 
     return model
+
+
+def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=15, nIter=10, n_jobs=-1):
+    from sklearn.metrics import balanced_accuracy_score
+    from sklearn.model_selection import StratifiedKFold
+    from decode_helpers import preprocess_conds
+    from sklearn.cross_decomposition import CCA
+    from joblib import Parallel, delayed
+
+
+    cv = StratifiedKFold(n_splits=n_folds, shuffle=True)
+    cond1 = decode_opts['cond1']
+    cond2 = decode_opts['cond2']
+    elecs = decode_opts['elecs']
+    X_1, y_1, X_2, y_2, cats = preprocess_conds(data, sig_idx, decode_opts)
+    
+    y_pred_all = []
+    y_true_all = []
+    params = []
+    accs_all = np.zeros(nIter)
+
+    def run_fold(train_idx, test_idx, X_1, X_2, y_1, y_2, n_components=10, C=0.1):
+        # Prepare data
+        x_1_train = X_1[train_idx].reshape(len(train_idx), -1)
+        x_2_train = X_2[train_idx].reshape(len(train_idx), -1)
+        y_1_train = y_1[train_idx]
+        
+        x_1_test = X_1[test_idx].reshape(len(test_idx), -1)
+        x_2_test = X_2[test_idx].reshape(len(test_idx), -1)
+        y_2_test = y_2[test_idx]
+
+        # CCA
+        cca = CCA(n_components=n_components)
+        cca.fit(x_1_train, x_2_train)
+        x_1_train_cca, x_1_train_cca = cca.transform(x_1_train, x_2_train)
+        x_1_test_cca, x_2_test_cca = cca.transform(x_1_test, x_2_test)
+
+        # model
+        model.fit(x_1_train_cca, y_1_train)
+        y_pred = model.predict(x_2_test_cca)
+
+        return y_pred, y_2_test
+    
+    
+    # Loop over iterations
+    for i in range(nIter):
+        print(f"Running iteration {i+1}")
+        splits = list(cv.split(X_1, y_1))
+        
+        # Parallel execution
+        results = Parallel(n_jobs=n_jobs)(
+            delayed(run_fold)(train_idx, test_idx, X_1, X_2, y_1, y_2)
+            for train_idx, test_idx in splits
+        )
+
+        # Collect results
+        y_pred_all_iter = []
+        y_true_all_iter = []
+        for y_pred, y_true in results:
+            y_pred_all_iter.extend(y_pred)
+            y_true_all_iter.extend(y_true)
+
+        score = balanced_accuracy_score(y_true_all_iter, y_pred_all_iter)
+        print(f"Iteration {i+1}, Balanced Accuracy: {score:.4f}")
+
+        y_pred_all.append(y_pred_all_iter)
+        y_true_all.append(y_true_all_iter)
+        accs_all[i] = score
+
+    
+    ##### SAVING #####
+    results = {
+        'train': cond1,
+        'test': cond2,
+        'y_pred_all': y_pred_all,
+        'y_true_all': y_true_all,
+        'accs_all': accs_all,
+        'params': params,
+        'cats': cats,
+        'decode_opts': decode_opts
+    }
+
+    out_dir = decode_opts['out_dir']
+    o_path = os.path.join(out_dir, 'cm')
+    os.makedirs(o_path, exist_ok=True)
+
+    print(f"SAVING: trained: {cond1}, tested: {cond2}, using: {elecs} results, ACC: {accs_all.mean():.4f}")
+    if decode_opts.get('postfix'):
+        fname = f"{cond1}-{cond2}-{elecs}-{decode_opts['postfix']}-cm.pkl"
+    else:
+        fname = f"{cond1}-{cond2}-{elecs}-cm.pkl"
+    
+    with open(os.path.join(o_path, fname), "wb") as f:
+        pickle.dump(results, f)
