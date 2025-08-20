@@ -612,7 +612,7 @@ def make_model(algo):
     return model
 
 
-def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=15, nIter=10, n_jobs=-1):
+def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=15, nIter=10, n_jobs=1):
     from sklearn.metrics import balanced_accuracy_score
     from sklearn.model_selection import StratifiedKFold
     from decode_helpers import preprocess_conds
@@ -675,10 +675,11 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=15, nIter=
         splits = list(cv.split(X_1, y_1))
         
         #Parallel execution of folds
-        results = Parallel(n_jobs=n_jobs, backend="threading")(
-            delayed(run_fold)(train_idx, test_idx)
-            for train_idx, test_idx in splits
-        )
+        # results = Parallel(n_jobs=n_jobs, backend="threading")(
+        #     delayed(run_fold)(train_idx, test_idx)
+        #     for train_idx, test_idx in splits
+        # )
+        results = [run_fold(train_idx, test_idx) for train_idx, test_idx in splits]
 
         # Collect results
         y_pred_all_iter = []
