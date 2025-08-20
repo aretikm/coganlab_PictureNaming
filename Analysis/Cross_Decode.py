@@ -26,24 +26,20 @@ sys.path.append(analysis)
 def parse_args():
     parser = argparse.ArgumentParser(description="Cross-modality Decoding pipeline for PictureNaming")
     parser.add_argument('--algo', type=str, help='decoding algorithm to use as str (options: PCA_LDA, TDCA_SVM)', default='PCA_LDA')
+    parser.add_argument('--job_idx', type=int, help='Index into condition/electrode combos', default=0)
     parser.add_argument('--debug', action='store_true')
     return parser.parse_args()
 
 def setup_logging(debug=False):
-    logs_dir = os.path.join(os.path.dirname(__file__), "logs")
-    os.makedirs(logs_dir, exist_ok=True)
-    log_path = os.path.join(logs_dir, "decoding.log")
-    lev = logging.DEBUG if debug else logging.INFO
-    # Remove all handlers associated with the root logger object
     for handler in logging.root.handlers[:]:
         logging.root.removeHandler(handler)
-
-    file_handler = logging.FileHandler(log_path)
-    file_handler.setLevel(lev)
-    formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
-    file_handler.setFormatter(formatter)
-    logging.getLogger().addHandler(file_handler)
-    logging.getLogger().setLevel(lev)
+    
+    # Set logging level
+    lev = logging.DEBUG if debug else logging.INFO
+    logging.basicConfig(
+        level=lev,
+        format="%(asctime)s - %(levelname)s - %(message)s"
+    )
 
 
 import group as group
@@ -73,7 +69,7 @@ def run_decoding(decode_opts):
         run_cross_decoding_tuning(model, param_grid, data, sig_idx, decode_opts)
     elif decode_opts['cca']:
         model = make_model(algo)
-        run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_jobs=1)
+        run_cross_decoding_CCA(model, data, sig_idx, decode_opts)
     else:
         model = make_model(algo)
         run_cross_decoding_base(model, data, sig_idx, decode_opts)
@@ -102,21 +98,11 @@ def decoding_wrapper(config_opts):
                 }
     
     combos = get_tuples_cross()
+    decode_opts['cond1'], decode_opts['cond2'], decode_opts['elecs'] = combos[config_opts['job_idx']]
     
-    if config_opts['debug']:
-        logging.info(f"Running combos one at a time")
-        for i, (cond1, cond2, elecs) in enumerate(combos):
-            decode_opts['cond1'] = cond1
-            decode_opts['cond2'] = cond2
-            decode_opts['elecs'] = elecs
-
-            run_decoding(decode_opts)
-            return
-        
-    Parallel(n_jobs=4)(
-        delayed(run_decoding)({**deepcopy(decode_opts), 'cond1': cond1, 'cond2': cond2, 'elecs': elecs})
-        for i, (cond1, cond2, elecs) in enumerate(tqdm(combos, desc='Running cross-modality decoding'))
-    )
+    logging.info(f"STARTING job {args.job_idx} with {decode_opts['cond1']}, {decode_opts['cond2']}, {decode_opts['elecs']}, algo={decode_opts['config']['algo']}")
+    run_decoding(decode_opts)
+    logging.info(f"FINISHED job {args.job_idx} with {decode_opts['cond1']}, {decode_opts['cond2']}, {decode_opts['elecs']}, algo={decode_opts['config']['algo']}")
 
 
 if __name__ == '__main__':
@@ -132,6 +118,7 @@ if __name__ == '__main__':
     config_opts = {
         'root': root,
         'algo': algo,
+        'job_idx': args.job_idx,
         'debug': debug
     }
 

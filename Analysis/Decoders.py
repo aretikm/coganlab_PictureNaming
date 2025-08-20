@@ -619,7 +619,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=15, nIter=
     from sklearn.cross_decomposition import CCA
     from joblib import Parallel, delayed
 
-    print(f"Using n_jobs={n_jobs} for parallel processing")
+    logging.info(f"Using n_jobs={n_jobs} for parallel processing")
 
     cv = StratifiedKFold(n_splits=n_folds, shuffle=True)
     cond1 = decode_opts['cond1']
@@ -627,9 +627,13 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=15, nIter=
     elecs = decode_opts['elecs']
     X_1, y_1, X_2, y_2, cats = preprocess_conds(data, sig_idx, decode_opts)
 
+    # saving memory:
+    X_1 = X_1.astype(np.float32)
+    X_2 = X_2.astype(np.float32)
+
     X_1r = X_1.reshape(X_1.shape[0], -1)
     X_2r = X_2.reshape(X_2.shape[0], -1)
-    print(f"Checking data shapes: X_1r: {X_1r.shape}, X_2r: {X_2r.shape}, y_1: {y_1.shape}, y_2: {y_2.shape}")
+    logging.info(f"Checking data shapes: X_1r: {X_1r.shape}, X_2r: {X_2r.shape}, y_1: {y_1.shape}, y_2: {y_2.shape}")
     y_pred_all = []
     y_true_all = []
     params = []
@@ -667,15 +671,14 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=15, nIter=
     
     # Loop over iterations
     for i in range(nIter):
-        print(f"Running iteration {i+1}")
+        logging.info(f"Running iteration {i+1}")
         splits = list(cv.split(X_1, y_1))
         
-        #Parallel execution - replacing with sequential so that it doesn't crash
+        #Parallel execution of folds
         results = Parallel(n_jobs=n_jobs, backend="threading")(
             delayed(run_fold)(train_idx, test_idx)
             for train_idx, test_idx in splits
         )
-        # results = [run_fold(train_idx, test_idx) for train_idx, test_idx in splits]
 
         # Collect results
         y_pred_all_iter = []
@@ -685,7 +688,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=15, nIter=
             y_true_all_iter.extend(y_true)
 
         score = balanced_accuracy_score(y_true_all_iter, y_pred_all_iter)
-        print(f"Iteration {i+1}, Balanced Accuracy: {score:.4f}")
+        logging.info(f"Iteration {i+1}, Balanced Accuracy: {score:.4f}")
 
         y_pred_all.append(y_pred_all_iter)
         y_true_all.append(y_true_all_iter)
@@ -708,7 +711,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=15, nIter=
     o_path = os.path.join(out_dir, 'cm')
     os.makedirs(o_path, exist_ok=True)
 
-    print(f"SAVING: trained: {cond1}, tested: {cond2}, using: {elecs} results, ACC: {accs_all.mean():.4f}")
+    logging.info(f"SAVING: trained: {cond1}, tested: {cond2}, using: {elecs} results, ACC: {accs_all.mean():.4f}")
     if decode_opts.get('postfix'):
         fname = f"{cond1}-{cond2}-{elecs}-{decode_opts['postfix']}-cm.pkl"
     else:
