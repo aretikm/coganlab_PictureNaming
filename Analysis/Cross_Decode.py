@@ -69,7 +69,7 @@ def run_decoding(decode_opts):
         run_cross_decoding_tuning(model, param_grid, data, sig_idx, decode_opts)
     elif decode_opts['cca']:
         model = make_model(algo)
-        run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_jobs=3)
+        run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_jobs=1)
     else:
         model = make_model(algo)
         run_cross_decoding_base(model, data, sig_idx, decode_opts)
