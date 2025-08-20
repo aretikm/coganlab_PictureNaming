@@ -612,7 +612,7 @@ def make_model(algo):
     return model
 
 
-def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=15, nIter=10, n_jobs=-1):
+def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=15, nIter=10, n_jobs=4):
     from sklearn.metrics import balanced_accuracy_score
     from sklearn.model_selection import StratifiedKFold
     from decode_helpers import preprocess_conds
@@ -625,21 +625,31 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=15, nIter=
     cond2 = decode_opts['cond2']
     elecs = decode_opts['elecs']
     X_1, y_1, X_2, y_2, cats = preprocess_conds(data, sig_idx, decode_opts)
-    
+
+    X_1r = X_1.reshape(X_1.shape[0], -1)
+    X_2r = X_2.reshape(X_2.shape[0], -1)
+    print(f"Checking data shapes: X_1r: {X_1r.shape}, X_2r: {X_2r.shape}, y_1: {y_1.shape}, y_2: {y_2.shape}")
     y_pred_all = []
     y_true_all = []
     params = []
     accs_all = np.zeros(nIter)
 
-    def run_fold(train_idx, test_idx, X_1, X_2, y_1, y_2, n_components=10, C=0.1):
+    def run_fold(train_idx, test_idx, n_components=10, C=0.1):
         # Prepare data
-        x_1_train = X_1[train_idx].reshape(len(train_idx), -1)
-        x_2_train = X_2[train_idx].reshape(len(train_idx), -1)
-        y_1_train = y_1[train_idx]
+        # x_1_train = X_1[train_idx].reshape(len(train_idx), -1)
+        # x_2_train = X_2[train_idx].reshape(len(train_idx), -1)
+        # y_1_train = y_1[train_idx]
         
-        x_1_test = X_1[test_idx].reshape(len(test_idx), -1)
-        x_2_test = X_2[test_idx].reshape(len(test_idx), -1)
+        # x_1_test = X_1[test_idx].reshape(len(test_idx), -1)
+        # x_2_test = X_2[test_idx].reshape(len(test_idx), -1)
+        # y_2_test = y_2[test_idx]
+
+        # using already reshaped data to limit memory usage
+        x_1_train, x_2_train = X_1r[train_idx], X_2r[train_idx]
+        x_1_test, x_2_test = X_1r[test_idx], X_2r[test_idx]
+        y_1_train = y_1[train_idx]
         y_2_test = y_2[test_idx]
+
 
         # CCA
         cca = CCA(n_components=n_components)
@@ -659,11 +669,12 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=15, nIter=
         print(f"Running iteration {i+1}")
         splits = list(cv.split(X_1, y_1))
         
-        # Parallel execution
-        results = Parallel(n_jobs=n_jobs)(
-            delayed(run_fold)(train_idx, test_idx, X_1, X_2, y_1, y_2)
+        Parallel execution - replacing with sequential so that it doesn't crash
+        results = Parallel(n_jobs=n_jobs, backend="threading")(
+            delayed(run_fold)(train_idx, test_idx)
             for train_idx, test_idx in splits
         )
+        # results = [run_fold(train_idx, test_idx) for train_idx, test_idx in splits]
 
         # Collect results
         y_pred_all_iter = []
