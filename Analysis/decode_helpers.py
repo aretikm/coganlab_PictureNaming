@@ -53,9 +53,9 @@ def get_tuples_cross():
     from itertools import product
     combos = []
 
-    combos += list(product(['stim_sound_LS'], ['stim_image_LS', 'stim_text_LS'], ['all_elecs', 'SM_common_AIT', 'SM_all_AIT']))
-    combos += list(product(['stim_image_LS'], ['stim_sound_LS', 'stim_text_LS'], ['all_elecs', 'SM_common_AIT', 'SM_all_AIT']))
-    combos += list(product(['stim_text_LS'], ['stim_sound_LS', 'stim_image_LS'], ['all_elecs', 'SM_common_AIT', 'SM_all_AIT']))
+    combos += list(product(['stim_sound_LS'], ['stim_image_LS', 'stim_text_LS'], ['SM_common_AIT', 'SM_all_AIT']))
+    combos += list(product(['stim_image_LS'], ['stim_sound_LS', 'stim_text_LS'], ['SM_common_AIT', 'SM_all_AIT']))
+    combos += list(product(['stim_text_LS'], ['stim_sound_LS', 'stim_image_LS'], ['SM_common_AIT', 'SM_all_AIT']))
 
     return combos
 
