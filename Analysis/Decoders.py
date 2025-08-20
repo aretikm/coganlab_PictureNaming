@@ -619,6 +619,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=15, nIter=
     from sklearn.cross_decomposition import CCA
     from joblib import Parallel, delayed
 
+    print(f"Using n_jobs={n_jobs} for parallel processing")
 
     cv = StratifiedKFold(n_splits=n_folds, shuffle=True)
     cond1 = decode_opts['cond1']
