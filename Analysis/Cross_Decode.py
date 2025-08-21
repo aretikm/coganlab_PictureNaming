@@ -56,6 +56,7 @@ def run_decoding(decode_opts):
     decode_opts['out_dir'] = os.path.join(decode_opts['config']['root'], "derivatives", "decoding", 'cross_modality', algo)
     logging.info(f"Running decoding trained on {cond1}, tested on {cond2}, electrodes: {elecs}")
 
+    logging.info(f"Decoding options: {decode_opts}")
     data, sig_idx = load_data(decode_opts['config']['root'], 'zscore', name='stim')
     all_elecs = set()
     for key in sig_idx.keys():
@@ -69,7 +70,7 @@ def run_decoding(decode_opts):
         run_cross_decoding_tuning(model, param_grid, data, sig_idx, decode_opts)
     elif decode_opts['cca']:
         model = make_model(algo)
-        run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_jobs=1)
+        run_cross_decoding_CCA(model, data, sig_idx, decode_opts)
     else:
         model = make_model(algo)
         run_cross_decoding_base(model, data, sig_idx, decode_opts)
@@ -93,8 +94,10 @@ def decoding_wrapper(config_opts):
                 'config': config_opts,  
                 'augment':False,#{'steps': 1, 'reps': 1},
                 'flatten': flatten,
+                'shuffle': True,
                 'hypertune': False,
-                'cca': True
+                'cca': True,
+                'postfix': 'shuff'
                 }
     
     combos = get_tuples_cross()

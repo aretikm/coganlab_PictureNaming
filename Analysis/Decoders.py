@@ -612,14 +612,12 @@ def make_model(algo):
     return model
 
 
-def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=15, nIter=10, n_jobs=1):
+def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=15, nIter=10):
     from sklearn.metrics import balanced_accuracy_score
     from sklearn.model_selection import StratifiedKFold
     from decode_helpers import preprocess_conds
     from sklearn.cross_decomposition import CCA
     from joblib import Parallel, delayed
-
-    logging.info(f"Using n_jobs={n_jobs} for parallel processing")
 
     cv = StratifiedKFold(n_splits=n_folds, shuffle=True)
     cond1 = decode_opts['cond1']
@@ -641,19 +639,17 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=15, nIter=
 
     def run_fold(train_idx, test_idx, n_components=10, C=0.1):
         # Prepare data
-        # x_1_train = X_1[train_idx].reshape(len(train_idx), -1)
-        # x_2_train = X_2[train_idx].reshape(len(train_idx), -1)
-        # y_1_train = y_1[train_idx]
-        
-        # x_1_test = X_1[test_idx].reshape(len(test_idx), -1)
-        # x_2_test = X_2[test_idx].reshape(len(test_idx), -1)
-        # y_2_test = y_2[test_idx]
-
         # using already reshaped data to limit memory usage
         x_1_train, x_2_train = X_1r[train_idx], X_2r[train_idx]
         x_1_test, x_2_test = X_1r[test_idx], X_2r[test_idx]
         y_1_train = y_1[train_idx]
         y_2_test = y_2[test_idx]
+
+        orig = y_1_train.copy()
+
+        if decode_opts['shuffle']:
+            np.random.shuffle(y_1_train)
+            logging.info(f"Shuffling training labels for CCA fold, Confirm that they are different (should be False): {np.array_equal(orig, y_1_train)}")
 
 
         # CCA
@@ -708,6 +704,13 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=15, nIter=
         'decode_opts': decode_opts
     }
 
+    
+    if 'CCA' not in decode_opts['out_dir']:
+        out = os.path.split(decode_opts['out_dir'])
+        ending = 'CCA_' + out[-1]
+        new = os.path.join(out[0], ending)
+        decode_opts['out_dir'] = new
+    
     out_dir = decode_opts['out_dir']
     o_path = os.path.join(out_dir, 'cm')
     os.makedirs(o_path, exist_ok=True)
@@ -717,6 +720,6 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=15, nIter=
         fname = f"{cond1}-{cond2}-{elecs}-{decode_opts['postfix']}-cm.pkl"
     else:
         fname = f"{cond1}-{cond2}-{elecs}-cm.pkl"
-    
+    logging.info(f"Saving results to {os.path.join(o_path, fname)}")
     with open(os.path.join(o_path, fname), "wb") as f:
         pickle.dump(results, f)
