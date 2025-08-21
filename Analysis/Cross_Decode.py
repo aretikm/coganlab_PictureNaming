@@ -124,7 +124,7 @@ if __name__ == '__main__':
         'root': root,
         'algo': algo,
         'job_idx': args.job_idx,
-        'debug': debug
+        'debug': debug,
         'shuffle': args.shuffle
     }
 
