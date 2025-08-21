@@ -27,6 +27,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description="Cross-modality Decoding pipeline for PictureNaming")
     parser.add_argument('--algo', type=str, help='decoding algorithm to use as str (options: PCA_LDA, TDCA_SVM)', default='PCA_LDA')
     parser.add_argument('--job_idx', type=int, help='Index into condition/electrode combos', default=0)
+    parser.add_argument('--shuffle', action='store_true', help='Shuffle the labels before decoding to get empirical chance level')
     parser.add_argument('--debug', action='store_true')
     return parser.parse_args()
 
@@ -94,11 +95,13 @@ def decoding_wrapper(config_opts):
                 'config': config_opts,  
                 'augment':False,#{'steps': 1, 'reps': 1},
                 'flatten': flatten,
-                'shuffle': False,
                 'hypertune': False,
                 'cca': True
                 }
-    
+    if config_opts['shuffle']:
+        decode_opts['shuffle'] = True
+        decode_opts['postfix'] = 'shuff'
+
     combos = get_tuples_cross()
     decode_opts['cond1'], decode_opts['cond2'], decode_opts['elecs'] = combos[config_opts['job_idx']]
     
@@ -122,6 +125,7 @@ if __name__ == '__main__':
         'algo': algo,
         'job_idx': args.job_idx,
         'debug': debug
+        'shuffle': args.shuffle
     }
 
     decoding_wrapper(config_opts)
