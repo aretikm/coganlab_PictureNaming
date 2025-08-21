@@ -695,6 +695,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=15, nIter=
     results = {
         'train': cond1,
         'test': cond2,
+        'elecs': elecs,
         'y_pred_all': y_pred_all,
         'y_true_all': y_true_all,
         'accs_all': accs_all,
