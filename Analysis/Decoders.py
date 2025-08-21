@@ -646,8 +646,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=15, nIter=
         y_2_test = y_2[test_idx]
 
         orig = y_1_train.copy()
-
-        if decode_opts['shuffle']:
+        if decode_opts.get('shuffle'):
             np.random.shuffle(y_1_train)
             logging.info(f"Shuffling training labels for CCA fold, Confirm that they are different (should be False): {np.array_equal(orig, y_1_train)}")
 
