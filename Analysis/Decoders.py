@@ -654,7 +654,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=15, nIter=
         # CCA
         cca = CCA(n_components=n_components)
         cca.fit(x_1_train, x_2_train)
-        x_1_train_cca, x_1_train_cca = cca.transform(x_1_train, x_2_train)
+        x_1_train_cca, x_2_train_cca = cca.transform(x_1_train, x_2_train)
         x_1_test_cca, x_2_test_cca = cca.transform(x_1_test, x_2_test)
 
         # model
