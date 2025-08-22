@@ -4,10 +4,14 @@ from sys import platform
 import sys
 if platform == 'linux':
     directory ='/hpc/home/akm87/scripts/coganlab_PictureNaming'
+    root = '/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS'
+
 elif platform == 'darwin':
     directory = '/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming'
 else:
     directory ='C:\\Users\\akm87\\Documents\\github\\coganlab_PictureNaming'
+    root = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
+
 
 utils = os.path.join(directory, 'Preprocessing', 'utils')
 analysis = os.path.join(directory, 'Analysis')
@@ -17,8 +21,6 @@ sys.path.append(analysis)
 
 from Decoders import *
 from decode_helpers import *
-#root = '/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS'
-root = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
 
 from sklearn.cross_decomposition import CCA
 from sklearn.svm import SVC
@@ -145,7 +147,7 @@ print(f"Saving results to {out_dir}")
 
 o_path = os.path.join(out_dir, 'cm')
 os.makedirs(o_path, exist_ok=True)
-print(f"SAVING: trained: {cond1}, tested: {cond2}, using: {elecs} results, ACC: {accs_all.mean():.4f}")
+print(f"SAVING: trained: {cond1}, tested: {cond2}, using: {elecs} results, ACC: {accs_all:.4f}")
 
 fname = f"{cond1}-{cond2}-{elecs}-{decode_opts['postfix']}-cm.pkl"
 
