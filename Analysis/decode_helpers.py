@@ -70,15 +70,13 @@ def get_tuples_cross():
         ('stim_text_LS', 'stim_image_LS', 'image_SM_AIT'),
         ('stim_image_LS', 'stim_text_LS', 'image_SM_AIT'),
         ('stim_text_LS', 'stim_image_LS', 'sensory_text'),
-        ('stim_image_LS', 'stim_text_LS', 'SM_all_AIT'),
-        ('stim_text_LS', 'stim_text_LS', 'SM_all_AIT'),
         ('stim_text_LS', 'stim_image_LS', 'sound_SM_AIT')
     ]
 
-    combos = [
-        ('stim_image_LS', 'stim_text_LS', 'SM_all_AIT'),
-        ('stim_text_LS', 'stim_text_LS', 'SM_all_AIT')
-    ]
+    # combos = [
+    #     ('stim_image_LS', 'stim_text_LS', 'SM_all_AIT'),
+    #     ('stim_text_LS', 'stim_text_LS', 'SM_all_AIT')
+    # ]
 
     return combos
 
