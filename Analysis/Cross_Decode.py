@@ -103,6 +103,8 @@ def decoding_wrapper(config_opts):
         decode_opts['postfix'] = 'shuff'
 
     combos = get_tuples_cross()
+    logging.info(f"Running decoding for {len(combos)} combinations of conditions and electrodes")
+    logging.info(f"\tCombos: {combos}")
     decode_opts['cond1'], decode_opts['cond2'], decode_opts['elecs'] = combos[config_opts['job_idx']]
     
     logging.info(f"STARTING job {args.job_idx} with {decode_opts['cond1']}, {decode_opts['cond2']}, {decode_opts['elecs']}, algo={decode_opts['config']['algo']}")

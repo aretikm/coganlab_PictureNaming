@@ -54,14 +54,17 @@ def get_tuples_cross():
     combos = []
 
     # combos += list(product(['stim_sound_LS'], ['stim_sound_LS', 'stim_image_LS', 'stim_text_LS'], ['SM_common_AIT', 'SM_all_AIT', 'image_SM_AIT', 'text_SM_AIT', 'sensory_sound', 'sensory_image', 'sensory_text']))
-    # combos += list(product(['stim_image_LS'], ['stim_image_LS', 'stim_sound_LS', 'stim_text_LS'], ['SM_common_AIT', 'SM_all_AIT', 'sosund_SM_AIT', 'text_SM_AIT', 'sensory_sound', 'sensory_image', 'sensory_text']))
+    # combos += list(product(['stim_image_LS'], ['stim_image_LS', 'stim_sound_LS', 'stim_text_LS'], ['SM_common_AIT', 'SM_all_AIT', 'sound_SM_AIT', 'text_SM_AIT', 'sensory_sound', 'sensory_image', 'sensory_text']))
     # combos += list(product(['stim_text_LS'], ['stim_text_LS', 'stim_sound_LS', 'stim_image_LS'], ['SM_common_AIT', 'SM_all_AIT', 'sound_SM_AIT', 'image_SM_AIT', 'sensory_sound', 'sensory_image', 'sensory_text']))
 
     # combos += list(product(['stim_sound_LS'], ['stim_sound_LS', 'stim_image_LS', 'stim_text_LS'], ['SM_all_AIT', 'sound_SM_AIT', 'image_SM_AIT', 'text_SM_AIT']))
     # combos += list(product(['stim_image_LS'], ['stim_image_LS','stim_sound_LS', 'stim_text_LS'], ['SM_all_AIT', 'image_SM_AIT', 'sound_SM_AIT', 'text_SM_AIT']))
-    # combos += list(product(['stim_text_LS'], ['stim_text_LS', 'stim_sound_LS', 'stim_image_LS'], ['SM_all_AIT', 'text_SM_AIT', 'sound_SM_AIT', 'image_SM_AIT']))
-    
+    combos += list(product(['stim_text_LS'], ['stim_text_LS', 'stim_sound_LS', 'stim_image_LS'], ['SM_all_AIT', 'text_SM_AIT', 'sound_SM_AIT', 'image_SM_AIT']))
 
+    # combos += list(product(['stim_sound_LS'], ['stim_sound_LS', 'stim_image_LS', 'stim_text_LS'], ['SM_common_AIT']))
+    # combos += list(product(['stim_image_LS'], ['stim_image_LS','stim_sound_LS', 'stim_text_LS'], ['SM_common_AIT']))
+    # combos += list(product(['stim_text_LS'], ['stim_text_LS', 'stim_sound_LS', 'stim_image_LS'], ['SM_common_AIT']))
+    
     return combos
 
 
