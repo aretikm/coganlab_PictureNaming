@@ -333,7 +333,7 @@ def decode_hyperparams(model, param_grid, X, y, decode_opts, n_folds=15, nIter=1
     cats, labels = classes_from_labels(y)
     label_cats = np.asarray(list(cats.values()))
 
-    cv = StratifiedKFold(n_splits=n_folds, shuffle=True)
+    cv = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=1)
 
     y_pred_all = []
     y_true_all = []
@@ -400,7 +400,7 @@ def run_cross_decoding_tuning(model, param_grid, data, sig_idx, decode_opts, n_f
     from sklearn.model_selection import GridSearchCV
     from sklearn.preprocessing import StandardScaler
 
-    cv = StratifiedKFold(n_splits=n_folds, shuffle=True)
+    cv = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=1)
     cond1 = decode_opts['cond1']
     cond2 = decode_opts['cond2']
     elecs = decode_opts['elecs']
@@ -481,7 +481,7 @@ def run_cross_decoding_base(model, data, sig_idx, decode_opts, n_folds=15, nIter
     from decode_helpers import preprocess_conds
     from sklearn.preprocessing import StandardScaler
 
-    cv = StratifiedKFold(n_splits=n_folds, shuffle=True)
+    cv = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=1)
     cond1 = decode_opts['cond1']
     cond2 = decode_opts['cond2']
     elecs = decode_opts['elecs']
@@ -619,7 +619,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=15, nIter=
     from sklearn.cross_decomposition import CCA
     from joblib import Parallel, delayed
 
-    cv = StratifiedKFold(n_splits=n_folds, shuffle=True)
+    cv = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=1)
     cond1 = decode_opts['cond1']
     cond2 = decode_opts['cond2']
     elecs = decode_opts['elecs']

@@ -111,6 +111,42 @@ def load_data(root, data_type, name):
     return out, sig_idx
 
 
+def load_results_cca(root, algo, postfix=None, cm_dir=None):
+    ''' Loads dictionaries of results and returns as a dictionary of dictionaries (results)
+    '''
+    import pickle
+    if cm_dir is None:
+        cm_dir = os.path.join(root, 'derivatives', 'decoding', "cross_modality", 'CCA_' + algo, 'cm')
+    # print(cm_dir)
+    results={}
+    for fname in os.listdir(cm_dir):
+        if fname.endswith('.pkl'):
+            parts = fname.replace('.pkl', '').split('-')
+            # If postfix is specified, require it and len(parts)==5
+            if postfix is not None:
+                if len(parts) == 5 and parts[-2] == postfix:
+                    train_key = parts[0]
+                    test_key = parts[1]
+                    elec_key = parts[2]
+                else:
+                    continue
+            # If postfix is not specified, require len(parts)==4
+            else:
+                if len(parts) == 4:
+                    train_key = parts[0]
+                    test_key = parts[1]
+                    elec_key = parts[2]
+                else:
+                    continue
+
+            with open(os.path.join(cm_dir, fname), 'rb') as f:
+                cm = pickle.load(f)
+
+            results.setdefault(elec_key, {}).setdefault(train_key, {})[test_key] = cm
+
+    return results
+
+
 def subselect_elecs(data, sig_idx, cond, elecs):
     '''Given the full data array (all subs), select certain chans
 
