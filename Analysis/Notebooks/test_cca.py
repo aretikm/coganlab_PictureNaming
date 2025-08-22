@@ -26,41 +26,27 @@ from sklearn.model_selection import StratifiedKFold
 from sklearn.metrics import balanced_accuracy_score
 import time
 import numpy as np
+import pickle
 np.random.seed(42)  # For reproducibility
 
 print("imports Done")
 
-import os
+decode_opts = {
+    'config': {
+        'root': root,
+        'algo': 'SVM',
+        'flatten': True,
+        'hypertune': False
+    },
+    'augment': False,  # {'steps': 1, 'reps': 1},
+    'flatten': True,
+    'cond1': 'stim_sound_LS',
+    'cond2': 'stim_image_LS',
+    'elecs': 'SM_all_AIT',
+    'postfix': 'random_d',
+    'out_dir': os.path.join(root, 'derivatives', 'decoding', 'cross_modality', 'CCA_SVM')
+}
 
-from sys import platform
-import sys
-if platform == 'linux':
-    directory ='/hpc/home/akm87/scripts/coganlab_PictureNaming'
-elif platform == 'darwin':
-    directory = '/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming'
-else:
-    directory ='C:\\Users\\akm87\\Documents\\github\\coganlab_PictureNaming'
-
-utils = os.path.join(directory, 'Preprocessing', 'utils')
-analysis = os.path.join(directory, 'Analysis')
-sys.path.append(utils)
-sys.path.append(analysis)
-
-
-from Decoders import *
-from decode_helpers import *
-#root = '/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS'
-root = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
-
-from sklearn.cross_decomposition import CCA
-from sklearn.svm import SVC
-from sklearn.model_selection import StratifiedKFold
-from sklearn.metrics import balanced_accuracy_score
-import time
-import numpy as np
-np.random.seed(42)  # For reproducibility
-
-print("imports Done")
 cond1 = decode_opts['cond1']
 cond2 = decode_opts['cond2']
 elecs = decode_opts['elecs']
@@ -80,6 +66,7 @@ print("...Data loaded")
 
 # REPLACE X2 WITH COMPLETELY RANDOM DATA
 X_2 = np.random.rand(*X_2_og.shape)  # Random data with the same shape as X_2
+
 cv = StratifiedKFold(n_splits=10, shuffle=True, random_state=1)
 model = make_model(decode_opts['config']['algo'])
 print(f"Model: {model}")
