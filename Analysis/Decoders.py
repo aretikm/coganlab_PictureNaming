@@ -612,62 +612,133 @@ def make_model(algo):
     return model
 
 
+def apply_cca(x1, x2, n_components=10):
+    from sklearn.cross_decomposition import CCA
+
+    cca = CCA(n_components=n_components)
+    cca.fit(x1, x2)
+    x1_cca, x2_cca = cca.transform(x1, x2)
+
+    return x1_cca, x2_cca, cca
+
+
 def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=10):
     from sklearn.metrics import balanced_accuracy_score
     from sklearn.model_selection import StratifiedKFold
     from decode_helpers import preprocess_conds
     from sklearn.cross_decomposition import CCA
     from joblib import Parallel, delayed
+    from einops import rearrange
 
     cv = StratifiedKFold(n_splits=n_folds, shuffle=True) # , random_state=1)
     cond1 = decode_opts['cond1']
     cond2 = decode_opts['cond2']
     elecs = decode_opts['elecs']
-    X_1, y_1, X_2, y_2, cats = preprocess_conds(data, sig_idx, decode_opts)
+    X1, y1, X2, y2, cats = preprocess_conds(data, sig_idx, decode_opts)
 
     # saving memory:
-    X_1 = X_1.astype(np.float32)
-    X_2 = X_2.astype(np.float32)
+    X1 = X1.astype(np.float32)
+    X2 = X2.astype(np.float32)
 
-    X_1r = X_1.reshape(X_1.shape[0], -1)
-    X_2r = X_2.reshape(X_2.shape[0], -1)
-    logging.info(f"Checking data shapes: X_1r: {X_1r.shape}, X_2r: {X_2r.shape}, y_1: {y_1.shape}, y_2: {y_2.shape}")
     y_pred_all = []
     y_true_all = []
     params = []
     accs_all = np.zeros(nIter)
 
-    def run_fold(train_idx, test_idx, n_components=10, C=0.1):
+    def apply_cca(train_idx, test_idx, dim, n_components):
+        print("original shapes\n\tX_1: {}\n\tX_2: {}".format(X1.shape, X2.shape))
+        n_trials, n_chans, n_times = X1.shape
+        print(f"\tn_trials: {n_trials}\n\tn_channels: {n_chans}\n\tn_timepoints: {n_times}")
+
+        print(f"\nSplitting data into train and test sets with {len(train_idx)} training and {len(test_idx)} testing samples...")
+        X1_train, X1_test, X2_train, X2_test = X1[train_idx], X1[test_idx], X2[train_idx], X2[test_idx]
+        print(f"\tX_1_train: {X1_train.shape}\n\tX_1_test: {X1_test.shape}\n\tX_2_train: {X2_train.shape}\n\tX_2_test: {X2_test.shape}")
+
+        if dim == 'channels':
+            print("Using CCA to reduce channel dimension...")
+            print("\nReshaping data from observations x channels x time -> (observations x time) x channels ")
+            X1_train_flat = rearrange(X1_train, 'o c t -> (o t) c')
+            X1_test_flat = rearrange(X1_test, 'o c t -> (o t) c')
+            X2_train_flat = rearrange(X2_train, 'o c t -> (o t) c')
+            X2_test_flat = rearrange(X2_test, 'o c t -> (o t) c')
+            print(f"\X1_train_flat shape: {X1_train_flat.shape}\n\X1_test_flat shape: {X1_test_flat.shape}\n\X2_train_flat shape: {X2_train_flat.shape}\n\X2_test_flat shape: {X2_test_flat.shape}")
+
+            print("\Fitting CCA on (observations x time) x channels data to reduce channel dimension to channel latent space...")
+            cca = CCA(n_components=n_components)
+            cca.fit(X1_train_flat, X2_train_flat)
+    
+
+            print(f"CCA fit complete.\nTransforming both training and testing data...")
+            X1_train_cca, X2_train_cca = cca.transform(X1_train_flat, X2_train_flat)
+            X1_test_cca, X2_test_cca = cca.transform(X1_test_flat, X2_test_flat)
+            print(f"CCA transformed shapes:\n\tX1_train_cca: {X1_train_cca.shape}\n\tX1_test_cca: {X1_test_cca.shape}\n\tX2_train_cca: {X2_train_cca.shape}\n\tX2_test_cca: {X2_test_cca.shape}")
+
+            print("\nReshaping back to observations x channel (latent space) x time...")
+            X1_train_cca = rearrange(X1_train_cca, '(o t) c -> o c t', t=n_times, o=len(train_idx))
+            X1_test_cca = rearrange(X1_test_cca, '(o t) c -> o c t', t=n_times, o=len(test_idx))
+            X2_train_cca = rearrange(X2_train_cca, '(o t) c -> o c t', t=n_times, o=len(train_idx))
+            X2_test_cca = rearrange(X2_test_cca, '(o t) c -> o c t', t=n_times, o=len(test_idx))
+            print(f"CCA final shapes:\n\tX1_train_cca: {X1_train_cca.shape}\n\tX1_test_cca: {X1_test_cca.shape}\n\tX2_train_cca: {X2_train_cca.shape}\n\tX2_test_cca: {X2_test_cca.shape}")
+
+            print("\nReshaping data from observations x components x time -> (observations) x (components x time) for decoding...")
+            X1_train_final = rearrange(X1_train_cca, 'o c t -> o (c t)')
+            X1_test_final = rearrange(X1_test_cca, 'o c t -> o (c t)')
+            X2_train_final = rearrange(X2_train_cca, 'o c t -> o (c t)')
+            X2_test_final = rearrange(X2_test_cca, 'o c t -> o (c t)')
+            
+        
+        elif dim == 'trials':
+            print("Using CCA to reduce trial dimension...")
+            print("\nReshaping data from observations x channels x time -> observations x (channels x time) ")
+            X1_train_flat = rearrange(X1_train, 'o c t -> o (c t)')
+            X1_test_flat = rearrange(X1_test, 'o c t -> o (c t)')
+            X2_train_flat = rearrange(X2_train, 'o c t -> o (c t)')
+            X2_test_flat = rearrange(X2_test, 'o c t -> o (c t)')
+            print(f"\X1_train_flat shape: {X1_train_flat.shape}\n\X1_test_flat shape: {X1_test_flat.shape}\n\X2_train_flat shape: {X2_train_flat.shape}\n\X2_test_flat shape: {X2_test_flat.shape}")
+
+            print("\nRunning CCA on observations x (channels x time) data to reduce trial dimension to trial latent space...")
+            cca = CCA(n_components=n_components)
+            cca.fit(X1_train_flat, X2_train_flat)
+            print(f"CCA fit complete.\nTransforming both training and testing data...")
+            X1_train_cca, X2_train_cca = cca.transform(X1_train_flat, X2_train_flat)
+            X1_test_cca, X2_test_cca = cca.transform(X1_test_flat, X2_test_flat)
+            print(f"CCA transformed shapes:\n\tX1_train_cca: {X1_train_cca.shape}\n\tX1_test_cca: {X1_test_cca.shape}\n\tX2_train_cca: {X2_train_cca.shape}\n\tX2_test_cca: {X2_test_cca.shape}")
+
+            print("\nPassing directly to final data...")
+            X1_train_final = X1_train_cca
+            X1_test_final = X1_test_cca
+            X2_train_final = X2_train_cca
+            X2_test_final = X2_test_cca
+        
+        print(f"\tX1_train_final shape: {X1_train_final.shape}\n\tX1_test_final shape: {X1_test_final.shape}\n\tX2_train_final shape: {X2_train_final.shape}\n\tX2_test_final shape: {X2_test_final.shape}")
+        return X1_train_final, X2_train_final, X1_test_final, X2_test_final
+        
+
+    def run_fold(train_idx, test_idx, n_components=10):
         # Prepare data
         # using already reshaped data to limit memory usage
-        x_1_train, x_2_train = X_1r[train_idx], X_2r[train_idx]
-        x_1_test, x_2_test = X_1r[test_idx], X_2r[test_idx]
-        y_1_train = y_1[train_idx]
-        y_2_test = y_2[test_idx]
+        
+        dim = decode_opts.get('CCA_dim', 'channels')
+        x1_train, x2_train, x1_test, x2_test = apply_cca(train_idx, test_idx, dim, n_components)
 
-        orig = y_1_train.copy()
+        y1_train = y1[train_idx]
+        y2_test = y2[test_idx]
+
+        orig = y1_train.copy()
         if decode_opts.get('shuffle'):
-            np.random.shuffle(y_1_train)
+            np.random.shuffle(y1_train)
             logging.info(f"Shuffling training labels for CCA fold, Confirm that they are different (should be False): {np.array_equal(orig, y_1_train)}")
 
-
-        # CCA
-        cca = CCA(n_components=n_components)
-        cca.fit(x_1_train, x_2_train)
-        x_1_train_cca, x_2_train_cca = cca.transform(x_1_train, x_2_train)
-        x_1_test_cca, x_2_test_cca = cca.transform(x_1_test, x_2_test)
-
         # model
-        model.fit(x_1_train_cca, y_1_train)
-        y_pred = model.predict(x_2_test_cca)
+        model.fit(x1_train, y1_train)
+        y_pred = model.predict(x2_test)
 
-        return y_pred, y_2_test
-    
+        return y_pred, y2_test
     
     # Loop over iterations
     for i in range(nIter):
         logging.info(f"Running iteration {i+1}")
-        splits = list(cv.split(X_1, y_1))
+        splits = list(cv.split(X1, y1))
         
         #Parallel execution of folds
         # results = Parallel(n_jobs=n_jobs, backend="threading")(
