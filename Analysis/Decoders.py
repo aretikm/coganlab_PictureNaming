@@ -612,7 +612,7 @@ def make_model(algo):
     return model
 
 
-def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=15, nIter=10):
+def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=10):
     from sklearn.metrics import balanced_accuracy_score
     from sklearn.model_selection import StratifiedKFold
     from decode_helpers import preprocess_conds
