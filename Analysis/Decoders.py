@@ -612,16 +612,6 @@ def make_model(algo):
     return model
 
 
-def apply_cca(x1, x2, n_components=10):
-    from sklearn.cross_decomposition import CCA
-
-    cca = CCA(n_components=n_components)
-    cca.fit(x1, x2)
-    x1_cca, x2_cca = cca.transform(x1, x2)
-
-    return x1_cca, x2_cca, cca
-
-
 def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=10):
     from sklearn.metrics import balanced_accuracy_score
     from sklearn.model_selection import StratifiedKFold
