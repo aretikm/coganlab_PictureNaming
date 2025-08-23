@@ -27,6 +27,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description="Cross-modality Decoding pipeline for PictureNaming")
     parser.add_argument('--algo', type=str, help='decoding algorithm to use as str (options: PCA_LDA, TDCA_SVM)', default='PCA_LDA')
     parser.add_argument('--job_idx', type=int, help='Index into condition/electrode combos', default=0)
+    parser.add_argument('--cca', type=str, help='Whether to use CCA before decoding, and over which dimension (options: channels, trials, none)', default='none')
     parser.add_argument('--shuffle', action='store_true', help='Shuffle the labels before decoding to get empirical chance level')
     parser.add_argument('--debug', action='store_true')
     return parser.parse_args()
@@ -95,18 +96,22 @@ def decoding_wrapper(config_opts):
                 'config': config_opts,  
                 'augment':False,#{'steps': 1, 'reps': 1},
                 'flatten': flatten,
-                'hypertune': False,
-                'cca': True
+                'hypertune': False
                 }
     if config_opts['shuffle']:
         decode_opts['shuffle'] = True
         decode_opts['postfix'] = 'shuff'
+    
+    if config_opts['cca'] != 'none':
+        decode_opts['cca'] = True
+        decode_opts['cca_dim'] = config_opts['cca']
+        decode_opts['postfix'] = f'cca_{config_opts["cca"]}'
 
     combos = get_tuples_cross()
     logging.info(f"Running decoding for {len(combos)} combinations of conditions and electrodes")
     logging.info(f"\tCombos: {combos}")
     decode_opts['cond1'], decode_opts['cond2'], decode_opts['elecs'] = combos[config_opts['job_idx']]
-    
+    logging.info(decode_opts)
     logging.info(f"STARTING job {args.job_idx} with {decode_opts['cond1']}, {decode_opts['cond2']}, {decode_opts['elecs']}, algo={decode_opts['config']['algo']}")
     run_decoding(decode_opts)
     logging.info(f"FINISHED job {args.job_idx} with {decode_opts['cond1']}, {decode_opts['cond2']}, {decode_opts['elecs']}, algo={decode_opts['config']['algo']}")
@@ -127,7 +132,8 @@ if __name__ == '__main__':
         'algo': algo,
         'job_idx': args.job_idx,
         'debug': debug,
-        'shuffle': args.shuffle
+        'shuffle': args.shuffle,
+        'cca': args.cca
     }
 
     decoding_wrapper(config_opts)
