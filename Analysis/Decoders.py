@@ -657,7 +657,6 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
             cca = CCA(n_components=n_components)
             cca.fit(X1_train_flat, X2_train_flat)
     
-
             print(f"CCA fit complete.\nTransforming both training and testing data...")
             X1_train_cca, X2_train_cca = cca.transform(X1_train_flat, X2_train_flat)
             X1_test_cca, X2_test_cca = cca.transform(X1_test_flat, X2_test_flat)
