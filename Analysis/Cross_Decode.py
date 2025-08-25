@@ -29,6 +29,7 @@ def parse_args():
     parser.add_argument('--job_idx', type=int, help='Index into condition/electrode combos', default=0)
     parser.add_argument('--cca', type=str, help='Whether to use CCA before decoding, and over which dimension (options: channels, trials, none)', default='none')
     parser.add_argument('--shuffle', action='store_true', help='Shuffle the labels before decoding to get empirical chance level')
+    parser.add_argument('--randomize', action='store_true', help='Randomize the data before decoding to get empirical chance level')
     parser.add_argument('--debug', action='store_true')
     return parser.parse_args()
 
@@ -101,6 +102,10 @@ def decoding_wrapper(config_opts):
     if config_opts['shuffle']:
         decode_opts['shuffle'] = True
         decode_opts['postfix'] = 'shuff'
+    
+    if config_opts['randomize']:
+        decode_opts['randomize'] = True
+        decode_opts['postfix'] = 'rand'
     
     if config_opts['cca'] != 'none':
         decode_opts['cca'] = True
