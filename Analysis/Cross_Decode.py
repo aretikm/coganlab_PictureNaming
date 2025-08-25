@@ -138,6 +138,7 @@ if __name__ == '__main__':
         'job_idx': args.job_idx,
         'debug': debug,
         'shuffle': args.shuffle,
+        'randomize': args.randomize,
         'cca': args.cca
     }
 
