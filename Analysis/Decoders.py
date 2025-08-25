@@ -627,12 +627,11 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
     elecs = decode_opts['elecs']
     X1, y1, X2, y2, cats = preprocess_conds(data, sig_idx, decode_opts)
 
-    x2_orig = X2.copy()
-
     if decode_opts['randomize']:
+        x2_orig = X2.copy()
         X2 = np.random.randn(*X2.shape)
-        logging.info(f"Shuffling training DATA, using random arbitrary values Confirm that they are different (should be False): {np.array_equal(X2_orig, X2)}")
-
+        logging.info(f"Shuffling training DATA, using random arbitrary values Confirm that they are different (should be False): {np.array_equal(x2_orig, X2)}")
+        del x2_orig
 
     # saving memory:
     X1 = X1.astype(np.float32)
