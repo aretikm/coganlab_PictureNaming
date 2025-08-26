@@ -785,9 +785,10 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
 
     
     if 'CCA' not in decode_opts['out_dir']:
-        out = os.path.split(decode_opts['out_dir'])
+        oo, ext = os.path.split(decode_opts['out_dir'])
+        out = os.path.split(oo)
         ending = 'CCA_' + out[-1]
-        new = os.path.join(out[0], ending)
+        new = os.path.join(out[0], ending, ext)
         decode_opts['out_dir'] = new
     
     out_dir = decode_opts['out_dir']
@@ -889,17 +890,15 @@ def run_cross_decoding_CCA_sliding_win(model, data, sig_idx, decode_opts, n_fold
         y_true_all.append(y_true_win)
         accs_all.append(accs_win)
 
-    logging.info(f"Mean Accuracy across folds/windows: {accs_all.mean():.4f}")
-
     n_trials, n_chans, n_times = X1.shape
 
     results = {
         'train': cond1,
         'test': cond2,
         'elecs': elecs,
-        'y_pred_all': y_pred_all,   # [iterations][folds][windows]
+        'y_pred_all': y_pred_all,   # [folds][windows]
         'y_true_all': y_true_all,
-        'accs_all': accs_all,       # [iterations] mean across folds×windows
+        'accs_all': accs_all,       # mean across folds×windows
         'params': params,
         'cats': cats,
         'decode_opts': decode_opts,
@@ -907,13 +906,22 @@ def run_cross_decoding_CCA_sliding_win(model, data, sig_idx, decode_opts, n_fold
     }
 
     if 'CCA' not in decode_opts['out_dir']:
-        out = os.path.split(decode_opts['out_dir'])
+        oo, ext = os.path.split(decode_opts['out_dir'])
+        out = os.path.split(oo)
         ending = 'CCA_' + out[-1]
-        new = os.path.join(out[0], ending)
+        new = os.path.join(out[0], ending, ext)
         decode_opts['out_dir'] = new
     
     out_dir = decode_opts['out_dir']
     o_path = os.path.join(out_dir, 'cm')
     os.makedirs(o_path, exist_ok=True)
 
+    logging.info(f"\n\nSAVING: trained: {cond1}, tested: {cond2}, using: {elecs} results, ACC: {np.mean(accs_all):.4f}")
+    if decode_opts.get('postfix'):
+        fname = f"{cond1}-{cond2}-{elecs}-{decode_opts['postfix']}-cm.pkl"
+    else:
+        fname = f"{cond1}-{cond2}-{elecs}-cm.pkl"
+    logging.info(f"Saving results to {os.path.join(o_path, fname)}")
+    with open(os.path.join(o_path, fname), "wb") as f:
+        pickle.dump(results, f)
 
