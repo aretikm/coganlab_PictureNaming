@@ -27,6 +27,7 @@ def parse_args():
     parser = argparse.ArgumentParser(description="Cross-modality Decoding pipeline for PictureNaming")
     parser.add_argument('--algo', type=str, help='decoding algorithm to use as str (options: PCA_LDA, TDCA_SVM)', default='PCA_LDA')
     parser.add_argument('--job_idx', type=int, help='Index into condition/electrode combos', default=0)
+    parser.add_argument('--mode', type=str, help='Perform spatiotemporal or sliding window decoding (options: spatiotemporal, sliding_window)', default='spatiotemporal')
     parser.add_argument('--cca', type=str, help='Whether to use CCA before decoding, and over which dimension (options: channels, trials, none)', default='none')
     parser.add_argument('--shuffle', action='store_true', help='Shuffle the labels before decoding to get empirical chance level')
     parser.add_argument('--randomize', action='store_true', help='Randomize the data before decoding to get empirical chance level')
@@ -52,11 +53,12 @@ from itertools import product
 
 def run_decoding(decode_opts):
     algo = decode_opts['config']['algo']
+    mode = decode_opts['config']['mode']
     cond1 = decode_opts['cond1']
     cond2 = decode_opts['cond2']
     elecs = decode_opts['elecs']
 
-    decode_opts['out_dir'] = os.path.join(decode_opts['config']['root'], "derivatives", "decoding", 'cross_modality', algo)
+    decode_opts['out_dir'] = os.path.join(decode_opts['config']['root'], "derivatives", "decoding", 'cross_modality', algo, mode)
     logging.info(f"Running decoding trained on {cond1}, tested on {cond2}, electrodes: {elecs}")
 
     logging.info(f"Decoding options: {decode_opts}")
@@ -73,7 +75,12 @@ def run_decoding(decode_opts):
         run_cross_decoding_tuning(model, param_grid, data, sig_idx, decode_opts)
     elif decode_opts['cca']:
         model = make_model(algo)
-        run_cross_decoding_CCA(model, data, sig_idx, decode_opts)
+        if mode == 'spatiotemporal':
+            run_cross_decoding_CCA(model, data, sig_idx, decode_opts)
+        elif mode == 'sliding_window':
+            run_cross_decoding_CCA_sliding_win(model, data, sig_idx, decode_opts)
+        else:
+            logging.error(f"ERROR: {mode} not found")
     else:
         model = make_model(algo)
         run_cross_decoding_base(model, data, sig_idx, decode_opts)
@@ -140,6 +147,7 @@ if __name__ == '__main__':
         'root': root,
         'algo': algo,
         'job_idx': args.job_idx,
+        'mode': args.mode,
         'debug': debug,
         'shuffle': args.shuffle,
         'randomize': args.randomize,

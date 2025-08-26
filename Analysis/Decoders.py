@@ -727,7 +727,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
         # using already reshaped data to limit memory usage
         
         dim = decode_opts.get('cca_dim')
-        x1_train, x2_train, x1_test, x2_test = apply_cca(train_idx, test_idx, dim, n_components)
+        x1_train, x2_train, x1_test, x2_test = apply_cca(X1, X2, train_idx, test_idx, dim, n_components)
 
         y1_train = y1[train_idx]
         y2_test = y2[test_idx]
@@ -804,13 +804,14 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
         pickle.dump(results, f)
 
 
-def run_cross_decoding_CCA_sliding_win(model, data, sig_idx, decode_opts, n_folds=10, nIter=1):
+def run_cross_decoding_CCA_sliding_win(model, data, sig_idx, decode_opts, n_folds=10, window_size=10, step_size=1, n_jobs=1):
     from sklearn.metrics import balanced_accuracy_score
     from sklearn.model_selection import StratifiedKFold
     from decode_helpers import preprocess_conds
     from joblib import Parallel, delayed
     
     np.random.seed(1)
+    params=[]
 
     cv = StratifiedKFold(n_splits=n_folds, shuffle=True) # , random_state=1)
     cond1 = decode_opts['cond1']
@@ -827,4 +828,92 @@ def run_cross_decoding_CCA_sliding_win(model, data, sig_idx, decode_opts, n_fold
     # saving memory:
     X1 = X1.astype(np.float32)
     X2 = X2.astype(np.float32)
+
+    def run_fold(train_idx, test_idx, n_components=10):
+        dim = decode_opts.get('cca_dim')
+        n_trials, n_chans, n_times = X1.shape
+        windows = range(0, n_times - window_size + 1, step_size)
+
+        y1_train = y1[train_idx]
+        y2_test  = y2[test_idx]
+
+        # Optionally shuffle
+        if decode_opts.get('shuffle'):
+            orig = y1_train.copy()
+            np.random.shuffle(y1_train)
+            logging.info(f"Shuffling labels, same? {np.array_equal(orig, y1_train)}")
+
+        y_pred_all_win = []
+        y_true_all_win = []
+        accs_all_win   = []
+
+        for start in windows:
+            end = start + window_size
+
+            # Slice window
+            X1_win = X1[:, :, start:end]
+            X2_win = X2[:, :, start:end]
+
+            # Apply CCA
+            x1_train, x2_train, x1_test, x2_test = apply_cca(
+                X1_win, X2_win, train_idx, test_idx, dim, n_components
+            )
+
+            # Train + predict
+            model.fit(x1_train, y1_train)
+            y_pred = model.predict(x2_test)
+
+            acc = balanced_accuracy_score(y2_test, y_pred)
+
+            # Store results for this window
+            y_pred_all_win.append(y_pred)
+            y_true_all_win.append(y2_test)
+            accs_all_win.append(acc)
+
+        return y_pred_all_win, y_true_all_win, accs_all_win
+
+    splits = list(cv.split(X1, y1))
+
+    results = Parallel(n_jobs=n_jobs, backend='threading')(
+        delayed(run_fold)(train_idx, test_idx)
+        for train_idx, test_idx in splits
+    )
+
+    
+    y_pred_all = []
+    y_true_all = []
+    accs_all = []
+
+    for y_pred_win, y_true_win, accs_win in results:
+        y_pred_all.append(y_pred_win)
+        y_true_all.append(y_true_win)
+        accs_all.append(accs_win)
+
+    logging.info(f"Mean Accuracy across folds/windows: {accs_all.mean():.4f}")
+
+    n_trials, n_chans, n_times = X1.shape
+
+    results = {
+        'train': cond1,
+        'test': cond2,
+        'elecs': elecs,
+        'y_pred_all': y_pred_all,   # [iterations][folds][windows]
+        'y_true_all': y_true_all,
+        'accs_all': accs_all,       # [iterations] mean across folds×windows
+        'params': params,
+        'cats': cats,
+        'decode_opts': decode_opts,
+        'windows': list(range(0, n_times-window_size+1, step_size))
+    }
+
+    if 'CCA' not in decode_opts['out_dir']:
+        out = os.path.split(decode_opts['out_dir'])
+        ending = 'CCA_' + out[-1]
+        new = os.path.join(out[0], ending)
+        decode_opts['out_dir'] = new
+    
+    out_dir = decode_opts['out_dir']
+    o_path = os.path.join(out_dir, 'cm')
+    os.makedirs(o_path, exist_ok=True)
+
 
