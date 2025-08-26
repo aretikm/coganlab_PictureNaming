@@ -110,16 +110,16 @@ def decoding_wrapper(config_opts):
                 }
     if config_opts['shuffle']:
         decode_opts['shuffle'] = True
-        postfix += 'shuff'
+        postfix += 'shuff_'
     
     if config_opts['randomize']:
         decode_opts['randomize'] = True
-        postfix += 'rand'
+        postfix += 'rand_'
     
     if config_opts['cca'] != 'none':
         decode_opts['cca'] = True
         decode_opts['cca_dim'] = config_opts['cca']
-        postfix += f'_cca_{config_opts["cca"]}'
+        postfix += f'cca_{config_opts["cca"]}'
     
     decode_opts['postfix'] = postfix if postfix != '' else None
 
