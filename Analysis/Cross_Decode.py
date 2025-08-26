@@ -93,6 +93,8 @@ def decoding_wrapper(config_opts):
     else:
         flatten=True
 
+    postfix = ''
+
     decode_opts = {
                 'config': config_opts,  
                 'augment':False,#{'steps': 1, 'reps': 1},
@@ -101,16 +103,18 @@ def decoding_wrapper(config_opts):
                 }
     if config_opts['shuffle']:
         decode_opts['shuffle'] = True
-        decode_opts['postfix'] = 'shuff'
+        postfix += 'shuff'
     
     if config_opts['randomize']:
         decode_opts['randomize'] = True
-        decode_opts['postfix'] = 'rand'
+        postfix += 'rand'
     
     if config_opts['cca'] != 'none':
         decode_opts['cca'] = True
         decode_opts['cca_dim'] = config_opts['cca']
-        decode_opts['postfix'] = f'cca_{config_opts["cca"]}'
+        postfix += f'_cca_{config_opts["cca"]}'
+    
+    decode_opts['postfix'] = postfix if postfix != '' else None
 
     combos = get_tuples_cross()
     logging.info(f"Running decoding for {len(combos)} combinations of conditions and electrodes")

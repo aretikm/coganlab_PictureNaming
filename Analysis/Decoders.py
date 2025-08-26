@@ -658,9 +658,9 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
             X1_test_flat = rearrange(X1_test, 'o c t -> (o t) c')
             X2_train_flat = rearrange(X2_train, 'o c t -> (o t) c')
             X2_test_flat = rearrange(X2_test, 'o c t -> (o t) c')
-            logging.info(f"\X1_train_flat shape: {X1_train_flat.shape}\n\X1_test_flat shape: {X1_test_flat.shape}\n\X2_train_flat shape: {X2_train_flat.shape}\n\X2_test_flat shape: {X2_test_flat.shape}")
+            logging.info(f"\tX1_train_flat shape: {X1_train_flat.shape}\n\tX1_test_flat shape: {X1_test_flat.shape}\n\tX2_train_flat shape: {X2_train_flat.shape}\n\tX2_test_flat shape: {X2_test_flat.shape}")
 
-            logging.info("\Fitting CCA on (observations x time) x channels data to reduce channel dimension to channel latent space...")
+            logging.info("\tFitting CCA on (observations x time) x channels data to reduce channel dimension to channel latent space...")
             cca = CCA(n_components=n_components)
             cca.fit(X1_train_flat, X2_train_flat)
     
@@ -690,7 +690,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
             X1_test_flat = rearrange(X1_test, 'o c t -> o (c t)')
             X2_train_flat = rearrange(X2_train, 'o c t -> o (c t)')
             X2_test_flat = rearrange(X2_test, 'o c t -> o (c t)')
-            logging.info(f"\X1_train_flat shape: {X1_train_flat.shape}\n\X1_test_flat shape: {X1_test_flat.shape}\n\X2_train_flat shape: {X2_train_flat.shape}\n\X2_test_flat shape: {X2_test_flat.shape}")
+            logging.info(f"\tX1_train_flat shape: {X1_train_flat.shape}\n\tX1_test_flat shape: {X1_test_flat.shape}\n\tX2_train_flat shape: {X2_train_flat.shape}\n\tX2_test_flat shape: {X2_test_flat.shape}")
 
             logging.info("\nRunning CCA on observations x (channels x time) data to reduce trial dimension to trial latent space...")
             cca = CCA(n_components=n_components)
@@ -714,7 +714,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
         # Prepare data
         # using already reshaped data to limit memory usage
         
-        dim = decode_opts.get('CCA_dim', 'channels')
+        dim = decode_opts.get('cca_dim')
         x1_train, x2_train, x1_test, x2_test = apply_cca(train_idx, test_idx, dim, n_components)
 
         y1_train = y1[train_idx]
