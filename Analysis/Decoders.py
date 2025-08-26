@@ -707,7 +707,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
     elecs = decode_opts['elecs']
     X1, y1, X2, y2, cats = preprocess_conds(data, sig_idx, decode_opts)
 
-    if decode_opts['randomize']:
+    if decode_opts.get('randomize'):
         x2_orig = X2.copy()
         X2 = np.random.randn(*X2.shape)
         logging.info(f"Shuffling training DATA, using random arbitrary values Confirm that they are different (should be False): {np.array_equal(x2_orig, X2)}")
@@ -735,7 +735,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
         orig = y1_train.copy()
         if decode_opts.get('shuffle'):
             np.random.shuffle(y1_train)
-            logging.info(f"Shuffling training labels for CCA fold, Confirm that they are different (should be False): {np.array_equal(orig, y_1_train)}")
+            logging.info(f"Shuffling training labels for CCA fold, Confirm that they are different (should be False): {np.array_equal(orig, y1_train)}")
 
         # model
         model.fit(x1_train, y1_train)
@@ -802,3 +802,29 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
     logging.info(f"Saving results to {os.path.join(o_path, fname)}")
     with open(os.path.join(o_path, fname), "wb") as f:
         pickle.dump(results, f)
+
+
+def run_cross_decoding_CCA_sliding_win(model, data, sig_idx, decode_opts, n_folds=10, nIter=1):
+    from sklearn.metrics import balanced_accuracy_score
+    from sklearn.model_selection import StratifiedKFold
+    from decode_helpers import preprocess_conds
+    from joblib import Parallel, delayed
+    
+    np.random.seed(1)
+
+    cv = StratifiedKFold(n_splits=n_folds, shuffle=True) # , random_state=1)
+    cond1 = decode_opts['cond1']
+    cond2 = decode_opts['cond2']
+    elecs = decode_opts['elecs']
+    X1, y1, X2, y2, cats = preprocess_conds(data, sig_idx, decode_opts)
+
+    if decode_opts['randomize']:
+        x2_orig = X2.copy()
+        X2 = np.random.randn(*X2.shape)
+        logging.info(f"Shuffling training DATA, using random arbitrary values Confirm that they are different (should be False): {np.array_equal(x2_orig, X2)}")
+        del x2_orig
+
+    # saving memory:
+    X1 = X1.astype(np.float32)
+    X2 = X2.astype(np.float32)
+
