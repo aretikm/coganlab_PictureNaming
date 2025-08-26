@@ -80,7 +80,7 @@ def run_decoding(decode_opts):
         elif mode == 'sliding_window':
             run_cross_decoding_CCA_sliding_win(model, data, sig_idx, decode_opts)
         else:
-            logging.error(f"ERROR: {mode} not found")
+            logging.error(f"ERROR: {mode} mode not found with CCA")
     else:
         model = make_model(algo)
         run_cross_decoding_base(model, data, sig_idx, decode_opts)
