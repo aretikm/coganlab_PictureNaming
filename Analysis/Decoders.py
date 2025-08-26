@@ -612,13 +612,93 @@ def make_model(algo):
     return model
 
 
+def apply_cca(X1, X2, train_idx, test_idx, dim, n_components):
+        '''Apply CCA to reduce either channels or trials dimension.
+
+        Args
+            X1 : np.ndarray
+                First dataset of shape (n_trials, n_channels, n_times). Can be sliding windowed data or full epoch
+            X2 : np.ndarray
+                Second dataset of shape (n_trials, n_channels, n_times). Must match X1 shape.
+            train_idx : list or np.ndarray
+                Indices for training samples.
+            test_idx : list or np.ndarray
+                Indices for testing samples.
+            dim : str
+                Dimension to reduce: 'channels' or 'trials'.
+            n_components : int
+                Number of CCA components to keep.
+        
+        Returns
+            X1_train_final : np.ndarray
+                Transformed training data from X1.
+            X2_train_final : np.ndarray
+                Transformed training data from X2.
+            X1_test_final : np.ndarray
+                Transformed testing data from X1.
+            X2_test_final : np.ndarray
+                Transformed testing data from X2.
+        
+        '''
+        from einops import rearrange
+        from sklearn.cross_decomposition import CCA
+        logging.info("\noriginal shapes\n\tX_1: {}\n\tX_2: {}".format(X1.shape, X2.shape))
+        n_trials, n_chans, n_times = X1.shape
+        logging.info(f"\n\tn_trials: {n_trials}\n\tn_channels: {n_chans}\n\tn_timepoints: {n_times}")
+
+        logging.info(f"\nSplitting data into train and test sets with {len(train_idx)} training and {len(test_idx)} testing samples...")
+        X1_train, X1_test, X2_train, X2_test = X1[train_idx], X1[test_idx], X2[train_idx], X2[test_idx]
+        logging.info(f"\n\tX_1_train: {X1_train.shape}\n\tX_1_test: {X1_test.shape}\n\tX_2_train: {X2_train.shape}\n\tX_2_test: {X2_test.shape}")
+
+        if dim == 'channels':
+            to_cca = 'o c t -> (o t) c'
+            to_svm = '(o t) c -> o (t c)'
+        elif dim == 'trials':
+            to_cca = 'o c t -> o (t c)'
+
+        # APPLY REARRANGE PATTERN
+        logging.info(f"\nRearranging with pattern: {to_cca}")
+        X1_train_flat = rearrange(X1_train, to_cca)
+        X2_train_flat = rearrange(X2_train, to_cca)
+        X1_test_flat = rearrange(X1_test, to_cca)
+        X2_test_flat = rearrange(X2_test, to_cca)
+        logging.info(f"\nReshaped\n\tX1_train_flat shape: {X1_train_flat.shape}\n\tX1_test_flat shape: {X1_test_flat.shape}\n\tX2_train_flat shape: {X2_train_flat.shape}\n\tX2_test_flat shape: {X2_test_flat.shape}")
+
+
+        # FIT AND TRANSFORM WITH CCA
+        logging.info(f"\nFitting CCA on {X1_train_flat.shape} and {X2_train_flat.shape} data to reduce {dim} dimension to {n_components}...")
+        cca = CCA(n_components=n_components)
+        cca.fit(X1_train_flat, X2_train_flat)
+
+        logging.info(f"CCA fit complete.\nTransforming both training and testing data...")
+        X1_train_cca, X2_train_cca = cca.transform(X1_train_flat, X2_train_flat)
+        X1_test_cca, X2_test_cca = cca.transform(X1_test_flat, X2_test_flat)
+        logging.info(f"\nCCA transformed shapes:\n\tX1_train_cca: {X1_train_cca.shape}\n\tX1_test_cca: {X1_test_cca.shape}\n\tX2_train_cca: {X2_train_cca.shape}\n\tX2_test_cca: {X2_test_cca.shape}")
+
+        # REARRANGE FOR SVM IF NEEDED (needed for channel CCA)
+        if dim == 'channels':
+            logging.info(f"\nRearranging with pattern: {to_svm}")
+            X1_train_final = rearrange(X1_train_cca, to_svm, t=n_times, o=len(train_idx))
+            X1_test_final = rearrange(X1_test_cca, to_svm, t=n_times, o=len(test_idx))
+            X2_train_final = rearrange(X2_train_cca, to_svm, t=n_times, o=len(train_idx))
+            X2_test_final = rearrange(X2_test_cca, to_svm, t=n_times, o=len(test_idx))
+            logging.info(f"\nFinal shapes for decoding:\n\tX1_train_final: {X1_train_final.shape}\n\tX1_test_final: {X1_test_final.shape}\n\tX2_train_final: {X2_train_final.shape}\n\tX2_test_final: {X2_test_final.shape}")
+        else:
+            X1_train_final = X1_train_cca
+            X1_test_final = X1_test_cca
+            X2_train_final = X2_train_cca
+            X2_test_final = X2_test_cca
+        
+        logging.info(f"\nRETURNING FINAL SHAPES:\n\tX1_train_final: {X1_train_final.shape}\n\tX1_test_final: {X1_test_final.shape}\n\tX2_train_final: {X2_train_final.shape}\n\tX2_test_final: {X2_test_final.shape}")
+        return X1_train_final, X2_train_final, X1_test_final, X2_test_final
+
+
 def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=10):
     from sklearn.metrics import balanced_accuracy_score
     from sklearn.model_selection import StratifiedKFold
     from decode_helpers import preprocess_conds
-    from sklearn.cross_decomposition import CCA
     from joblib import Parallel, delayed
-    from einops import rearrange
+    
     np.random.seed(1)
 
     cv = StratifiedKFold(n_splits=n_folds, shuffle=True) # , random_state=1)
@@ -641,74 +721,6 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
     y_true_all = []
     params = []
     accs_all = np.zeros(nIter)
-
-    def apply_cca(train_idx, test_idx, dim, n_components):
-        logging.info("original shapes\n\tX_1: {}\n\tX_2: {}".format(X1.shape, X2.shape))
-        n_trials, n_chans, n_times = X1.shape
-        logging.info(f"\tn_trials: {n_trials}\n\tn_channels: {n_chans}\n\tn_timepoints: {n_times}")
-
-        logging.info(f"\nSplitting data into train and test sets with {len(train_idx)} training and {len(test_idx)} testing samples...")
-        X1_train, X1_test, X2_train, X2_test = X1[train_idx], X1[test_idx], X2[train_idx], X2[test_idx]
-        logging.info(f"\tX_1_train: {X1_train.shape}\n\tX_1_test: {X1_test.shape}\n\tX_2_train: {X2_train.shape}\n\tX_2_test: {X2_test.shape}")
-
-        if dim == 'channels':
-            logging.info("Using CCA to reduce channel dimension...")
-            logging.info("\nReshaping data from observations x channels x time -> (observations x time) x channels ")
-            X1_train_flat = rearrange(X1_train, 'o c t -> (o t) c')
-            X1_test_flat = rearrange(X1_test, 'o c t -> (o t) c')
-            X2_train_flat = rearrange(X2_train, 'o c t -> (o t) c')
-            X2_test_flat = rearrange(X2_test, 'o c t -> (o t) c')
-            logging.info(f"\tX1_train_flat shape: {X1_train_flat.shape}\n\tX1_test_flat shape: {X1_test_flat.shape}\n\tX2_train_flat shape: {X2_train_flat.shape}\n\tX2_test_flat shape: {X2_test_flat.shape}")
-
-            logging.info("\tFitting CCA on (observations x time) x channels data to reduce channel dimension to channel latent space...")
-            cca = CCA(n_components=n_components)
-            cca.fit(X1_train_flat, X2_train_flat)
-    
-            logging.info(f"CCA fit complete.\nTransforming both training and testing data...")
-            X1_train_cca, X2_train_cca = cca.transform(X1_train_flat, X2_train_flat)
-            X1_test_cca, X2_test_cca = cca.transform(X1_test_flat, X2_test_flat)
-            logging.info(f"CCA transformed shapes:\n\tX1_train_cca: {X1_train_cca.shape}\n\tX1_test_cca: {X1_test_cca.shape}\n\tX2_train_cca: {X2_train_cca.shape}\n\tX2_test_cca: {X2_test_cca.shape}")
-
-            logging.info("\nReshaping back to observations x channel (latent space) x time...")
-            X1_train_cca = rearrange(X1_train_cca, '(o t) c -> o c t', t=n_times, o=len(train_idx))
-            X1_test_cca = rearrange(X1_test_cca, '(o t) c -> o c t', t=n_times, o=len(test_idx))
-            X2_train_cca = rearrange(X2_train_cca, '(o t) c -> o c t', t=n_times, o=len(train_idx))
-            X2_test_cca = rearrange(X2_test_cca, '(o t) c -> o c t', t=n_times, o=len(test_idx))
-            logging.info(f"CCA final shapes:\n\tX1_train_cca: {X1_train_cca.shape}\n\tX1_test_cca: {X1_test_cca.shape}\n\tX2_train_cca: {X2_train_cca.shape}\n\tX2_test_cca: {X2_test_cca.shape}")
-
-            logging.info("\nReshaping data from observations x components x time -> (observations) x (components x time) for decoding...")
-            X1_train_final = rearrange(X1_train_cca, 'o c t -> o (c t)')
-            X1_test_final = rearrange(X1_test_cca, 'o c t -> o (c t)')
-            X2_train_final = rearrange(X2_train_cca, 'o c t -> o (c t)')
-            X2_test_final = rearrange(X2_test_cca, 'o c t -> o (c t)')
-            
-        
-        elif dim == 'trials':
-            logging.info("Using CCA to reduce trial dimension...")
-            logging.info("\nReshaping data from observations x channels x time -> observations x (channels x time) ")
-            X1_train_flat = rearrange(X1_train, 'o c t -> o (c t)')
-            X1_test_flat = rearrange(X1_test, 'o c t -> o (c t)')
-            X2_train_flat = rearrange(X2_train, 'o c t -> o (c t)')
-            X2_test_flat = rearrange(X2_test, 'o c t -> o (c t)')
-            logging.info(f"\tX1_train_flat shape: {X1_train_flat.shape}\n\tX1_test_flat shape: {X1_test_flat.shape}\n\tX2_train_flat shape: {X2_train_flat.shape}\n\tX2_test_flat shape: {X2_test_flat.shape}")
-
-            logging.info("\nRunning CCA on observations x (channels x time) data to reduce trial dimension to trial latent space...")
-            cca = CCA(n_components=n_components)
-            cca.fit(X1_train_flat, X2_train_flat)
-            logging.info(f"CCA fit complete.\nTransforming both training and testing data...")
-            X1_train_cca, X2_train_cca = cca.transform(X1_train_flat, X2_train_flat)
-            X1_test_cca, X2_test_cca = cca.transform(X1_test_flat, X2_test_flat)
-            logging.info(f"CCA transformed shapes:\n\tX1_train_cca: {X1_train_cca.shape}\n\tX1_test_cca: {X1_test_cca.shape}\n\tX2_train_cca: {X2_train_cca.shape}\n\tX2_test_cca: {X2_test_cca.shape}")
-
-            logging.info("\nPassing directly to final data...")
-            X1_train_final = X1_train_cca
-            X1_test_final = X1_test_cca
-            X2_train_final = X2_train_cca
-            X2_test_final = X2_test_cca
-        
-        logging.info(f"\tX1_train_final shape: {X1_train_final.shape}\n\tX1_test_final shape: {X1_test_final.shape}\n\tX2_train_final shape: {X2_train_final.shape}\n\tX2_test_final shape: {X2_test_final.shape}")
-        return X1_train_final, X2_train_final, X1_test_final, X2_test_final
-        
 
     def run_fold(train_idx, test_idx, n_components=10):
         # Prepare data
