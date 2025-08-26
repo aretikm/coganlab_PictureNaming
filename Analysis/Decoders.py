@@ -820,7 +820,7 @@ def run_cross_decoding_CCA_sliding_win(model, data, sig_idx, decode_opts, n_fold
     elecs = decode_opts['elecs']
     X1, y1, X2, y2, cats = preprocess_conds(data, sig_idx, decode_opts)
 
-    if decode_opts['randomize']:
+    if decode_opts.get('randomize'):
         x2_orig = X2.copy()
         X2 = np.random.randn(*X2.shape)
         logging.info(f"Shuffling training DATA, using random arbitrary values Confirm that they are different (should be False): {np.array_equal(x2_orig, X2)}")
