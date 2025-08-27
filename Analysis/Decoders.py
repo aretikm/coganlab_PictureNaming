@@ -823,7 +823,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
         pickle.dump(results, f)
 
 
-def run_cross_decoding_CCA_sliding_win(model, data, sig_idx, decode_opts, n_folds=10, window_size=10, step_size=1, n_jobs=5):
+def run_cross_decoding_CCA_sliding_win(model, data, sig_idx, decode_opts, n_folds=10, window_size=10, step_size=1, n_jobs=-1):
     from sklearn.metrics import balanced_accuracy_score
     from sklearn.model_selection import StratifiedKFold
     from decode_helpers import preprocess_conds
