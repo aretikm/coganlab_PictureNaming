@@ -877,10 +877,11 @@ def run_cross_decoding_CCA_sliding_win(model, data, sig_idx, decode_opts, n_fold
             x1_train, x2_train, x1_test, x2_test = apply_cca(
                 X1_win, X2_win, train_idx, test_idx, dim, n_components
             )
-
+            
+            clf = make_model(decode_opts['config']['algo'])
             # Train + predict
-            model.fit(x1_train, y1_train)
-            y_pred = model.predict(x2_test)
+            clf.fit(x1_train, y1_train)
+            y_pred = clf.predict(x2_test)
 
             acc = balanced_accuracy_score(y2_test, y_pred)
 
