@@ -642,7 +642,7 @@ def apply_cca(X1, X2, train_idx, test_idx, dim, n_components):
         '''
         from einops import rearrange
         from sklearn.cross_decomposition import CCA
-        logging.info("\noriginal shapes\n\tX_1: {}\n\tX_2: {}".format(X1.shape, X2.shape))
+        print("\noriginal shapes\n\tX_1: {}\n\tX_2: {}".format(X1.shape, X2.shape))
         n_trials, n_chans, n_times = X1.shape
         print(f"\n\tn_trials: {n_trials}\n\tn_channels: {n_chans}\n\tn_timepoints: {n_times}")
 
@@ -689,7 +689,7 @@ def apply_cca(X1, X2, train_idx, test_idx, dim, n_components):
             X2_train_final = X2_train_cca
             X2_test_final = X2_test_cca
         
-        logging.info(f"\nRETURNING FINAL SHAPES:\n\tX1_train_final: {X1_train_final.shape}\n\tX1_test_final: {X1_test_final.shape}\n\tX2_train_final: {X2_train_final.shape}\n\tX2_test_final: {X2_test_final.shape}")
+        print(f"\nRETURNING FINAL SHAPES:\n\tX1_train_final: {X1_train_final.shape}\n\tX1_test_final: {X1_test_final.shape}\n\tX2_train_final: {X2_train_final.shape}\n\tX2_test_final: {X2_test_final.shape}")
         return X1_train_final, X2_train_final, X1_test_final, X2_test_final
 
 
