@@ -644,11 +644,11 @@ def apply_cca(X1, X2, train_idx, test_idx, dim, n_components):
         from sklearn.cross_decomposition import CCA
         logging.info("\noriginal shapes\n\tX_1: {}\n\tX_2: {}".format(X1.shape, X2.shape))
         n_trials, n_chans, n_times = X1.shape
-        logging.info(f"\n\tn_trials: {n_trials}\n\tn_channels: {n_chans}\n\tn_timepoints: {n_times}")
+        print(f"\n\tn_trials: {n_trials}\n\tn_channels: {n_chans}\n\tn_timepoints: {n_times}")
 
-        logging.info(f"\nSplitting data into train and test sets with {len(train_idx)} training and {len(test_idx)} testing samples...")
+        print(f"\nSplitting data into train and test sets with {len(train_idx)} training and {len(test_idx)} testing samples...")
         X1_train, X1_test, X2_train, X2_test = X1[train_idx], X1[test_idx], X2[train_idx], X2[test_idx]
-        logging.info(f"\n\tX_1_train: {X1_train.shape}\n\tX_1_test: {X1_test.shape}\n\tX_2_train: {X2_train.shape}\n\tX_2_test: {X2_test.shape}")
+        print(f"\n\tX_1_train: {X1_train.shape}\n\tX_1_test: {X1_test.shape}\n\tX_2_train: {X2_train.shape}\n\tX_2_test: {X2_test.shape}")
 
         if dim == 'channels':
             to_cca = 'o c t -> (o t) c'
@@ -657,12 +657,12 @@ def apply_cca(X1, X2, train_idx, test_idx, dim, n_components):
             to_cca = 'o c t -> o (t c)'
 
         # APPLY REARRANGE PATTERN
-        logging.info(f"\nRearranging with pattern: {to_cca}")
+        print(f"\nRearranging with pattern: {to_cca}")
         X1_train_flat = rearrange(X1_train, to_cca)
         X2_train_flat = rearrange(X2_train, to_cca)
         X1_test_flat = rearrange(X1_test, to_cca)
         X2_test_flat = rearrange(X2_test, to_cca)
-        logging.info(f"\nReshaped\n\tX1_train_flat shape: {X1_train_flat.shape}\n\tX1_test_flat shape: {X1_test_flat.shape}\n\tX2_train_flat shape: {X2_train_flat.shape}\n\tX2_test_flat shape: {X2_test_flat.shape}")
+        print(f"\nReshaped\n\tX1_train_flat shape: {X1_train_flat.shape}\n\tX1_test_flat shape: {X1_test_flat.shape}\n\tX2_train_flat shape: {X2_train_flat.shape}\n\tX2_test_flat shape: {X2_test_flat.shape}")
 
 
         # FIT AND TRANSFORM WITH CCA
@@ -670,19 +670,19 @@ def apply_cca(X1, X2, train_idx, test_idx, dim, n_components):
         cca = CCA(n_components=n_components)
         cca.fit(X1_train_flat, X2_train_flat)
 
-        logging.info(f"CCA fit complete.\nTransforming both training and testing data...")
+        print(f"CCA fit complete.\nTransforming both training and testing data...")
         X1_train_cca, X2_train_cca = cca.transform(X1_train_flat, X2_train_flat)
         X1_test_cca, X2_test_cca = cca.transform(X1_test_flat, X2_test_flat)
-        logging.info(f"\nCCA transformed shapes:\n\tX1_train_cca: {X1_train_cca.shape}\n\tX1_test_cca: {X1_test_cca.shape}\n\tX2_train_cca: {X2_train_cca.shape}\n\tX2_test_cca: {X2_test_cca.shape}")
+        print(f"\nCCA transformed shapes:\n\tX1_train_cca: {X1_train_cca.shape}\n\tX1_test_cca: {X1_test_cca.shape}\n\tX2_train_cca: {X2_train_cca.shape}\n\tX2_test_cca: {X2_test_cca.shape}")
 
         # REARRANGE FOR SVM IF NEEDED (needed for channel CCA)
         if dim == 'channels':
-            logging.info(f"\nRearranging with pattern: {to_svm}")
+            print(f"\nRearranging with pattern: {to_svm}")
             X1_train_final = rearrange(X1_train_cca, to_svm, t=n_times, o=len(train_idx))
             X1_test_final = rearrange(X1_test_cca, to_svm, t=n_times, o=len(test_idx))
             X2_train_final = rearrange(X2_train_cca, to_svm, t=n_times, o=len(train_idx))
             X2_test_final = rearrange(X2_test_cca, to_svm, t=n_times, o=len(test_idx))
-            logging.info(f"\nFinal shapes for decoding:\n\tX1_train_final: {X1_train_final.shape}\n\tX1_test_final: {X1_test_final.shape}\n\tX2_train_final: {X2_train_final.shape}\n\tX2_test_final: {X2_test_final.shape}")
+            print(f"\nFinal shapes for decoding:\n\tX1_train_final: {X1_train_final.shape}\n\tX1_test_final: {X1_test_final.shape}\n\tX2_train_final: {X2_train_final.shape}\n\tX2_test_final: {X2_test_final.shape}")
         else:
             X1_train_final = X1_train_cca
             X1_test_final = X1_test_cca
@@ -823,7 +823,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
         pickle.dump(results, f)
 
 
-def run_cross_decoding_CCA_sliding_win(model, data, sig_idx, decode_opts, n_folds=10, window_size=10, step_size=1, n_jobs=-1):
+def run_cross_decoding_CCA_sliding_win(data, sig_idx, decode_opts, n_folds=10, window_size=10, step_size=1, n_jobs=-1):
     from sklearn.metrics import balanced_accuracy_score
     from sklearn.model_selection import StratifiedKFold
     from decode_helpers import preprocess_conds
@@ -877,7 +877,7 @@ def run_cross_decoding_CCA_sliding_win(model, data, sig_idx, decode_opts, n_fold
             x1_train, x2_train, x1_test, x2_test = apply_cca(
                 X1_win, X2_win, train_idx, test_idx, dim, n_components
             )
-            
+
             clf = make_model(decode_opts['config']['algo'])
             # Train + predict
             clf.fit(x1_train, y1_train)
@@ -893,6 +893,8 @@ def run_cross_decoding_CCA_sliding_win(model, data, sig_idx, decode_opts, n_fold
         return y_pred_all_win, y_true_all_win, accs_all_win
 
     splits = list(cv.split(X1, y1))
+
+    logging.info(f"Running Folds")
 
     results = Parallel(n_jobs=n_jobs, backend='threading')(
         delayed(run_fold)(train_idx, test_idx)

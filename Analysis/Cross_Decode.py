@@ -74,11 +74,12 @@ def run_decoding(decode_opts):
         model, param_grid = make_model_params(algo)
         run_cross_decoding_tuning(model, param_grid, data, sig_idx, decode_opts)
     elif decode_opts['cca']:
-        model = make_model(algo)
+
         if mode == 'spatiotemporal':
+            model = make_model(algo)
             run_cross_decoding_CCA(model, data, sig_idx, decode_opts)
         elif mode == 'sliding_window':
-            run_cross_decoding_CCA_sliding_win(model, data, sig_idx, decode_opts)
+            run_cross_decoding_CCA_sliding_win(data, sig_idx, decode_opts) # removing passing model in and making new classifier per window to avoid editing svm
         else:
             logging.error(f"ERROR: {mode} mode not found with CCA")
     else:
