@@ -698,8 +698,26 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
     from sklearn.model_selection import StratifiedKFold
     from decode_helpers import preprocess_conds
     from joblib import Parallel, delayed
+
+    skip = True if decode_opts['config']['debug'] else False
+    msg = 'Skipping decoding' if skip else ''
+    print(msg)
     
     np.random.seed(1)
+
+    if skip:
+        if 'CCA' not in decode_opts['out_dir']:
+            oo, ext = os.path.split(decode_opts['out_dir'])
+            out = os.path.split(oo)
+            ending = 'CCA_' + out[-1]
+            new = os.path.join(out[0], ending, ext)
+            decode_opts['out_dir'] = new
+        
+        out_dir = decode_opts['out_dir']
+        o_path = os.path.join(out_dir, 'cm')
+        logging.info(f"Saving to: {o_path}")
+
+        return
 
     cv = StratifiedKFold(n_splits=n_folds, shuffle=True) # , random_state=1)
     cond1 = decode_opts['cond1']
@@ -805,7 +823,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
         pickle.dump(results, f)
 
 
-def run_cross_decoding_CCA_sliding_win(model, data, sig_idx, decode_opts, n_folds=10, window_size=10, step_size=1, n_jobs=1):
+def run_cross_decoding_CCA_sliding_win(model, data, sig_idx, decode_opts, n_folds=10, window_size=10, step_size=1, n_jobs=5):
     from sklearn.metrics import balanced_accuracy_score
     from sklearn.model_selection import StratifiedKFold
     from decode_helpers import preprocess_conds
@@ -879,7 +897,6 @@ def run_cross_decoding_CCA_sliding_win(model, data, sig_idx, decode_opts, n_fold
         delayed(run_fold)(train_idx, test_idx)
         for train_idx, test_idx in splits
     )
-
     
     y_pred_all = []
     y_true_all = []
