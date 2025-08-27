@@ -666,7 +666,7 @@ def apply_cca(X1, X2, train_idx, test_idx, dim, n_components):
 
 
         # FIT AND TRANSFORM WITH CCA
-        logging.info(f"\nFitting CCA on {X1_train_flat.shape} and {X2_train_flat.shape} data to reduce {dim} dimension to {n_components}...")
+        print(f"\nFitting CCA on {X1_train_flat.shape} and {X2_train_flat.shape} data to reduce {dim} dimension to {n_components}...")
         cca = CCA(n_components=n_components)
         cca.fit(X1_train_flat, X2_train_flat)
 
