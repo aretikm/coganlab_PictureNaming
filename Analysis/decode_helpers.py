@@ -77,7 +77,7 @@ def get_times(name, samples=False):
     '''
     if 'stim' in name:
         if samples:
-            tmin=50
+            tmin=0
             tmax=150
         else:
             tmin = 0
