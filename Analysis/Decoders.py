@@ -703,6 +703,26 @@ def apply_cca(X1, X2, train_idx, test_idx, dim, n_components, rearrange_to_svm=T
         return X1_train_final, X2_train_final, X1_test_final, X2_test_final, cca
 
 
+def run_mixup(X, y):
+    '''Use mixup on data AFTER it has been split into training and
+    testing so that it doesn't pollute the testing set
+    '''
+    from ieeg.calc.fast import mixup
+    from ieeg.decoding.decode import classes_from_labels
+
+    cats, labels = classes_from_labels(y)
+    label_cats = np.asarray(list(cats.values()))
+
+    for i in cats:
+        inds = np.where(y == i)[0]
+        if inds.size == 0:
+            continue
+
+        out = X[inds]
+        mixup(out, 0)
+        X[inds] = out
+
+
 def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=10):
     from sklearn.metrics import balanced_accuracy_score
     from sklearn.model_selection import StratifiedKFold

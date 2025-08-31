@@ -1,58 +1,57 @@
 import os
 import numpy as np
-import logging
 from ieeg.calc import stats
 from decode_plotters import *
 from Decode import *
 from einops import rearrange
 from joblib import Parallel, delayed
 from tqdm import tqdm
+import sys
 
+from sys import platform
+if platform == 'linux':
+    directory ='/hpc/home/akm87/scripts/coganlab_PictureNaming'
+elif platform == 'darwin':
+    directory = '/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming'
+else:
+    directory ='C:\\Users\\akm87\\Documents\\github\\coganlab_PictureNaming'
+
+utils = os.path.join(directory, 'Preprocessing', 'utils')
+analysis = os.path.join(directory, 'Analysis')
+sys.path.append(utils)
+sys.path.append(analysis)
+
+from Decoders import *
+from decode_helpers import *
 
 debug = 1
 # layout = get_data("PictureNaming", root=config.LAB_root)
-root = '/Users/areti/Desktop/Box/CoganLab/BIDS-1.3_PictureNaming/BIDS'
+root = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
     
-algo = 'PCA_LDA'
+algo = 'SVM'
 
 # Data paths
-RESULTS_DIR = os.path.join(root, "derivatives", algo, 'sliding_window', 'cm')
-SHUFFLE_DIR = os.path.join(root, 'derivatives', algo, 'shuffle', 'cm')
-SAVE_DIR = os.path.join(root, "derivatives",'decoding', algo, 'stats')
+BASE_DIR = os.path.join(root, "derivatives", "decoding", "cross_modality", 'CCA_' + algo, 'sliding_window')
+SAVE_DIR = os.path.join(BASE_DIR, 'stats')
+CM_DIR = os.path.join(BASE_DIR, 'cm')
+
 os.makedirs(SAVE_DIR, exist_ok=True)
 
-combos, _ = get_tuples_to_decode(percent=True)
+combos = get_tuples_cross()
 
 P_THRESH = 0.05
 N_PERM = 1000
-N_JOBS = 4
-
-
-def setup_logging(debug):
-    logs_dir = os.path.join(os.path.dirname(__file__), "logs")
-    os.makedirs(logs_dir, exist_ok=True)
-    log_path = os.path.join(logs_dir, "decoding.log")
-    lev = logging.DEBUG if debug else logging.INFO
-    # Remove all handlers associated with the root logger object
-    for handler in logging.root.handlers[:]:
-        logging.root.removeHandler(handler)
-
-    file_handler = logging.FileHandler(log_path)
-    file_handler.setLevel(lev)
-    formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
-    file_handler.setFormatter(formatter)
-    logging.getLogger().addHandler(file_handler)
-    logging.getLogger().setLevel(lev)
-setup_logging(debug)
+N_JOBS = -1
 
 # --------------------- Load Accuracy Traces ---------------------
-results = load_results_variance(root, algo, 'sliding_window')
+results = load_results_cca(root, algo, postfix='cca_channels_whole', cm_dir=CM_DIR)
+postfix='cca_channels_whole'
 
 # --------------------- Load Shuffle Traces ---------------------
-shuffled = load_results_variance(root, algo, 'shuffle')
+shuffled = load_results_cca(root, algo, postfix='shuff_cca_channels_whole', cm_dir=CM_DIR)
 
 # --------------------- Define Time Permutation Cluster Test ---------------------
-def run_time_perm(cond, elecs, var):
+def run_time_perm_single(cond, elecs, var):
     fname = f"{cond}-{elecs}-{var}"
     logging.info(f"{fname}")
     cm = results[cond][elecs][var]
@@ -72,13 +71,31 @@ def run_time_perm(cond, elecs, var):
     np.save(os.path.join(SAVE_DIR, fname + '-pval.npy'), p_act)
     logging.info(f'Saved stats for {fname}')
 
+def run_time_perm_whole(train_key, test_key, elec_key):
+    fname = f"{train_key}-{test_key}-{elec_key}-{postfix}"
+
+    logging.info(f"{fname}")
+    cm = np.array(results[elec_key][train_key][test_key]['accs_all'])
+    shuf = np.array(shuffled[elec_key][train_key][test_key]['accs_all'])
+    
+    mask, p_act = stats.time_perm_cluster(
+        cm, shuf, p_thresh=P_THRESH, n_perm=N_PERM, n_jobs=N_JOBS, axis=0
+    )
+
+    print("mask dtype:", mask.dtype, "unique:", np.unique(mask))
+    
+    np.save(os.path.join(SAVE_DIR, fname + '-mask.npy'), mask)
+    np.save(os.path.join(SAVE_DIR, fname + '-pval.npy'), p_act)
+    print(f'Saved stats for {fname}')
+
 # --------------------- Run Time Permutation Cluster Test ---------------------
 
 
 if __name__ == '__main__':
     logging.info("Running time permutation cluster test...")
 
-    for cond, elecs, var in combos:
-        run_time_perm(cond, elecs, var)
+    for train_key, test_key, elec_key in combos:
+        # print(train_key, test_key, elec_key)
+        run_time_perm_whole(train_key, test_key, elec_key)
 
-    logging.info("Permutation testing complete.")
+    print("Permutation testing complete.")

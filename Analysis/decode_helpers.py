@@ -119,6 +119,7 @@ def load_results_cca(root, algo, postfix=None, cm_dir=None):
     ''' Loads dictionaries of results and returns as a dictionary of dictionaries (results)
     '''
     import pickle
+    import numpy as np
     if cm_dir is None:
         cm_dir = os.path.join(root, 'derivatives', 'decoding', "cross_modality", 'CCA_' + algo, 'cm')
     # print(cm_dir)
@@ -147,6 +148,19 @@ def load_results_cca(root, algo, postfix=None, cm_dir=None):
                 cm = pickle.load(f)
 
             results.setdefault(elec_key, {}).setdefault(train_key, {})[test_key] = cm
+        
+        if fname.endswith('.npy'):
+            parts = fname.replace('.npy', '').split('-')
+            # If postfix is specified, require it and len(parts)==5
+            if postfix is not None:
+                if len(parts) == 5 and parts[-2] == postfix and parts[-1] == 'mask':
+                    train_key = parts[0]
+                    test_key = parts[1]
+                    elec_key = parts[2]
+                else:
+                    continue
+            mask = np.load(os.path.join(cm_dir, fname))
+            results.setdefault(elec_key, {}).setdefault(train_key, {})[test_key] = mask
 
     return results
 
