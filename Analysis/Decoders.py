@@ -713,7 +713,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
     from joblib import Parallel, delayed
     from decode_helpers import run_mixup
 
-    skip = True if decode_opts['config']['debug'] else False
+    skip = False if decode_opts['config']['debug'] else False
     msg = 'Skipping decoding' if skip else ''
     print(msg)
     
@@ -850,6 +850,7 @@ def run_cross_decoding_CCA_each_sliding_win(data, sig_idx, decode_opts, n_folds=
     from sklearn.model_selection import StratifiedKFold
     from decode_helpers import preprocess_conds
     from joblib import Parallel, delayed
+    from decode_helpers import run_mixup
     
     np.random.seed(1)
     params=[]
@@ -875,8 +876,15 @@ def run_cross_decoding_CCA_each_sliding_win(data, sig_idx, decode_opts, n_folds=
         n_trials, n_chans, n_times = X1.shape
         windows = range(0, n_times - window_size + 1, step_size)
 
+        # split data
+        X1_train, X1_test, X2_train, X2_test = X1[train_idx], X1[test_idx], X2[train_idx], X2[test_idx]
         y1_train = y1[train_idx]
+        y2_train = y2[train_idx]
         y2_test  = y2[test_idx]
+
+        # run Mixup
+        X1_train = run_mixup(X1_train, y1_train, cats)
+        X2_train = run_mixup(X2_train, y2_train, cats)
 
         # Optionally shuffle
         if decode_opts.get('shuffle'):
@@ -892,12 +900,14 @@ def run_cross_decoding_CCA_each_sliding_win(data, sig_idx, decode_opts, n_folds=
             end = start + window_size
 
             # Slice window
-            X1_win = X1[:, :, start:end]
-            X2_win = X2[:, :, start:end]
+            X1_train_win = X1_train[:, :, start:end]
+            X2_train_win = X2_train[:, :, start:end]
+            X1_test_win = X1_test[:, :, start:end]
+            X2_test_win = X2_test[:, :, start:end]
 
             # Apply CCA
             x1_train, x2_train, x1_test, x2_test = apply_cca(
-                X1_win, X2_win, train_idx, test_idx, dim, n_components
+                X1_train_win, X2_train_win, X1_test_win, X2_test_win, dim, n_components
             )
 
             clf = make_model(decode_opts['config']['algo'])
@@ -974,6 +984,7 @@ def run_cross_decoding_CCA_whole_sliding_win(data, sig_idx, decode_opts, n_folds
     from decode_helpers import preprocess_conds
     from joblib import Parallel, delayed
     from einops import rearrange
+    from decode_helpers import run_mixup
     
     np.random.seed(1)
     params=[]
@@ -994,13 +1005,71 @@ def run_cross_decoding_CCA_whole_sliding_win(data, sig_idx, decode_opts, n_folds
     X1 = X1.astype(np.float32)
     X2 = X2.astype(np.float32)
 
-    def run_fold(train_idx, test_idx, n_components=10):
-        dim = decode_opts.get('cca_dim')
+    def run_fold_trial_dim(train_idx, test_idx, n_components=10):
         n_trials, n_chans, n_times = X1.shape
         windows = range(0, n_times - window_size + 1, step_size)
 
+        # split data
+        X1_train, X1_test, X2_train, X2_test = X1[train_idx], X1[test_idx], X2[train_idx], X2[test_idx]
         y1_train = y1[train_idx]
+        y2_train = y2[train_idx]
         y2_test  = y2[test_idx]
+
+        # run Mixup
+        X1_train = run_mixup(X1_train, y1_train, cats)
+        X2_train = run_mixup(X2_train, y2_train, cats)
+
+        # Optionally shuffle
+        if decode_opts.get('shuffle'):
+            orig = y1_train.copy()
+            np.random.shuffle(y1_train)
+            logging.info(f"Shuffling labels, same? {np.array_equal(orig, y1_train)}")
+
+        y_pred_all_win = []
+        y_true_all_win = []
+        accs_all_win   = []
+
+        for start in windows:
+            end = start + window_size
+
+            # Slice window
+            X1_train_win = X1_train[:, :, start:end]
+            X2_train_win = X2_train[:, :, start:end]
+            X1_test_win = X1_test[:, :, start:end]
+            X2_test_win = X2_test[:, :, start:end]
+
+            # Apply CCA
+            x1_train, x2_train, x1_test, x2_test = apply_cca(
+                X1_train_win, X2_train_win, X1_test_win, X2_test_win, dim, n_components
+            )
+
+            clf = make_model(decode_opts['config']['algo'])
+            # Train + predict
+            clf.fit(x1_train, y1_train)
+            y_pred = clf.predict(x2_test)
+
+            acc = balanced_accuracy_score(y2_test, y_pred)
+
+            # Store results for this window
+            y_pred_all_win.append(y_pred)
+            y_true_all_win.append(y2_test)
+            accs_all_win.append(acc)
+
+        return y_pred_all_win, y_true_all_win, accs_all_win
+
+    def run_fold_channel_dim(train_idx, test_idx, n_components=10):
+        n_trials, n_chans, n_times = X1.shape
+        windows = range(0, n_times - window_size + 1, step_size)
+
+        X1_train, X1_test, X2_train, X2_test = X1[train_idx], X1[test_idx], X2[train_idx], X2[test_idx]
+
+        y1_train = y1[train_idx]
+        y2_train = y2[train_idx]
+        y2_test  = y2[test_idx]
+
+        # run mixup
+        X1_train = run_mixup(X1_train, y1_train, cats)
+        X2_train = run_mixup(X2_train, y2_train, cats)
 
         # Optionally shuffle
         if decode_opts.get('shuffle'):
@@ -1014,7 +1083,7 @@ def run_cross_decoding_CCA_whole_sliding_win(data, sig_idx, decode_opts, n_folds
 
         # Apply CCA
         x1_train, x2_train, x1_test, x2_test, cca = apply_cca(
-            X1, X2, train_idx, test_idx, dim, n_components, rearrange_to_svm=False
+            X1_train, X2_train, X1_test, X2_test, n_components, rearrange_to_svm=False
         )
 
         for start in windows:
@@ -1045,6 +1114,15 @@ def run_cross_decoding_CCA_whole_sliding_win(data, sig_idx, decode_opts, n_folds
     splits = list(cv.split(X1, y1))
 
     logging.info(f"Running Folds")
+
+    dim = decode_opts.get('cca_dim')
+    if dim == 'trials':
+        logging.info("Running trial dim")
+        run_fold = run_fold_trial_dim
+    else:
+        logging.info("Running channel dim")
+        run_fold = run_fold_channel_dim
+
 
     if decode_opts['config']['debug']:
         results = [run_fold(train_idx, test_idx) for train_idx, test_idx in splits]
