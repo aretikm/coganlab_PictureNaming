@@ -79,7 +79,7 @@ def run_decoding(decode_opts):
             model = make_model(algo)
             run_cross_decoding_CCA(model, data, sig_idx, decode_opts)
         elif mode == 'sliding_window':
-            run_cross_decoding_CCA_whole_sliding_win(data, sig_idx, decode_opts) # removing passing model in and making new classifier per window to avoid editing svm
+            run_cross_decoding_CCA_sliding_win(data, sig_idx, decode_opts) # removing passing model in and making new classifier per window to avoid editing svm
         else:
             logging.error(f"ERROR: {mode} mode not found with CCA")
     else:

@@ -845,140 +845,140 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
         pickle.dump(results, f)
 
 
-def run_cross_decoding_CCA_each_sliding_win(data, sig_idx, decode_opts, n_folds=10, window_size=10, step_size=1, n_jobs=-1):
-    from sklearn.metrics import balanced_accuracy_score
-    from sklearn.model_selection import StratifiedKFold
-    from decode_helpers import preprocess_conds
-    from joblib import Parallel, delayed
-    from decode_helpers import run_mixup
+# def run_cross_decoding_CCA_each_sliding_win(data, sig_idx, decode_opts, n_folds=10, window_size=10, step_size=1, n_jobs=-1):
+#     from sklearn.metrics import balanced_accuracy_score
+#     from sklearn.model_selection import StratifiedKFold
+#     from decode_helpers import preprocess_conds
+#     from joblib import Parallel, delayed
+#     from decode_helpers import run_mixup
     
-    np.random.seed(1)
-    params=[]
+#     np.random.seed(1)
+#     params=[]
 
-    cv = StratifiedKFold(n_splits=n_folds, shuffle=True) # , random_state=1)
-    cond1 = decode_opts['cond1']
-    cond2 = decode_opts['cond2']
-    elecs = decode_opts['elecs']
-    X1, y1, X2, y2, cats = preprocess_conds(data, sig_idx, decode_opts)
+#     cv = StratifiedKFold(n_splits=n_folds, shuffle=True) # , random_state=1)
+#     cond1 = decode_opts['cond1']
+#     cond2 = decode_opts['cond2']
+#     elecs = decode_opts['elecs']
+#     X1, y1, X2, y2, cats = preprocess_conds(data, sig_idx, decode_opts)
 
-    if decode_opts.get('randomize'):
-        x2_orig = X2.copy()
-        X2 = np.random.randn(*X2.shape)
-        logging.info(f"Shuffling training DATA, using random arbitrary values Confirm that they are different (should be False): {np.array_equal(x2_orig, X2)}")
-        del x2_orig
+#     if decode_opts.get('randomize'):
+#         x2_orig = X2.copy()
+#         X2 = np.random.randn(*X2.shape)
+#         logging.info(f"Shuffling training DATA, using random arbitrary values Confirm that they are different (should be False): {np.array_equal(x2_orig, X2)}")
+#         del x2_orig
 
-    # saving memory:
-    X1 = X1.astype(np.float32)
-    X2 = X2.astype(np.float32)
+#     # saving memory:
+#     X1 = X1.astype(np.float32)
+#     X2 = X2.astype(np.float32)
 
-    def run_fold(train_idx, test_idx, n_components=10):
-        dim = decode_opts.get('cca_dim')
-        n_trials, n_chans, n_times = X1.shape
-        windows = range(0, n_times - window_size + 1, step_size)
+#     def run_fold(train_idx, test_idx, n_components=10):
+#         dim = decode_opts.get('cca_dim')
+#         n_trials, n_chans, n_times = X1.shape
+#         windows = range(0, n_times - window_size + 1, step_size)
 
-        # split data
-        X1_train, X1_test, X2_train, X2_test = X1[train_idx], X1[test_idx], X2[train_idx], X2[test_idx]
-        y1_train = y1[train_idx]
-        y2_train = y2[train_idx]
-        y2_test  = y2[test_idx]
+#         # split data
+#         X1_train, X1_test, X2_train, X2_test = X1[train_idx], X1[test_idx], X2[train_idx], X2[test_idx]
+#         y1_train = y1[train_idx]
+#         y2_train = y2[train_idx]
+#         y2_test  = y2[test_idx]
 
-        # run Mixup
-        X1_train = run_mixup(X1_train, y1_train, cats)
-        X2_train = run_mixup(X2_train, y2_train, cats)
+#         # run Mixup
+#         X1_train = run_mixup(X1_train, y1_train, cats)
+#         X2_train = run_mixup(X2_train, y2_train, cats)
 
-        # Optionally shuffle
-        if decode_opts.get('shuffle'):
-            orig = y1_train.copy()
-            np.random.shuffle(y1_train)
-            logging.info(f"Shuffling labels, same? {np.array_equal(orig, y1_train)}")
+#         # Optionally shuffle
+#         if decode_opts.get('shuffle'):
+#             orig = y1_train.copy()
+#             np.random.shuffle(y1_train)
+#             logging.info(f"Shuffling labels, same? {np.array_equal(orig, y1_train)}")
 
-        y_pred_all_win = []
-        y_true_all_win = []
-        accs_all_win   = []
+#         y_pred_all_win = []
+#         y_true_all_win = []
+#         accs_all_win   = []
 
-        for start in windows:
-            end = start + window_size
+#         for start in windows:
+#             end = start + window_size
 
-            # Slice window
-            X1_train_win = X1_train[:, :, start:end]
-            X2_train_win = X2_train[:, :, start:end]
-            X1_test_win = X1_test[:, :, start:end]
-            X2_test_win = X2_test[:, :, start:end]
+#             # Slice window
+#             X1_train_win = X1_train[:, :, start:end]
+#             X2_train_win = X2_train[:, :, start:end]
+#             X1_test_win = X1_test[:, :, start:end]
+#             X2_test_win = X2_test[:, :, start:end]
 
-            # Apply CCA
-            x1_train, x2_train, x1_test, x2_test = apply_cca(
-                X1_train_win, X2_train_win, X1_test_win, X2_test_win, dim, n_components
-            )
+#             # Apply CCA
+#             x1_train, x2_train, x1_test, x2_test = apply_cca(
+#                 X1_train_win, X2_train_win, X1_test_win, X2_test_win, dim, n_components
+#             )
 
-            clf = make_model(decode_opts['config']['algo'])
-            # Train + predict
-            clf.fit(x1_train, y1_train)
-            y_pred = clf.predict(x2_test)
+#             clf = make_model(decode_opts['config']['algo'])
+#             # Train + predict
+#             clf.fit(x1_train, y1_train)
+#             y_pred = clf.predict(x2_test)
 
-            acc = balanced_accuracy_score(y2_test, y_pred)
+#             acc = balanced_accuracy_score(y2_test, y_pred)
 
-            # Store results for this window
-            y_pred_all_win.append(y_pred)
-            y_true_all_win.append(y2_test)
-            accs_all_win.append(acc)
+#             # Store results for this window
+#             y_pred_all_win.append(y_pred)
+#             y_true_all_win.append(y2_test)
+#             accs_all_win.append(acc)
 
-        return y_pred_all_win, y_true_all_win, accs_all_win
+#         return y_pred_all_win, y_true_all_win, accs_all_win
 
-    splits = list(cv.split(X1, y1))
+#     splits = list(cv.split(X1, y1))
 
-    logging.info(f"Running Folds")
+#     logging.info(f"Running Folds")
 
-    results = Parallel(n_jobs=n_jobs, backend='threading')(
-        delayed(run_fold)(train_idx, test_idx)
-        for train_idx, test_idx in splits
-    )
+#     results = Parallel(n_jobs=n_jobs, backend='threading')(
+#         delayed(run_fold)(train_idx, test_idx)
+#         for train_idx, test_idx in splits
+#     )
     
-    y_pred_all = []
-    y_true_all = []
-    accs_all = []
+#     y_pred_all = []
+#     y_true_all = []
+#     accs_all = []
 
-    for y_pred_win, y_true_win, accs_win in results:
-        y_pred_all.append(y_pred_win)
-        y_true_all.append(y_true_win)
-        accs_all.append(accs_win)
+#     for y_pred_win, y_true_win, accs_win in results:
+#         y_pred_all.append(y_pred_win)
+#         y_true_all.append(y_true_win)
+#         accs_all.append(accs_win)
 
-    n_trials, n_chans, n_times = X1.shape
+#     n_trials, n_chans, n_times = X1.shape
 
-    results = {
-        'train': cond1,
-        'test': cond2,
-        'elecs': elecs,
-        'y_pred_all': y_pred_all,   # [folds][windows]
-        'y_true_all': y_true_all,
-        'accs_all': accs_all,       # mean across folds×windows
-        'params': params,
-        'cats': cats,
-        'decode_opts': decode_opts,
-        'windows': list(range(0, n_times-window_size+1, step_size))
-    }
+#     results = {
+#         'train': cond1,
+#         'test': cond2,
+#         'elecs': elecs,
+#         'y_pred_all': y_pred_all,   # [folds][windows]
+#         'y_true_all': y_true_all,
+#         'accs_all': accs_all,       # mean across folds×windows
+#         'params': params,
+#         'cats': cats,
+#         'decode_opts': decode_opts,
+#         'windows': list(range(0, n_times-window_size+1, step_size))
+#     }
 
-    if 'CCA' not in decode_opts['out_dir']:
-        oo, ext = os.path.split(decode_opts['out_dir'])
-        out = os.path.split(oo)
-        ending = 'CCA_' + out[-1]
-        new = os.path.join(out[0], ending, ext)
-        decode_opts['out_dir'] = new
+#     if 'CCA' not in decode_opts['out_dir']:
+#         oo, ext = os.path.split(decode_opts['out_dir'])
+#         out = os.path.split(oo)
+#         ending = 'CCA_' + out[-1]
+#         new = os.path.join(out[0], ending, ext)
+#         decode_opts['out_dir'] = new
     
-    out_dir = decode_opts['out_dir']
-    o_path = os.path.join(out_dir, 'cm')
-    os.makedirs(o_path, exist_ok=True)
+#     out_dir = decode_opts['out_dir']
+#     o_path = os.path.join(out_dir, 'cm')
+#     os.makedirs(o_path, exist_ok=True)
 
-    logging.info(f"\n\nSAVING: trained: {cond1}, tested: {cond2}, using: {elecs} results, ACC: {np.mean(accs_all):.4f}")
-    if decode_opts.get('postfix'):
-        fname = f"{cond1}-{cond2}-{elecs}-{decode_opts['postfix']}-cm.pkl"
-    else:
-        fname = f"{cond1}-{cond2}-{elecs}-cm.pkl"
-    logging.info(f"Saving results to {os.path.join(o_path, fname)}")
-    with open(os.path.join(o_path, fname), "wb") as f:
-        pickle.dump(results, f)
+#     logging.info(f"\n\nSAVING: trained: {cond1}, tested: {cond2}, using: {elecs} results, ACC: {np.mean(accs_all):.4f}")
+#     if decode_opts.get('postfix'):
+#         fname = f"{cond1}-{cond2}-{elecs}-{decode_opts['postfix']}-cm.pkl"
+#     else:
+#         fname = f"{cond1}-{cond2}-{elecs}-cm.pkl"
+#     logging.info(f"Saving results to {os.path.join(o_path, fname)}")
+#     with open(os.path.join(o_path, fname), "wb") as f:
+#         pickle.dump(results, f)
 
 
-def run_cross_decoding_CCA_whole_sliding_win(data, sig_idx, decode_opts, n_folds=10, window_size=10, step_size=1, n_jobs=-1):
+def run_cross_decoding_CCA_sliding_win(data, sig_idx, decode_opts, n_folds=10, window_size=10, step_size=1, n_jobs=-1):
     from sklearn.metrics import balanced_accuracy_score
     from sklearn.model_selection import StratifiedKFold
     from decode_helpers import preprocess_conds
