@@ -762,12 +762,15 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
         # split indices
         X1_train, X1_test, X2_train, X2_test = X1[train_idx], X1[test_idx], X2[train_idx], X2[test_idx]
         y1_train = y1[train_idx]
+        y1_test = y1[test_idx]
         y2_train = y2[train_idx]
         y2_test = y2[test_idx]
         
         # run mixup
         X1_train = run_mixup(X1_train, y1_train, cats)
         X2_train = run_mixup(X2_train, y2_train, cats)
+        X1_test = run_mixup(X1_test, y1_test, cats)
+        X2_test = run_mixup(X2_test, y2_test, cats)
 
         # run cca
         x1_train, x2_train, x1_test, x2_test = apply_cca(X1_train, X2_train, X1_test, X2_test, dim, n_components)
@@ -1012,12 +1015,15 @@ def run_cross_decoding_CCA_sliding_win(data, sig_idx, decode_opts, n_folds=10, w
         # split data
         X1_train, X1_test, X2_train, X2_test = X1[train_idx], X1[test_idx], X2[train_idx], X2[test_idx]
         y1_train = y1[train_idx]
+        y1_test = y1[test_idx]
         y2_train = y2[train_idx]
         y2_test  = y2[test_idx]
 
         # run Mixup
         X1_train = run_mixup(X1_train, y1_train, cats)
         X2_train = run_mixup(X2_train, y2_train, cats)
+        X1_test = run_mixup(X1_test, y1_test, cats)
+        X2_test = run_mixup(X2_test, y2_test, cats)
 
         # Optionally shuffle
         if decode_opts.get('shuffle'):
@@ -1064,12 +1070,15 @@ def run_cross_decoding_CCA_sliding_win(data, sig_idx, decode_opts, n_folds=10, w
         X1_train, X1_test, X2_train, X2_test = X1[train_idx], X1[test_idx], X2[train_idx], X2[test_idx]
 
         y1_train = y1[train_idx]
+        y1_test = y1[test_idx]
         y2_train = y2[train_idx]
         y2_test  = y2[test_idx]
 
         # run mixup
         X1_train = run_mixup(X1_train, y1_train, cats)
         X2_train = run_mixup(X2_train, y2_train, cats)
+        X1_test = run_mixup(X1_test, y1_test, cats)
+        X2_test = run_mixup(X2_test, y2_test, cats)
 
         # Optionally shuffle
         if decode_opts.get('shuffle'):
