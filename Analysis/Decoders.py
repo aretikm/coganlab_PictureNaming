@@ -612,7 +612,7 @@ def make_model(algo):
     return model
 
 
-def apply_cca(X1, X2, train_idx, test_idx, dim, n_components, rearrange_to_svm=True):
+def apply_cca(X1_train, X2_train, X1_test, X2_test, dim, n_components, rearrange_to_svm=True):
         '''Apply CCA to reduce either channels or trials dimension.
 
         Args
@@ -642,12 +642,15 @@ def apply_cca(X1, X2, train_idx, test_idx, dim, n_components, rearrange_to_svm=T
         '''
         from einops import rearrange
         from sklearn.cross_decomposition import CCA
-        print("\noriginal shapes\n\tX_1: {}\n\tX_2: {}".format(X1.shape, X2.shape))
-        n_trials, n_chans, n_times = X1.shape
+        print("\Training shapes\n\tX_1: {}\n\tX_2: {}".format(X1_train.shape, X2_train.shape))
+        n_trials, n_chans, n_times = X1_train.shape
         print(f"\n\tn_trials: {n_trials}\n\tn_channels: {n_chans}\n\tn_timepoints: {n_times}")
 
-        print(f"\nSplitting data into train and test sets with {len(train_idx)} training and {len(test_idx)} testing samples...")
-        X1_train, X1_test, X2_train, X2_test = X1[train_idx], X1[test_idx], X2[train_idx], X2[test_idx]
+        train_idx = n_trials
+        test_idx = X1_test.shape[0]
+
+        # print(f"\nSplitting data into train and test sets with {len(train_idx)} training and {len(test_idx)} testing samples...")
+        # X1_train, X1_test, X2_train, X2_test = X1[train_idx], X1[test_idx], X2[train_idx], X2[test_idx]
         print(f"\n\tX_1_train: {X1_train.shape}\n\tX_1_test: {X1_test.shape}\n\tX_2_train: {X2_train.shape}\n\tX_2_test: {X2_test.shape}")
 
         if dim == 'channels':
@@ -703,31 +706,12 @@ def apply_cca(X1, X2, train_idx, test_idx, dim, n_components, rearrange_to_svm=T
         return X1_train_final, X2_train_final, X1_test_final, X2_test_final, cca
 
 
-def run_mixup(X, y):
-    '''Use mixup on data AFTER it has been split into training and
-    testing so that it doesn't pollute the testing set
-    '''
-    from ieeg.calc.fast import mixup
-    from ieeg.decoding.decode import classes_from_labels
-
-    cats, labels = classes_from_labels(y)
-    label_cats = np.asarray(list(cats.values()))
-
-    for i in cats:
-        inds = np.where(y == i)[0]
-        if inds.size == 0:
-            continue
-
-        out = X[inds]
-        mixup(out, 0)
-        X[inds] = out
-
-
 def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=10):
     from sklearn.metrics import balanced_accuracy_score
     from sklearn.model_selection import StratifiedKFold
     from decode_helpers import preprocess_conds
     from joblib import Parallel, delayed
+    from decode_helpers import run_mixup
 
     skip = True if decode_opts['config']['debug'] else False
     msg = 'Skipping decoding' if skip else ''
@@ -775,13 +759,21 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
         # using already reshaped data to limit memory usage
         
         dim = decode_opts.get('cca_dim')
-        x1_train, x2_train, x1_test, x2_test = apply_cca(X1, X2, train_idx, test_idx, dim, n_components)
-
+        # split indices
+        X1_train, X1_test, X2_train, X2_test = X1[train_idx], X1[test_idx], X2[train_idx], X2[test_idx]
         y1_train = y1[train_idx]
+        y2_train = y2[train_idx]
         y2_test = y2[test_idx]
+        
+        # run mixup
+        X1_train = run_mixup(X1_train, y1_train, cats)
+        X2_train = run_mixup(X2_train, y2_train, cats)
 
-        orig = y1_train.copy()
+        # run cca
+        x1_train, x2_train, x1_test, x2_test = apply_cca(X1_train, X2_train, X1_test, X2_test, dim, n_components)
+
         if decode_opts.get('shuffle'):
+            orig = y1_train.copy()
             np.random.shuffle(y1_train)
             logging.info(f"Shuffling training labels for CCA fold, Confirm that they are different (should be False): {np.array_equal(orig, y1_train)}")
 
