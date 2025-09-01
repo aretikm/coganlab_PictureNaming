@@ -776,7 +776,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
         X1_train, X2_train, X1_test, X2_test, y1_train, y2_test = sample_fold(train_idx, test_idx)
 
         # run cca
-        x1_train, x2_train, x1_test, x2_test = apply_cca(X1_train, X2_train, X1_test, X2_test, dim, n_components)
+        x1_train, x2_train, x1_test, x2_test, cca = apply_cca(X1_train, X2_train, X1_test, X2_test, dim, n_components)
 
         if decode_opts.get('shuffle'):
             orig = y1_train.copy()
@@ -787,7 +787,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
         model.fit(x1_train, y1_train)
         y_pred = model.predict(x2_test)
 
-        return y_pred, y2_test
+        return y_pred, y2_test, cca
     
     # Loop over iterations
     for i in range(nIter):
@@ -804,9 +804,11 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
         # Collect results
         y_pred_all_iter = []
         y_true_all_iter = []
-        for y_pred, y_true in results:
+        cca_all = []
+        for y_pred, y_true, cca in results:
             y_pred_all_iter.extend(y_pred)
             y_true_all_iter.extend(y_true)
+            cca_all.append(cca)
 
         score = balanced_accuracy_score(y_true_all_iter, y_pred_all_iter)
         logging.info(f"Iteration {i+1}, Balanced Accuracy: {score:.4f}")
@@ -826,6 +828,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
         'accs_all': accs_all,
         'params': params,
         'cats': cats,
+        'cca': cca_all,
         'decode_opts': decode_opts
     }
 
@@ -990,7 +993,7 @@ def run_cross_decoding_CCA_sliding_win(data, sig_idx, decode_opts, n_folds=10, w
     from decode_helpers import preprocess_conds
     from joblib import Parallel, delayed
     from einops import rearrange
-    from decode_helpers import run_mixup
+    from decode_helpers import fill_nans
     
     np.random.seed(1)
     params=[]
@@ -1050,7 +1053,7 @@ def run_cross_decoding_CCA_sliding_win(data, sig_idx, decode_opts, n_folds=10, w
             X2_test_win = X2_test[:, :, start:end]
 
             # Apply CCA
-            x1_train, x2_train, x1_test, x2_test = apply_cca(
+            x1_train, x2_train, x1_test, x2_test, cca = apply_cca(
                 X1_train_win, X2_train_win, X1_test_win, X2_test_win, dim, n_components
             )
 
@@ -1066,7 +1069,7 @@ def run_cross_decoding_CCA_sliding_win(data, sig_idx, decode_opts, n_folds=10, w
             y_true_all_win.append(y2_test)
             accs_all_win.append(acc)
 
-        return y_pred_all_win, y_true_all_win, accs_all_win
+        return y_pred_all_win, y_true_all_win, accs_all_win, cca
 
     def run_fold_channel_dim(train_idx, test_idx, n_components=10):
         n_trials, n_chans, n_times = X1.shape
@@ -1155,7 +1158,7 @@ def run_cross_decoding_CCA_sliding_win(data, sig_idx, decode_opts, n_folds=10, w
         'y_pred_all': y_pred_all,   # [folds][windows]
         'y_true_all': y_true_all,
         'accs_all': accs_all,       # mean across folds×windows
-        'cca_all': cca_all,
+        'cca': cca_all,
         'params': params,
         'cats': cats,
         'decode_opts': decode_opts,
