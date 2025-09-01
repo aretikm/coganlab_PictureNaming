@@ -1089,7 +1089,7 @@ def run_cross_decoding_CCA_sliding_win(data, sig_idx, decode_opts, n_folds=10, w
 
         # Apply CCA
         x1_train, x2_train, x1_test, x2_test, cca = apply_cca(
-            X1_train, X2_train, X1_test, X2_test, n_components, rearrange_to_svm=False
+            X1_train, X2_train, X1_test, X2_test, dim, n_components, rearrange_to_svm=False
         )
 
         for start in windows:
