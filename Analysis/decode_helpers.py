@@ -245,21 +245,25 @@ def preprocess_conds(data, sig_idx, decode_opts):
     return cond1_x, cond1_y, cond2_x, cond2_y, cats
 
 
-def run_mixup(X, y, cats):
+def fill_nans(X, y, cats, vers):
     '''Use mixup on data AFTER it has been split into training and
     testing so that it doesn't pollute the testing set
     '''
     from ieeg.calc.fast import mixup
-    from ieeg.decoding.decode import classes_from_labels
     import numpy as np
 
-    for i in cats:
-        inds = np.where(y == i)[0]
-        if inds.size == 0:
-            continue
+    if vers == 'train':
+        for i in cats:
+            inds = np.where(y == i)[0]
+            if inds.size == 0:
+                continue
 
-        out = X[inds]
-        mixup(out, 0)
-        X[inds] = out
-
+            out = X[inds]
+            mixup(out, 0)
+            X[inds] = out
+    elif vers == 'test':
+        is_nan = np.isnan(X)
+        if is_nan.any():
+            X[is_nan] = np.random.normal(0, 1, int(np.sum(is_nan)))
+        
     return X

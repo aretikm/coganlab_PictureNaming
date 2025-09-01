@@ -682,18 +682,18 @@ def apply_cca(X1_train, X2_train, X1_test, X2_test, dim, n_components, rearrange
         # REARRANGE FOR SVM IF NEEDED (needed for channel CCA)
         if dim == 'channels' and rearrange_to_svm:
             print(f"\nRearranging with pattern: {to_svm}")
-            X1_train_final = rearrange(X1_train_cca, to_svm, t=n_times, o=len(train_idx))
-            X1_test_final = rearrange(X1_test_cca, to_svm, t=n_times, o=len(test_idx))
-            X2_train_final = rearrange(X2_train_cca, to_svm, t=n_times, o=len(train_idx))
-            X2_test_final = rearrange(X2_test_cca, to_svm, t=n_times, o=len(test_idx))
+            X1_train_final = rearrange(X1_train_cca, to_svm, t=n_times, o=train_idx)
+            X1_test_final = rearrange(X1_test_cca, to_svm, t=n_times, o=test_idx)
+            X2_train_final = rearrange(X2_train_cca, to_svm, t=n_times, o=train_idx)
+            X2_test_final = rearrange(X2_test_cca, to_svm, t=n_times, o=test_idx)
             print(f"\nFinal shapes for decoding:\n\tX1_train_final: {X1_train_final.shape}\n\tX1_test_final: {X1_test_final.shape}\n\tX2_train_final: {X2_train_final.shape}\n\tX2_test_final: {X2_test_final.shape}")
         
         elif dim == 'channels' and not rearrange_to_svm:
             print(f"\nRearranging with pattern: {to_sliding_svm}")
-            X1_train_final = rearrange(X1_train_cca, to_sliding_svm, t=n_times, o=len(train_idx))
-            X1_test_final = rearrange(X1_test_cca, to_sliding_svm, t=n_times, o=len(test_idx))
-            X2_train_final = rearrange(X2_train_cca, to_sliding_svm, t=n_times, o=len(train_idx))
-            X2_test_final = rearrange(X2_test_cca, to_sliding_svm, t=n_times, o=len(test_idx))
+            X1_train_final = rearrange(X1_train_cca, to_sliding_svm, t=n_times, o=train_idx)
+            X1_test_final = rearrange(X1_test_cca, to_sliding_svm, t=n_times, o=test_idx)
+            X2_train_final = rearrange(X2_train_cca, to_sliding_svm, t=n_times, o=train_idx)
+            X2_test_final = rearrange(X2_test_cca, to_sliding_svm, t=n_times, o=test_idx)
             print(f"\nFinal shapes for decoding:\n\tX1_train_final: {X1_train_final.shape}\n\tX1_test_final: {X1_test_final.shape}\n\tX2_train_final: {X2_train_final.shape}\n\tX2_test_final: {X2_test_final.shape}")
 
         else:
@@ -711,7 +711,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
     from sklearn.model_selection import StratifiedKFold
     from decode_helpers import preprocess_conds
     from joblib import Parallel, delayed
-    from decode_helpers import run_mixup
+    from decode_helpers import fill_nans
 
     skip = False if decode_opts['config']['debug'] else False
     msg = 'Skipping decoding' if skip else ''
@@ -754,23 +754,26 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
     params = []
     accs_all = np.zeros(nIter)
 
+    def sample_fold(train_idx, test_idx):
+        X1_train, X1_test, X2_train, X2_test = X1[train_idx], X1[test_idx], X2[train_idx], X2[test_idx]
+        y1_train, y1_test, y2_train, y2_test = y1[train_idx], y1[test_idx], y2[train_idx], y2[test_idx]
+
+        X1_train = fill_nans(X1_train, y1_train, cats, vers='train')
+        X2_train = fill_nans(X2_train, y2_train, cats, vers='train')
+
+        X1_test = fill_nans(X1_test, y1_test, cats, vers='test')
+        X2_test = fill_nans(X2_test, y2_test, cats, vers='test')
+        
+        return X1_train, X2_train, X1_test, X2_test, y1_train, y2_test
+
+
     def run_fold(train_idx, test_idx, n_components=10):
         # Prepare data
         # using already reshaped data to limit memory usage
         
         dim = decode_opts.get('cca_dim')
-        # split indices
-        X1_train, X1_test, X2_train, X2_test = X1[train_idx], X1[test_idx], X2[train_idx], X2[test_idx]
-        y1_train = y1[train_idx]
-        y1_test = y1[test_idx]
-        y2_train = y2[train_idx]
-        y2_test = y2[test_idx]
         
-        # run mixup
-        X1_train = run_mixup(X1_train, y1_train, cats)
-        X2_train = run_mixup(X2_train, y2_train, cats)
-        X1_test = run_mixup(X1_test, y1_test, cats)
-        X2_test = run_mixup(X2_test, y2_test, cats)
+        X1_train, X2_train, X1_test, X2_test, y1_train, y2_test = sample_fold(train_idx, test_idx)
 
         # run cca
         x1_train, x2_train, x1_test, x2_test = apply_cca(X1_train, X2_train, X1_test, X2_test, dim, n_components)
@@ -1008,22 +1011,24 @@ def run_cross_decoding_CCA_sliding_win(data, sig_idx, decode_opts, n_folds=10, w
     X1 = X1.astype(np.float32)
     X2 = X2.astype(np.float32)
 
+    def sample_fold(train_idx, test_idx):
+        X1_train, X1_test, X2_train, X2_test = X1[train_idx], X1[test_idx], X2[train_idx], X2[test_idx]
+        y1_train, y1_test, y2_train, y2_test = y1[train_idx], y1[test_idx], y2[train_idx], y2[test_idx]
+
+        X1_train = fill_nans(X1_train, y1_train, cats, vers='train')
+        X2_train = fill_nans(X2_train, y2_train, cats, vers='train')
+
+        X1_test = fill_nans(X1_test, y1_test, cats, vers='test')
+        X2_test = fill_nans(X2_test, y2_test, cats, vers='test')
+        
+        return X1_train, X2_train, X1_test, X2_test, y1_train, y2_test
+
+
     def run_fold_trial_dim(train_idx, test_idx, n_components=10):
         n_trials, n_chans, n_times = X1.shape
         windows = range(0, n_times - window_size + 1, step_size)
 
-        # split data
-        X1_train, X1_test, X2_train, X2_test = X1[train_idx], X1[test_idx], X2[train_idx], X2[test_idx]
-        y1_train = y1[train_idx]
-        y1_test = y1[test_idx]
-        y2_train = y2[train_idx]
-        y2_test  = y2[test_idx]
-
-        # run Mixup
-        X1_train = run_mixup(X1_train, y1_train, cats)
-        X2_train = run_mixup(X2_train, y2_train, cats)
-        X1_test = run_mixup(X1_test, y1_test, cats)
-        X2_test = run_mixup(X2_test, y2_test, cats)
+        X1_train, X2_train, X1_test, X2_test, y1_train, y2_test = sample_fold(train_idx, test_idx)
 
         # Optionally shuffle
         if decode_opts.get('shuffle'):
@@ -1067,18 +1072,7 @@ def run_cross_decoding_CCA_sliding_win(data, sig_idx, decode_opts, n_folds=10, w
         n_trials, n_chans, n_times = X1.shape
         windows = range(0, n_times - window_size + 1, step_size)
 
-        X1_train, X1_test, X2_train, X2_test = X1[train_idx], X1[test_idx], X2[train_idx], X2[test_idx]
-
-        y1_train = y1[train_idx]
-        y1_test = y1[test_idx]
-        y2_train = y2[train_idx]
-        y2_test  = y2[test_idx]
-
-        # run mixup
-        X1_train = run_mixup(X1_train, y1_train, cats)
-        X2_train = run_mixup(X2_train, y2_train, cats)
-        X1_test = run_mixup(X1_test, y1_test, cats)
-        X2_test = run_mixup(X2_test, y2_test, cats)
+        X1_train, X2_train, X1_test, X2_test, y1_train, y2_test = sample_fold(train_idx, test_idx)
 
         # Optionally shuffle
         if decode_opts.get('shuffle'):
