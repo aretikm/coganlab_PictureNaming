@@ -62,7 +62,7 @@ def run_decoding(decode_opts):
     logging.info(f"Running decoding trained on {cond1}, tested on {cond2}, electrodes: {elecs}")
 
     logging.info(f"Decoding options: {decode_opts}")
-    data, sig_idx = load_data(decode_opts['config']['root'], 'zscore', name='stim')
+    data, sig_idx = load_data(decode_opts['config']['root'], 'zscore', name='stim', ep=mode)
     all_elecs = set()
     for key in sig_idx.keys():
         if key == 'stim_visual_JL':

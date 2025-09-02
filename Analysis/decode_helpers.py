@@ -72,14 +72,20 @@ def get_tuples_cross():
     return combos
 
 
-def get_times(name, samples=False):
+def get_times(name, samples=False, mode='spatiotemporal'):
     '''Times to use in decoding
     Time is used as a feature in our decoding
     '''
     if 'stim' in name:
         if samples:
-            tmin=0
-            tmax=150
+            if mode == 'sliding_window':
+                tmin=0
+                tmax=150
+            elif mode == 'spatiotemporal':
+                tmin=50
+                tmax=150
+            else:
+                return False
         else:
             tmin = 0
             tmax = 1
@@ -92,7 +98,7 @@ def get_times(name, samples=False):
     return tmin, tmax
 
 
-def load_data(root, data_type, name):
+def load_data(root, data_type, name, ep):
     '''Loads in zscores from LabeledArray.tofile() located in derivatives/stats/group
     '''
     from ieeg.arrays.label import LabeledArray
@@ -108,7 +114,7 @@ def load_data(root, data_type, name):
     out = LabeledArray.fromfile(z_path)
     
     # trim data
-    tmin, tmax = get_times(name, samples=True)
+    tmin, tmax = get_times(name, samples=True, mode=ep)
     out = out[... , tmin:tmax]
 
     
