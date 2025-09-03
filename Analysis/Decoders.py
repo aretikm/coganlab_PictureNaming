@@ -809,6 +809,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
         # Collect results
         y_pred_all_iter = []
         y_true_all_iter = []
+        cca_all = []
         for y_pred, y_true, cca in results:
             y_pred_all_iter.extend(y_pred)
             y_true_all_iter.extend(y_true)
