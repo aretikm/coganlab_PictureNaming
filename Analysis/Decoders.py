@@ -787,6 +787,8 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
         model.fit(x1_train, y1_train)
         y_pred = model.predict(x2_test)
 
+        del X1_train, X2_train, X1_test, X2_test, x1_train, x2_train, x1_test, x2_test
+
         return y_pred, y2_test#, cca
     
     # Loop over iterations
@@ -795,11 +797,11 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
         splits = list(cv.split(X1, y1))
         
         # Parallel execution of folds
-        results = Parallel(n_jobs=n_jobs, backend="threading")(
-            delayed(run_fold)(train_idx, test_idx)
-            for train_idx, test_idx in splits
-        )
-        # results = [run_fold(train_idx, test_idx) for train_idx, test_idx in splits]
+        # results = Parallel(n_jobs=n_jobs, backend="threading")(
+        #     delayed(run_fold)(train_idx, test_idx)
+        #     for train_idx, test_idx in splits
+        # )
+        results = [run_fold(train_idx, test_idx) for train_idx, test_idx in splits]
 
         # Collect results
         y_pred_all_iter = []
