@@ -776,7 +776,10 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
         X1_train, X2_train, X1_test, X2_test, y1_train, y2_test = sample_fold(train_idx, test_idx)
 
         # run cca
-        x1_train, x2_train, x1_test, x2_test, _ = apply_cca(X1_train, X2_train, X1_test, X2_test, dim, n_components) # removing cca from return
+        x1_train, x2_train, x1_test, x2_test, cca = apply_cca(X1_train, X2_train, X1_test, X2_test, dim, n_components)
+        
+        if dim == 'trials':
+            cca = None
 
         if decode_opts.get('shuffle'):
             orig = y1_train.copy()
@@ -789,7 +792,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
 
         del X1_train, X2_train, X1_test, X2_test, x1_train, x2_train, x1_test, x2_test
 
-        return y_pred, y2_test#, cca
+        return y_pred, y2_test, cca
     
     # Loop over iterations
     for i in range(nIter):
@@ -806,14 +809,14 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
         # Collect results
         y_pred_all_iter = []
         y_true_all_iter = []
-        # for y_pred, y_true, cca in results:
-        #     y_pred_all_iter.extend(y_pred)
-        #     y_true_all_iter.extend(y_true)
-        #     cca_all.append(cca)
-
-        for y_pred, y_true in results:
+        for y_pred, y_true, cca in results:
             y_pred_all_iter.extend(y_pred)
             y_true_all_iter.extend(y_true)
+            cca_all.append(cca)
+
+        # for y_pred, y_true in results:
+        #     y_pred_all_iter.extend(y_pred)
+        #     y_true_all_iter.extend(y_true)
 
         score = balanced_accuracy_score(y_true_all_iter, y_pred_all_iter)
         logging.info(f"Iteration {i+1}, Balanced Accuracy: {score:.4f}")
@@ -832,6 +835,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
         'y_true_all': y_true_all,
         'accs_all': accs_all,
         'params': params,
+        'cca': cca_all,
         'cats': cats,
         'decode_opts': decode_opts
     }
@@ -848,7 +852,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
     o_path = os.path.join(out_dir, 'cm')
     os.makedirs(o_path, exist_ok=True)
 
-    logging.info(f"SAVING: trained: {cond1}, tested: {cond2}, using: {elecs} results, ACC: {accs_all.mean():.4f}")
+    logging.info(f"SAVING: trained: {cond1}, tested: {cond2}, using: {elecs} results, ACC: {np.mean(accs_all):.4f}")
     if decode_opts.get('postfix'):
         fname = f"{cond1}-{cond2}-{elecs}-{decode_opts['postfix']}-cm.pkl"
     else:
