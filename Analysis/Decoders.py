@@ -787,7 +787,7 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
         model.fit(x1_train, y1_train)
         y_pred = model.predict(x2_test)
 
-        return y_pred, y2_test, cca
+        return y_pred, y2_test#, cca
     
     # Loop over iterations
     for i in range(nIter):
@@ -804,11 +804,14 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
         # Collect results
         y_pred_all_iter = []
         y_true_all_iter = []
-        cca_all = []
-        for y_pred, y_true, cca in results:
+        # for y_pred, y_true, cca in results:
+        #     y_pred_all_iter.extend(y_pred)
+        #     y_true_all_iter.extend(y_true)
+        #     cca_all.append(cca)
+
+        for y_pred, y_true in results:
             y_pred_all_iter.extend(y_pred)
             y_true_all_iter.extend(y_true)
-            cca_all.append(cca)
 
         score = balanced_accuracy_score(y_true_all_iter, y_pred_all_iter)
         logging.info(f"Iteration {i+1}, Balanced Accuracy: {score:.4f}")
@@ -828,7 +831,6 @@ def run_cross_decoding_CCA(model, data, sig_idx, decode_opts, n_folds=10, nIter=
         'accs_all': accs_all,
         'params': params,
         'cats': cats,
-        'cca': cca_all,
         'decode_opts': decode_opts
     }
 

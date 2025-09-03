@@ -120,7 +120,11 @@ def decoding_wrapper(config_opts):
     if config_opts['cca'] != 'none':
         decode_opts['cca'] = True
         decode_opts['cca_dim'] = config_opts['cca']
-        postfix += f'cca_{config_opts["cca"]}_whole'
+        if config_opts['mode'] == 'spatiotemporal':
+            postfix += f"cca_{config_opts['cca']}"
+        elif config_opts['mode'] == 'sliding_window':
+            postfix += f"cca_{config_opts['cca']}_whole"
+
     
     decode_opts['postfix'] = postfix if postfix != '' else None
 
