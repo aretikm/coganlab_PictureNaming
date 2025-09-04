@@ -676,9 +676,14 @@ def main(
     n_jobs,
     n_folds,
 ):
+    
+    ## QUESTIONS:
+    #  - why vectorizer and standard scalar??
+    #  - do you recommend doing PCA before SVM?
+
     # Create estimator pipeline
     estimator = make_pipeline(
-        Vectorizer(),
+        Vectorizer(), 
         StandardScaler(),
         PCA(n_components=variance, random_state=42),
         SVC(kernel='linear', random_state=42)

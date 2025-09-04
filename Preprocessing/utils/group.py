@@ -33,9 +33,9 @@ def replace_value(x, skip=True):
         logging.info(f"reformatting {x} to LPULV")
         num = x[4:]
         return ('LPULV' + str(num))
-    # if skip and x[0:3] == 'RAI':
-    #     logging.info(f"removing {x}")
-    #     return None
+    if skip and x[0:3] == 'RAI':
+        logging.info(f"removing {x}")
+        return None
     return x
 
 
@@ -383,6 +383,8 @@ def get_reader_suffix(stat_type):
         case "mask":
             fif_read = mne.read_evokeds
     return fif_read, suffix
+
+
 def load_sub_cond(root, sub, cond, stat_type, t, avg=True, contrast: str = 'start'): 
     from collections import OrderedDict
     
@@ -724,17 +726,17 @@ def plot_brain(data, idx_set, cond_col, fig=None, label_each=None):
     from ieeg.viz.mri import plot_on_average
     idx_list = list(idx_set)
     labels = data.labels[0][idx_list]
-    subs, chans = format_chans(labels, skip=False)
+    subs, chans = format_chans(labels, skip=True)
 
     logging.info(f"Subs: {subs}\n\nChans: {chans}")
     
     if fig is not None: # can pass in a figure to plot electrodes on top of
-        plot_on_average(subs, picks=chans, fig=fig, hemi='both', color=cond_col, size=0.25, transparency=0.3, label_every=label_each)
+        plot_on_average_AM(subs, picks=chans, fig=fig, hemi='both', color=cond_col, size=0.25, transparency=0.3, label_every=label_each)
     else:
         try:
-            fig = plot_on_average(subs, picks=chans, hemi='both', color=cond_col, size=0.25, transparency=0.3, label_every=label_each)
+            fig = plot_on_average_AM(subs, picks=chans, hemi='both', color=cond_col, size=0.25, transparency=0.3, label_every=label_each)
         except TypeError:
-            fig = plot_on_average(subs, picks=chans, hemi='rh', color=cond_col, size=0.25, transparency=0.3, label_every=label_each)
+            fig = plot_on_average_AM(subs, picks=chans, hemi='rh', color=cond_col, size=0.25, transparency=0.3, label_every=label_each)
     return fig
 
 
@@ -742,7 +744,12 @@ def save_brain_plots(layout, fig, cond, directory=None):
     ''' Save 3 views of brain plot
     '''
     import os
-    save_dir = os.path.join(layout.root, 'derivatives', 'grouped')
+
+    if type(layout) is str:
+        root = layout
+    else:
+        root = layout.root
+    save_dir = os.path.join(root, 'derivatives', 'grouped')
     if directory is not None:
         save_dir = os.path.join(save_dir, directory, cond)
     else:
@@ -827,9 +834,15 @@ def plot_wave(data_epo, sig_idx, cond, color, line_style=None, fig=None, title=N
 
     ax.set_xlabel('Time (s)')
     ax.set_xticks(tick_labels)
-    ax.axvline(x=0, color='k', linestyle='--', linewidth=1)
+    # ax.axvline(x=0, color='k', linestyle='--', linewidth=1)
     ax.set_ylabel('Z-scored High Gamma Power')
     ax.legend(fontsize=font_s, loc=location)
+
+    # Remove top and right spines
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+    ax.spines['bottom'].set_linewidth(1)
+    ax.spines['left'].set_linewidth(1)
 
     if title:
         ax.set_title(title)
@@ -875,7 +888,11 @@ def get_ylim(epo_list, sig):
 def save_wave(layout, fig, cond, directory=None):
     ''' save wave plot '''
     import os
-    save_dir = os.path.join(layout.root, 'derivatives', 'grouped')
+    if type(layout) is str:
+        root = layout
+    else:
+        root = layout.root
+    save_dir = os.path.join(root, 'derivatives', 'grouped')
     if directory is not None:
         save_dir = os.path.join(save_dir, directory)
     else:
@@ -911,8 +928,8 @@ def chs2atlas(chans_all, path_dir=None):
             print(f"File not found for subject {sub}: {e}")
             continue
 
-    # df = pd.read_csv('C:\\Users\\akm87.DHE\\Documents\\github\\coganlab_PictureNaming\\Preprocessing\\utils\\atlas.csv')
-    df = pd.read_csv('/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming/Preprocessing/utils/atlas.csv')
+    df = pd.read_csv('C:\\Users\\akm87\\Documents\\github\\coganlab_PictureNaming\\Preprocessing\\utils\\atlas.csv')
+    # df = pd.read_csv('/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming/Preprocessing/utils/atlas.csv')
     mapping_dict = {}
     for index, row in df.iterrows():
         key = str(row['Anatomical and modified Cyto-architectonic descriptions']).split(',')[0]
@@ -1154,6 +1171,30 @@ from mne.viz import Brain
 from ieeg.viz import parula
 from collections.abc import Iterable
 import matplotlib 
+
+
+def get_sub_AM(inst: Signal | mne.Info | str) -> str:
+    # If it's a Signal object, get its info
+    if isinstance(inst, Signal):
+        inst = inst.info
+
+    # If it's already a string
+    if isinstance(inst, str):
+        # Special case for 107
+        if inst == "107" or inst == "107B" or inst == "D107B":
+            return "D107B"
+        # Otherwise keep old behavior
+        return f"{inst[0]}{int(inst[1:])}"
+    
+
+    # Otherwise assume it's an info dict
+    out_str = inst['subject_info']['his_id'][4:]  # extract patient part
+    # Special case for 107
+    if out_str == "107" or out_str == "107B" or out_str == "D107":
+        return "D107B"
+
+    # Old functionality: keep letters + digits
+    return out_str[0] + str(int("".join(s for s in out_str if s.isdigit())))
 
 
 def plot_on_average_AM(sigs: Signal | str | mne.Info | list[Signal | str],
