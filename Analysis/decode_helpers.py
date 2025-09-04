@@ -225,29 +225,6 @@ def preprocess_conds(data, sig_idx, decode_opts):
     cond2_x = cond2_x.swapaxes(0,1)
 
     cats, labels = classes_from_labels(cond1_y)
-    # label_cats = np.asarray(list(cats.values()))
-
-    # # running mixup on entire datasets TRAINING SET
-    # for i in cats:
-    #     inds = np.where(cond1_y == i)[0]
-    #     # print(inds)
-    #     if inds.size == 0:
-    #         continue
-    #     out = cond1_x[inds]
-    #     mixup(out, 0)
-    #     cond1_x[inds] = out
-    # # print(np.isnan(cond1_x).any())
-
-    # # running mixup on entire datasets TESTING SET
-    # for i in cats:
-    #     inds = np.where(cond2_y == i)[0]
-    #     # print(inds)
-    #     if inds.size == 0:
-    #         continue
-    #     out = cond2_x[inds]
-    #     mixup(out, 0)
-    #     cond2_x[inds] = out
-    # print(np.isnan(cond2_x).any())
     return cond1_x, cond1_y, cond2_x, cond2_y, cats
 
 
