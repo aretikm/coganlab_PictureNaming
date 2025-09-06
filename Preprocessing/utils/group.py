@@ -2,23 +2,23 @@ import logging
 logger = logging.getLogger(__name__)
 # Helper functions for running grouping electrode stuff
 import os
-try:
-    import utils.config as config
-except ModuleNotFoundError:
-    import sys
-    from sys import platform
-    if platform == 'linux':
-        directory ='/hpc/home/akm87/scripts/coganlab_PictureNaming'
-    elif platform == 'darwin':
-        directory = '/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming'
-    else:
-        directory ='C:\\Users\\akm87.DHE\\Documents\\github\\coganlab_PictureNaming'
-    
-    utils_path = os.path.join(directory, 'Preprocessing/utils/')
-    analysis_path = os.path.join(directory, 'Analysis')
-    sys.path.append(utils_path)
-    sys.path.append(analysis_path)
-    import config as config
+# try:
+#     import utils.config as config
+# except ModuleNotFoundError:
+import sys
+from sys import platform
+if platform == 'linux':
+    directory ='/hpc/home/akm87/scripts/coganlab_PictureNaming'
+elif platform == 'darwin':
+    directory = '/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming'
+else:
+    directory ='C:\\Users\\akm87.DHE\\Documents\\github\\coganlab_PictureNaming'
+
+utils_path = os.path.join(directory, 'Preprocessing/utils/')
+analysis_path = os.path.join(directory, 'Analysis')
+sys.path.append(utils_path)
+sys.path.append(analysis_path)
+import config as config
     
 
 def replace_value(x, skip=True):
@@ -485,6 +485,28 @@ def load_dict(root, subjects, conds, to_load, timing, **kwargs):
             out.setdefault(subject, OrderedDict())[cond] = result
 
     return out
+
+
+def load_arr(root, subjects, conds, to_load, timing, **kwargs):
+    ''' Handles Loading in the dictionary and returns a labeledarray of the data requested
+    '''
+    from ieeg.arrays.label import LabeledArray, combine
+    dat = load_dict(root, subjects, conds, to_load, timing, **kwargs)
+    any_sub = next(iter(dat.values()))
+    any_cond = next(iter(any_sub.values()))
+    time_axis = any_cond['__times__']
+    print(f"Times: ({np.min(time_axis):.2f} - {np.max(time_axis):.2f})")
+
+    # remove time axis
+    for subj in dat:
+        for cond in dat[subj]:
+            dat[subj][cond].pop('__times__', None)
+    dat = combine(dat, [0, 2])
+    
+    data = LabeledArray.from_dict(dat)
+
+    data.labels = (data.labels[0], data.labels[1], np.round(time_axis, 2))
+    return data
 
 
 def sort_onsets(data_inp, time_range: bool = False, wide_win: bool = False):

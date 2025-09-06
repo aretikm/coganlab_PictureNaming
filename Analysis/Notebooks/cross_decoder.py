@@ -534,7 +534,7 @@ def cross_domain_cv_score(
         predict_method=predict_method,
     )
     
-    return accuracy_score(y2, y_pred)
+    return accuracy_score(y2, y_pred), 
     
 def cross_domain_permutation_scores(
     X1,
