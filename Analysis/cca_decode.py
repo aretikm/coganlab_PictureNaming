@@ -144,16 +144,25 @@ def main(
     p_values = np.stack(p_values)
     
     # save results as h5 file
-    save_path = BIDSPath(
-        root=os.path.join(root, 'derivatives', 'decoding'),
-        datatype=f'(CCA)(SVM)({option}){decode_type}',
-        description=option,
-        suffix=option,
-        extension='.h5',
-        check=False
-    )
-    save_path = save_path.copy().update(subject=train_roi)
-    save_path.mkdir(exist_ok=True)
+    # don't think I can save as a BIDSPath
+    decode_root = os.path.join(root, 'derivatives', 'decoding')
+    datatype=f'(CCA-SVM)-{decode_type}-{option}'
+
+    network_root = os.path.join(decode_root, f"net-{train_roi}")
+    os.makedirs(network_root, exist_ok=True)
+
+    # save_path = BIDSPath(
+    #     root=os.path.join(root, 'derivatives', 'decoding'),
+    #     datatype=f'(CCA)(SVM)({option}){decode_type}',
+    #     description=option,
+    #     suffix=option,
+    #     extension='.h5',
+    #     check=False
+    # )
+    # save_path = save_path.copy().update(subject=train_roi)
+    # save_path.mkdir(exist_ok=True)
+
+    save_path = os.path.join(network_root, datatype + '.h5')
 
     with h5py.File(save_path, 'w') as f:
         f.create_dataset('scores', data=scores)
@@ -184,10 +193,10 @@ if __name__ == "__main__":
     parser.add_argument("--n_permutations", type=int, default=300)
     parser.add_argument("--n_jobs", type=int, default=-1)
     parser.add_argument("--n_folds", type=int, default=10)
-    parser.add_argument("--option", type=str, default='stim_sound2image', 
-                        choices=['stim_sound2sound', 'stim_sound2image', 'stim_sound2text',
-                                 'stim_image2sound', 'stim_image2image', 'stim_image2text',
-                                 'stim_text2sound', 'stim_text2image', 'stim_text2text']) #,
+    parser.add_argument("--option", type=str, default='(stim)sound2image', 
+                        choices=['(stim)sound2sound', '(stim)sound2image', '(stim)sound2text',
+                                 '(stim)_image2sound', '(stim)image2image', '(stim)image2text',
+                                 '(stim)text2sound', '(stim)text2image', '(stim)text2text']) #,
                                 #  'resp_sound2sound', 'resp_sound2image', 'resp_sound2text',
                                 #  'resp_image2sound', 'resp_image2image', 'resp_image2text',
                                 #  'resp_text2sound', 'resp_text2image', 'resp_text2text'])
