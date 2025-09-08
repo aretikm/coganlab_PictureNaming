@@ -32,8 +32,6 @@ Example:
     ... )
 """
 
-import rootutils
-# path = rootutils.setup_root(__file__, indicator=".project-root", pythonpath=True, cwd=True)
 
 import os
 import pickle
@@ -77,48 +75,37 @@ def load_roi_data(
     tmin,
     tmax,
 ):
-#     """Load and preprocess neural data from a specific brain region (ROI).
+    """Load and preprocess neural data from a specific brain region (ROI).
     
-#     Loads neural time series data from pickle files,
-#     then crops the temporal window to tmin to tmax seconds relative to epoch type (stimulus/response).
+    Loads neural time series data from pickle files,
+    then crops the temporal window to tmin to tmax seconds relative to epoch type (stimulus/response).
     
-#     Parameters
-#     ----------
-#     root : str or Path
-#         Root directory of BIDS dataset containing neural data
-#     roi : str
-#         Electrodes to use in decoding (e.g., 'stim_sound_LS', 'occipital')
-#         Must match a dictionar
-#     epoch_name : str
-#         Data type (e.g., 'stim_visual_LS', 'stim_sound_LS')
-#     tmin : float
-#         Start time of the temporal window in seconds
-#     tmax : float
-#         End time of the temporal window in seconds
+    Parameters
+    ----------
+    root : str or Path
+        Root directory of BIDS dataset containing neural data
+    roi : str
+        Electrodes to use in decoding (e.g., 'stim_sound_LS', 'occipital')
+        Must match a dictionar
+    epoch_name : str
+        Data type (e.g., 'stim_visual_LS', 'stim_sound_LS')
+    tmin : float
+        Start time of the temporal window in seconds
+    tmax : float
+        End time of the temporal window in seconds
         
-#     Returns
-#     -------
-#     X : ndarray, shape (n_epochs, n_channels, n_times)
-#         Neural time series data cropped to [tmin tmax] window
-#     y : ndarray, shape (n_epochs,)
-#         Class labels for each epoch
+    Returns
+    -------
+    X : ndarray, shape (n_epochs, n_channels, n_times)
+        Neural time series data cropped to [tmin tmax] window
+    y : ndarray, shape (n_epochs,)
+        Class labels for each epoch
         
-#     Raises
-#     ------
-#     ValueError
-#         If data is not epoched from -0.5 to 1s
-#     """
-#     # Construct BIDS path for the ROI data file
-#     root = BIDSPath(
-#         root=bids_root, datatype=datatype, description=description,
-#         suffix=band, extension='.h5', check=False
-#     )
-#     roi_path = root.copy().update(subject=roi)
-#     roi_files = roi_path.match()
-    
-#     if not roi_files:
-#         raise FileNotFoundError(f"No files found for ROI {roi}")
-        
+    Raises
+    ------
+    ValueError
+        If data is not epoched from -0.5 to 1s
+    """
     # not using bids path just yet. Using my own stuff to load the data
     with open(os.path.join(root, 'derivatives', 'stats', 'group', 'sig_indices.pkl'), 'rb') as f:
         sig_idx = pickle.load(f)
@@ -171,23 +158,23 @@ def load_roi_data(
 
     
 class CrossDecoder(BaseEstimator, ClassifierMixin):
-    """Cross-domain neural decoder with CCA-based feature space alignment.
+    """Cross-modality neural decoder with CCA-based feature space alignment.
 
-    This class implements connectivity analysis between brain regions by training
-    a classifier on one region (source) and testing on another (target). The key
+    This class implements a cross-modality decoder by training
+    a classifier on one modality (source) and testing on another (target). The key
     innovation is using Canonical Correlation Analysis (CCA) to find a shared
-    representational space between the two regions before classification.
+    representational space between the two modalities before classification.
     
     The workflow is:
-    1. (Balance datasets to ensure equal trials per class across regions)
-    2. Apply CCA to find maximally correlated components between regions
-    3. Transform both regions' data to the aligned CCA space
-    4. Train classifier on source region's aligned data
-    5. Test classifier on target region's aligned data
+    1. (Balance datasets to ensure equal trials per class across modality)
+    2. Apply CCA to find maximally correlated components between modality
+    3. Transform both modalities' data to the aligned CCA space
+    4. Train classifier on source modality's aligned data
+    5. Test classifier on target modality's aligned data
     
-    This approach tests the hypothesis that information can transfer between
-    brain regions through a shared representational space, indicating functional
-    connectivity for the task.
+    This approach tests the hypothesis that information is held in certain
+    brain regions in a shared representational space, indicating a semantic (?)
+    modality-general network. 
 
     Parameters
     ----------
@@ -237,24 +224,24 @@ class CrossDecoder(BaseEstimator, ClassifierMixin):
         self.estimator = estimator
          
     def fit(self, X1, y1, X2, y2):
-        """Fit the cross-domain decoder with CCA alignment.
+        """Fit the cross-modality decoder with CCA alignment.
         
-        This method performs the core cross-domain training procedure:
+        This method performs the core cross-modality training procedure:
         1. Validates input data dimensions
         2. Balances datasets to have equal trials per class
         3. Fits CCA to find shared representational space
-        4. Transforms both regions' data to CCA space
-        5. Trains classifier on source region's aligned data
+        4. Transforms both datas' data to CCA space
+        5. Trains classifier on source data's aligned data
 
         Parameters
         ----------
         X1 : ndarray, shape (n_epochs, n_channels, n_times)
-            Source region neural data for training the classifier.
+            Source modality neural data for training the classifier.
             Typically high-gamma power or other neural features.
         y1 : ndarray, shape (n_epochs,)
-            Class labels for X1 (e.g., phoneme categories, word types).
+            Class labels for X1 (e.g., stimulus identity).
         X2 : ndarray, shape (n_epochs, n_channels, n_times)
-            Target region neural data for CCA alignment.
+            Target modality neural data for CCA alignment.
             Must have same temporal structure as X1.
         y2 : ndarray, shape (n_epochs,)
             Class labels for X2. Used only for dataset balancing;
@@ -272,7 +259,7 @@ class CrossDecoder(BaseEstimator, ClassifierMixin):
         """
         # Validate input dimensions - must be 3D neural time series
         if X1.ndim != 3 or X2.ndim != 3:
-            raise ValueError("X1 and X2 must be 3D arrays in (epoch, channel, time) format")
+            raise ValueError("X1 and X2 must be 3D arrays in (observations, channel, time) format")
         
         # Balance datasets to ensure equal trials per class across regions
         # This is crucial for fair cross-domain comparison
@@ -281,7 +268,7 @@ class CrossDecoder(BaseEstimator, ClassifierMixin):
         
         # Fit CCA and transform both regions to aligned space
         # Output shape: (epoch, component, time) where components are CCA dimensions
-        X1_cca, X2_cca = self.fit_and_transform_cca(X1, X2)
+        X1_cca, X2_cca = self.fit_and_transform_cca(X1, X2) # probably would add a param here to do this on the trial dimension
         
         # Train classifier on source region's CCA-aligned data
         # This learns the mapping from aligned neural patterns to class labels
@@ -290,11 +277,11 @@ class CrossDecoder(BaseEstimator, ClassifierMixin):
         return self
         
     def predict(self, X2):
-        """Predict class labels for target region data.
+        """Predict class labels for target modality data.
         
-        Transforms target region data to the CCA-aligned space learned during
+        Transforms target modality data to the CCA-aligned space learned during
         fitting, then applies the trained classifier to make predictions.
-        This tests whether information from the source region can successfully
+        This tests whether information from the source modality can successfully
         decode target region activity.
 
         Parameters
@@ -319,17 +306,17 @@ class CrossDecoder(BaseEstimator, ClassifierMixin):
         # Apply trained classifier to make predictions
         predicted = self.estimator.predict(X2_cca)
         
-        return predicted
+        return predicted # probably returning y true here
         
     def fit_and_transform_cca(self, X1, X2):
-        """Fit CCA alignment and transform both domains' data.
+        """Fit CCA alignment and transform both modalities' data.
         
         Canonical Correlation Analysis finds linear combinations of features
         in each domain that are maximally correlated. This creates a shared
         representational space for cross-domain analysis.
         
-        The method reshapes 3D neural data (epochs, channels, times) to 3D
-        (epochs, components, times) for CCA fitting, then reshapes back to preserve
+        The method reshapes 3D neural data (observations, channels, times) to 3D
+        (observations, components, times) for CCA fitting, then reshapes back to preserve
         temporal structure.
         
         Parameters
@@ -378,7 +365,7 @@ class CrossDecoder(BaseEstimator, ClassifierMixin):
         return X1_cca, X2_cca
     
     def transform_cca(self, X2):
-        """Transform target domain data using fitted CCA alignment.
+        """Transform target modality data using fitted CCA alignment.
         
         Applies the CCA transformation learned during fit() to new target
         domain data. This projects the data into the shared representational
@@ -416,7 +403,6 @@ class CrossDecoder(BaseEstimator, ClassifierMixin):
         
         return X2_cca
 
-    
     def _balance_datasets(self, X1, y1, X2, y2):
         """Balance datasets to ensure equal trials per class across domains.
         
@@ -538,6 +524,7 @@ def cross_domain_cv_predict(
 
     return y_pred
 
+
 def cross_domain_cv_score(
     X1,
     y1,
@@ -565,6 +552,7 @@ def cross_domain_cv_score(
     
     return accuracy_score(y2, y_pred), 
     
+
 def cross_domain_permutation_scores(
     X1,
     y1,
@@ -636,8 +624,7 @@ def cross_domain_permutation_scores(
     p_value = (np.sum(perm_scores.mean(axis=0) >= score) + 1.0) / (n_permutations + 1.0)
     
     return obs_scores, perm_scores, p_value
-    
-    
+
 
 def _balance_datasets(
     X1,
@@ -666,6 +653,7 @@ def _balance_datasets(
     
     return X1_balanced, X2_balanced, y1_balanced, y2_balanced
 
+
 def sample_fold(
     X,
     y,
@@ -692,38 +680,34 @@ def sample_fold(
     return X_train, X_test, y_train, y_test
 
 
-def main(
-    bids_root,
+def main( # add more arguments if adding more to the parser
+    root,
+    decode_type, # will need to add something for sliding window
     train_roi,
     test_roi,
-    description,
-    band,
-    datatype,
-    variance,
+    train_epoch,
+    test_epoch,
+    tminmax,
     n_components,
     n_permutations,
     n_jobs,
     n_folds,
+    test_on # Can make add stuff if I want to start testing on something other than the shared space (like aligning the data to one modality)
 ):
-    
-    ## QUESTIONS:
-    #  - why vectorizer and standard scalar??
-    #  - do you recommend doing PCA before SVM?
+    tmin = tminmax[0]
+    tmax = tminmax[1]
 
     # Create estimator pipeline
     estimator = make_pipeline(
         Vectorizer(), 
         StandardScaler(),
-        PCA(n_components=variance, random_state=42),
+        # PCA(n_components=variance, random_state=42),
         SVC(kernel='linear', random_state=42)
     )
-
-    data, sig_idx = load_data(root, mode)
     
     # load X1 and X2
-    X1, y1 = load_roi_data(bids_root, train_roi, 'perception', band, datatype)
-    X2, y2 = load_roi_data(bids_root, test_roi, 'perception', band, datatype)
-    
+    X1, y1 = load_roi_data(root, train_roi, train_epoch, tmin, tmax)
+    X2, y2 = load_roi_data(root, test_roi, test_epoch, tmin, tmax)
     
     # balance datasets
     X1, X2, y1, y2 = _balance_datasets(X1, y1, X2, y2)
@@ -747,15 +731,15 @@ def main(
         n_permutations=n_permutations,
     )
     
-    # score = cross_domain_cv_score(
-    #     X1 = X1,
-    #     X2 = X2,
-    #     y1 = y1,
-    #     y2 = y2,
-    #     cv = msn,
-    #     cross_decoder = cross_decoder,
-    #     n_jobs=n_jobs,
-    # )
+    # # score = cross_domain_cv_score(
+    # #     X1 = X1,
+    # #     X2 = X2,
+    # #     y1 = y1,
+    # #     y2 = y2,
+    # #     cv = msn,
+    # #     cross_decoder = cross_decoder,
+    # #     n_jobs=n_jobs,
+    # # )
     
     print('obs_scores:', np.mean(obs_scores))
     print('perm_scores:', np.mean(perm_scores))
@@ -775,17 +759,23 @@ def main(
     
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--bids_root", type=str,
-                        default="/cwork/ns458/BIDS-1.4_Phoneme_sequencing/BIDS/derivatives/decoding(ROI)")
-    parser.add_argument("--train_roi", type=str, default="STGl")
-    parser.add_argument("--test_roi", type=str, default="PrGl")
-    parser.add_argument("--description", type=str, default='production')
-    parser.add_argument("--band", type=str, default='highgamma')
-    parser.add_argument("--datatype", type=str, default='phoneme')
-    parser.add_argument("--variance", type=float, default=0.85)
-    parser.add_argument("--n_components", type=int, default=5)
+    parser.add_argument("--root", type=str,
+                        default="/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS")
+    parser.add_argument("--decode_type", type=str, default='spatiotemporal')
+    parser.add_argument("--train_roi", type=str, default="SM_common_AIT")
+    parser.add_argument("--test_roi", type=str, default="SM_common_AIT")
+    parser.add_argument("--train_epoch", type=str, default='stim_sound_LS')
+    parser.add_argument("--test_epoch", type=str, default='stim_image_LS')
+    parser.add_argument("--tminmax", type=tuple, default=(0, 1))
+    parser.add_argument("--n_components", type=int, default=10)
     parser.add_argument("--n_permutations", type=int, default=300)
     parser.add_argument("--n_jobs", type=int, default=-1)
     parser.add_argument("--n_folds", type=int, default=10)
+    parser.add_argument("--test_on", type=str, default='shared') # space to test on, by default, test on shared latent space
+    
     args = parser.parse_args()
     main(**vars(args))
+
+
+    # parser.add_argument("--variance", type=float, default=0.85)
+
