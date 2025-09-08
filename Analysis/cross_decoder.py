@@ -33,8 +33,10 @@ Example:
 """
 
 import rootutils
-path = rootutils.setup_root(__file__, indicator=".project-root", pythonpath=True, cwd=True)
+# path = rootutils.setup_root(__file__, indicator=".project-root", pythonpath=True, cwd=True)
 
+import os
+import pickle
 import argparse
 from pathlib import Path
 import h5py
@@ -57,7 +59,7 @@ from ieeg.calc.fast import mixup
 from sklearn.base import BaseEstimator, ClassifierMixin
 from ieeg.calc.oversample import MinimumNaNSplit
 from tqdm import tqdm
-
+from ieeg.arrays.label import LabeledArray
 
 logging.basicConfig(
     level=logging.INFO,
@@ -69,77 +71,104 @@ logger = logging.getLogger(__name__)
 
 
 def load_roi_data(
-    bids_root, 
+    root, 
     roi, 
-    description, 
-    band, 
-    datatype,
+    epoch_name,
     tmin,
     tmax,
 ):
-    """Load and preprocess neural data from a specific brain region (ROI).
+#     """Load and preprocess neural data from a specific brain region (ROI).
     
-    Loads neural time series data from HDF5 files following BIDS structure,
-    then crops the temporal window to -0.5 to 0.5 seconds relative to stimulus.
+#     Loads neural time series data from pickle files,
+#     then crops the temporal window to tmin to tmax seconds relative to epoch type (stimulus/response).
     
-    Parameters
-    ----------
-    bids_root : str or Path
-        Root directory of BIDS dataset containing neural data
-    roi : str
-        Region of interest identifier (e.g., 'PrGl', 'STGl')
-    description : str
-        Task description (e.g., 'production', 'perception')
-    band : str
-        Frequency band (e.g., 'highgamma', 'beta')
-    datatype : str
-        Data type (e.g., 'phoneme', 'word')
-    tmin : float
-        Start time of the temporal window in seconds
-    tmax : float
-        End time of the temporal window in seconds
+#     Parameters
+#     ----------
+#     root : str or Path
+#         Root directory of BIDS dataset containing neural data
+#     roi : str
+#         Electrodes to use in decoding (e.g., 'stim_sound_LS', 'occipital')
+#         Must match a dictionar
+#     epoch_name : str
+#         Data type (e.g., 'stim_visual_LS', 'stim_sound_LS')
+#     tmin : float
+#         Start time of the temporal window in seconds
+#     tmax : float
+#         End time of the temporal window in seconds
         
-    Returns
-    -------
-    X : ndarray, shape (n_epochs, n_channels, n_times)
-        Neural time series data cropped to 1-second window
-    y : ndarray, shape (n_epochs,)
-        Class labels for each epoch
+#     Returns
+#     -------
+#     X : ndarray, shape (n_epochs, n_channels, n_times)
+#         Neural time series data cropped to [tmin tmax] window
+#     y : ndarray, shape (n_epochs,)
+#         Class labels for each epoch
         
-    Raises
-    ------
-    FileNotFoundError
-        If no matching files found for the specified ROI
-    """
-    # Construct BIDS path for the ROI data file
-    root = BIDSPath(
-        root=bids_root, datatype=datatype, description=description,
-        suffix=band, extension='.h5', check=False
-    )
-    roi_path = root.copy().update(subject=roi)
-    roi_files = roi_path.match()
+#     Raises
+#     ------
+#     ValueError
+#         If data is not epoched from -0.5 to 1s
+#     """
+#     # Construct BIDS path for the ROI data file
+#     root = BIDSPath(
+#         root=bids_root, datatype=datatype, description=description,
+#         suffix=band, extension='.h5', check=False
+#     )
+#     roi_path = root.copy().update(subject=roi)
+#     roi_files = roi_path.match()
     
-    if not roi_files:
-        raise FileNotFoundError(f"No files found for ROI {roi}")
+#     if not roi_files:
+#         raise FileNotFoundError(f"No files found for ROI {roi}")
         
-    # Load neural data and metadata from HDF5 file
-    with h5py.File(roi_files[0], 'r') as data:
-        X = data['X'][()]  # Neural time series: (epochs, channels, times)
-        y = data['y'][()]  # Class labels: (epochs,)
-        fs = data.attrs['fs']  # Sampling frequency
+    # not using bids path just yet. Using my own stuff to load the data
+    with open(os.path.join(root, 'derivatives', 'stats', 'group', 'sig_indices.pkl'), 'rb') as f:
+        sig_idx = pickle.load(f)
+    
+    z_path = os.path.join(root, 'derivatives', 'stats', 'group', 'zscore')
+    data = LabeledArray.fromfile(z_path)
+
+    if data.shape[4] == 150:
+        t_start = -0.5          # data starts at -1 s
+        t_end = 1.5
+        fs = 100
+    else:
+        raise ValueError('Check shape of input data. Currently calculating timing from -0.5s to 1.5s data')
+    
+    start_idx = int(fs * (tmin - t_start))  # Start at tmin seconds
+    end_idx = int(fs * (tmax - t_start))    # End at tmax seconds
+    data = data[... , start_idx:end_idx]
+
+
+    # data = data[... , tmin:tmax]
+
+    chans = [c for c in data.labels[2][list(sig_idx[roi])]] # find the electrodes to use
+    data_split = {}
+    for stim in data.labels[1]: # iterating through stimuli (apple, duck, umbrella, star) and adding sig chans data to a dict with keys that are stim
+        stim_data = data[epoch_name,stim,chans,:,:]
+
+        # shuffle the trial structure
+        perm = np.random.permutation(stim_data.shape[1])
+        shuffled_data = stim_data[:, perm, :]
+        data_split[stim] = shuffled_data
+
+    X_list = []
+    y_list = []
+
+    for stim, arr in data_split.items():
+        data_np = arr.data  # shape: channels × trials × time
+        logging.debug(f"{stim}: {data_np.shape}")
+        n_trials = data_np.shape[1]
         
-    data.close()
-    
-    # Crop temporal window to tmin to tmax seconds relative to stimulus onset
-    # Assumes original data spans -1 to +1.5 seconds, so we take (tmin, tmax)
-    t_start = -1.0          # data starts at -1 s
-    t_end = 1.5
-    start_idx = int(fs * (tmin - t_start))  # Start at tmin seconds (originally -0.5s relative)
-    end_idx = int(fs * (tmax - t_start))    # End at tmax seconds (originally +0.5s relative)
-    X = X[:, :, start_idx:end_idx]
-    
+        # Add to the big array list
+        X_list.append(data_np)  # will stack along trial axis
+        y_list.extend([stim] * n_trials)
+
+    # Stack along trial axis: shape becomes (channels, total_trials, time)
+    X = np.concatenate(X_list, axis=1)  # shape: channels × total_trials × time
+    X = rearrange(X, 'c o t -> o c t') # rearrange to trials x channels x time
+    y = np.array(y_list)                # shape: total_trials
+    logging.debug(f"selected data shape: {X.shape}")
     return X, y
-    
+
     
 class CrossDecoder(BaseEstimator, ClassifierMixin):
     """Cross-domain neural decoder with CCA-based feature space alignment.
@@ -688,6 +717,8 @@ def main(
         PCA(n_components=variance, random_state=42),
         SVC(kernel='linear', random_state=42)
     )
+
+    data, sig_idx = load_data(root, mode)
     
     # load X1 and X2
     X1, y1 = load_roi_data(bids_root, train_roi, 'perception', band, datatype)

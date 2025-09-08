@@ -19,8 +19,10 @@ else:
 
 utils = os.path.join(directory, 'Preprocessing', 'utils')
 analysis = os.path.join(directory, 'Analysis')
+old = os.path.join(directory, 'Old')
 sys.path.append(utils)
 sys.path.append(analysis)
+sys.path.append(old)
 
 
 def parse_args():
