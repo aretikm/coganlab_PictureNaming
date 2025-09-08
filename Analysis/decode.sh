@@ -1,19 +1,18 @@
 #!/bin/bash
 
 #SBATCH --job-name=CCA_SVM
-#SBATCH --output=/hpc/group/coganlab/nanlinshi/subcortical/logs/connectivity.out
-#SBATCH --error=/hpc/group/coganlab/nanlinshi/subcortical/logs/connectivity.err
-#SBATCH --time=7-00:00:00
+#SBATCH --output=/hpc/home/akm87/out/Decode/CCA_SVM.out
+#SBATCH --error=/hpc/home/akm87/out/Decode/CCA_SVM.err
 #SBATCH --mem=100G
 #SBATCH --cpus-per-task=48
-#SBATCH --partition=common
-#SBATCH --chdir=/hpc/group/coganlab/nanlinshi/subcortical
-#SBATCH --array=0-12
+#SBATCH --partition=coganlab-gpu,common,scavenger
+#SBATCH --chdir=/hpc/home/akm87/scripts/coganlab_PictureNaming/Analysis
+#SBATCH --array=0#-12
 
 # FIX BELOW
 module purge
-source /hpc/home/ns458/miniconda3/etc/profile.d/conda.sh
-conda activate ieeg
+source ~/.bashrc
+conda activate PN
 
 # ROI list
 ROIS=(
@@ -69,8 +68,8 @@ for DECODE_TYPE in "${DECODE_TYPES[@]}"; do
             --n_components "${N_COMPONENTS}" \
             --n_permutations "${N_PERMUTATIONS}" \
             --n_jobs 45 \
-            > "/hpc/group/coganlab/nanlinshi/subcortical/logs/connectivity_${OPTION}_${TRAIN_ROI}_${BAND}_${DATATYPE}.out" \
-            2> "/hpc/group/coganlab/nanlinshi/subcortical/logs/connectivity_${OPTION}_${TRAIN_ROI}_${BAND}_${DATATYPE}.err"
+            > "/hpc/home/akm87/out/Decode/CCA_SVM_${OPTION}_${TRAIN_ROI}_${DECODE_TYPE}.out" \
+            2> "/hpc/home/akm87/out/Decode/CCA_SVM_${OPTION}_${TRAIN_ROI}_${DECODE_TYPE}.err"
         echo "Exit code: $?"
     done
 done
