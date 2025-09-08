@@ -22,6 +22,7 @@ from ieeg.calc.oversample import MinimumNaNSplit
 import logging
 import sys
 from tqdm import tqdm
+import os
 
 logging.basicConfig(
     level=logging.INFO,
@@ -31,75 +32,62 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+def get_times(decode_type):
+    match decode_type:
+        case 'spatiotemporal':
+            tmin = 0
+            tmax = 1
+        case 'sliding_window':
+            tmin = -0.5
+            tmax = 1
+    return tmin, tmax
+
+
+def get_epochs(option):
+    match option:
+        case 'stim_sound2sound':
+            train_epoch, test_epoch = 'stim_sound_LS', 'stim_sound_LS'
+        case 'stim_sound2image':
+            train_epoch, test_epoch = 'stim_sound_LS', 'stim_image_LS'
+        case 'stim_sound2text':
+            train_epoch, test_epoch = 'stim_sound_LS', 'stim_text_LS'
+        case 'stim_image2sound':
+            train_epoch, test_epoch = 'stim_image_LS', 'stim_sound_LS'
+        case 'stim_image2image':
+            train_epoch, test_epoch = 'stim_image_LS', 'stim_image_LS'
+        case 'stim_image2text':
+            train_epoch, test_epoch = 'stim_image_LS', 'stim_text_LS'
+        case 'stim_text2sound':
+            train_epoch, test_epoch = 'stim_text_LS', 'stim_sound_LS'
+        case 'stim_text2image':
+            train_epoch, test_epoch = 'stim_text_LS', 'stim_image_LS'
+        case 'stim_text2text':
+            train_epoch, test_epoch = 'stim_text_LS', 'stim_text_LS'
+
+    return train_epoch, test_epoch
 
 def main(
-    bids_root,
+    root,
+    decode_type,
     train_roi,
     test_rois,
-    band,
-    datatype,
-    variance,
     n_components,
     n_permutations,
     n_jobs,
     n_folds,
-    option='encode2encode',
+    option,
 ):
     
     # load X1 and X2
-    match option:
-        case 'encode2encode':
-            # train on encode, test on encode, both with 0->0.5s, both perception
-            train_phase, test_phase = 'perception', 'perception'
-            train_tmin, train_tmax = 0, 0.5
-            test_tmin, test_tmax = 0, 0.5
-        case 'planning2planning':
-            # train on planning, test on planning, both with -0.6->-0.1s, both production
-            train_phase, test_phase = 'production', 'production'
-            train_tmin, train_tmax = -0.6, -0.1
-            test_tmin, test_tmax = -0.6, -0.1
-        case 'execution2execution':
-            # train on execution, test on execution, both with -0.25->-0.25s, both production
-            train_phase, test_phase = 'production', 'production'
-            train_tmin, train_tmax = -0.25, 0.25
-            test_tmin, test_tmax = -0.25, 0.25
-        case 'feedback2feedback':
-            # train on feedback, test on feedback, both with 0->0.5s, both production
-            train_phase, test_phase = 'production', 'production'
-            train_tmin, train_tmax = 0, 0.5
-            test_tmin, test_tmax = 0, 0.5
-        case 'encode2planning':
-            # train on encode, test on planning perception(0,0.5)->production(-0.6,-0.1)
-            train_phase, test_phase = 'perception', 'production'
-            train_tmin, train_tmax = 0, 0.5
-            test_tmin, test_tmax = -0.6, -0.1
-        case 'encode2execution':
-            # train on encode, test on execution perception(0,0.5)->production(-0.25,-0.25)
-            train_phase, test_phase = 'perception', 'production'
-            train_tmin, train_tmax = 0, 0.5
-            test_tmin, test_tmax = -0.25, 0.25
-        case 'encode2feedback':
-            # train on encode, test on feedback perception(0,0.5)->production(0,0.5)
-            train_phase, test_phase = 'perception', 'production'
-            train_tmin, train_tmax = 0, 0.5
-            test_tmin, test_tmax = 0, 0.5
-        case 'planning2execution':
-            # train on planning, test on execution production(-0.6,-0.1)->production(-0.25,-0.25)
-            train_phase, test_phase = 'production', 'production'
-            train_tmin, train_tmax = -0.6, -0.1
-            test_tmin, test_tmax = -0.25, 0.25
-        case 'planning2feedback':
-            # train on planning, test on feedback production(-0.6,-0.1)->production(0,0.5)
-            train_phase, test_phase = 'production', 'production'
-            train_tmin, train_tmax = -0.6, -0.1
-            test_tmin, test_tmax = 0, 0.5
-        case 'execution2feedback':
-            # train on execution, test on feedback production(-0.25,-0.25)->production(0,0.5)
-            train_phase, test_phase = 'production', 'production'
-            train_tmin, train_tmax = -0.25, 0.25
-            test_tmin, test_tmax = 0, 0.5
+    train_epoch, test_epoch = get_epochs(option)
+
+    # currently using same timing for training and testing.
+    # Can add tmin, tmax to get_epochs if I want to do different
+    # times for training and testing
+    tmin, tmax = get_times(decode_type)
+
     
-    X1_, y1_ = load_roi_data(bids_root, train_roi, train_phase, band, datatype, tmin=train_tmin, tmax=train_tmax)
+    X1_, y1_ = load_roi_data(root, train_roi, train_epoch, tmin=tmin, tmax=tmax)
     scores, baselines, p_values = [], [], []
     valid_test_rois = []
     
@@ -109,7 +97,7 @@ def main(
         
         pbar.set_description(f"Processing {test_roi}")
         
-        X2_, y2_ = load_roi_data(bids_root, test_roi, test_phase, band, datatype, tmin=test_tmin, tmax=test_tmax)
+        X2_, y2_ = load_roi_data(root, test_roi, test_epoch, tmin=tmin, tmax=tmax)
     
         # balance datasets
         X1, X2, y1, y2 = _balance_datasets(X1_.copy(), y1_.copy(), X2_.copy(), y2_.copy())
@@ -117,7 +105,7 @@ def main(
         estimator = make_pipeline(
             Vectorizer(),
             StandardScaler(),
-            PCA(n_components=variance, random_state=42),
+            # PCA(n_components=variance, random_state=42),
             SVC(kernel='linear', random_state=42)
         )
         
@@ -153,10 +141,10 @@ def main(
     
     # save results as h5 file
     save_path = BIDSPath(
-        root='./results/PhonemeSequence',
-        datatype=f'(cross)(connect)({option}){datatype}',
+        root=os.path.join(root, 'derivatives', 'decoding'),
+        datatype=f'(CCA)(SVM)({option}){decode_type}',
         description=option,
-        suffix=band,
+        suffix=option,
         extension='.h5',
         check=False
     )
@@ -170,11 +158,10 @@ def main(
         f.create_dataset('train_roi', data=train_roi)
         f.create_dataset('test_rois', data=valid_test_rois)
         
-        f.attrs['train_on'] = train_phase
-        f.attrs['test_on'] = test_phase
-        f.attrs['band'] = band
-        f.attrs['datatype'] = datatype
-        f.attrs['variance'] = variance
+        f.attrs['train_on'] = train_epoch
+        f.attrs['test_on'] = test_epoch
+        f.attrs['decode_type'] = decode_type
+        # f.attrs['variance'] = variance
         f.attrs['n_components'] = n_components
         f.attrs['n_permutations'] = n_permutations
         f.attrs['n_folds'] = n_folds
@@ -184,22 +171,22 @@ def main(
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--bids_root", type=str,
-                        default="/cwork/ns458/BIDS-1.4_Phoneme_sequencing/BIDS/derivatives/decoding(ROI)")
+    parser.add_argument("--root", type=str,
+                        default="/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS")
     parser.add_argument("--decode_type", type=str, default='spatiotemporal')
     parser.add_argument("--train_roi", type=str, default="SM_common_AIT")
-    parser.add_argument("--test_rois", nargs=str, default="SM_common_AIT")
+    parser.add_argument("--test_roi", nargs='+', default=["SM_common_AIT"])
     parser.add_argument("--n_components", type=int, default=10)
     parser.add_argument("--n_permutations", type=int, default=300)
     parser.add_argument("--n_jobs", type=int, default=-1)
     parser.add_argument("--n_folds", type=int, default=10)
-    # parser.add_argument("--option", type=str, default='encode2execution', 
-    #                     choices=['stim_sound2sound', 'stim_sound2image', 'stim_sound2text',
-    #                              'stim_image2sound', 'stim_image2image', 'stim_image2text',
-    #                              'stim_text2sound', 'stim_text2image', 'stim_text2text',
-    #                              'resp_sound2sound', 'resp_sound2image', 'resp_sound2text',
-    #                              'resp_image2sound', 'resp_image2image', 'resp_image2text',
-    #                              'resp_text2sound', 'resp_text2image', 'resp_text2text'])
+    parser.add_argument("--option", type=str, default='stim_sound2image', 
+                        choices=['stim_sound2sound', 'stim_sound2image', 'stim_sound2text',
+                                 'stim_image2sound', 'stim_image2image', 'stim_image2text',
+                                 'stim_text2sound', 'stim_text2image', 'stim_text2text']) #,
+                                #  'resp_sound2sound', 'resp_sound2image', 'resp_sound2text',
+                                #  'resp_image2sound', 'resp_image2image', 'resp_image2text',
+                                #  'resp_text2sound', 'resp_text2image', 'resp_text2text'])
     args = parser.parse_args()
     main(**vars(args))
     

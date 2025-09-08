@@ -32,6 +32,12 @@ ROIS=(
   pSTSl pSTSr
 )
 
+# loop through and run on 
+TRAIN_EPOCH=('stim_sound_LS', 'stim_image_LS', 'stim_text-LS')
+TEST_EPOCH=('stim_sound_LS', 'stim_image_LS', 'stim_text_LS')
+
+TRAIN_ROI=()
+
 
 # BIDS_ROOT="/cwork/ns458/BIDS-1.4_Phoneme_sequencing/BIDS"
 # BANDS=('highgamma')
