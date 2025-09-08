@@ -1,6 +1,6 @@
 #!/bin/bash
 
-#SBATCH --job-name=connectivity
+#SBATCH --job-name=CCA_SVM
 #SBATCH --output=/hpc/group/coganlab/nanlinshi/subcortical/logs/connectivity.out
 #SBATCH --error=/hpc/group/coganlab/nanlinshi/subcortical/logs/connectivity.err
 #SBATCH --time=7-00:00:00
@@ -8,7 +8,7 @@
 #SBATCH --cpus-per-task=48
 #SBATCH --partition=common
 #SBATCH --chdir=/hpc/group/coganlab/nanlinshi/subcortical
-#SBATCH --array=0-24%25
+#SBATCH --array=0-12
 
 # FIX BELOW
 module purge
@@ -17,20 +17,14 @@ conda activate ieeg
 
 # ROI list
 ROIS=(
-  IFGl IFGr
-  INSl INSr 
-  IPLl IPLr
-  ITGl ITGr 
-  MFGl MFGr 
-  MTGl MTGr
-  PhGl PhGr 
-  PoGl PoGr
-  PrGl PrGr 
-  SFGl SFGr
-  SPLl SPLr 
-  STGl STGr
-  pSTSl pSTSr
+    stim_sound_LS stim_image_LS stim_text_LS
+    sound_SM_AIT image_SM_AIT text_SM_AIT
+    sensory_sound sensory_image sensory_text
+    SM_common_AIT SM_all_AIT
+    occipital vwfa
 )
+
+DECODE_TYPES=(spatiotemporal)
 
 # loop through and run on 
 TRAIN_EPOCH=('stim_sound_LS', 'stim_image_LS', 'stim_text-LS')
@@ -43,11 +37,11 @@ TRAIN_ROI=()
 # BANDS=('highgamma')
 # DATATYPES=('phoneme')
 
-# OPTIONS=('encode2encode' 'encode2planning' 
-#          'encode2execution' 'encode2feedback' 
-#          'planning2planning' 'planning2execution' 
-#          'planning2feedback' 'execution2execution' 
-#          'feedback2execution' 'feedback2feedback')
+OPTIONS=(
+    stim_sound2sound stim_sound2image stim_sound2text
+    stim_image2sound stim_image2image stim_image2text
+    stim_text2sound stim_text2image stim_text2text
+    )
 
 
 # VARIANCE=0.8
@@ -56,35 +50,29 @@ TRAIN_ROI=()
 # N_FOLDS=10
 
 # # Get the train ROI for this job
-# TRAIN_ROI=${ROIS[$SLURM_ARRAY_TASK_ID]}
+TRAIN_ROI=${ROIS[$SLURM_ARRAY_TASK_ID]}
 
-# echo "Job ID: ${SLURM_JOB_ID}"
-# echo "Array Task ID: ${SLURM_ARRAY_TASK_ID}"
-# echo "Train ROI: ${TRAIN_ROI}"
+echo "Job ID: ${SLURM_JOB_ID}"
+echo "Array Task ID: ${SLURM_ARRAY_TASK_ID}"
+echo "Train ROI: ${TRAIN_ROI}"
 
-# # Run connectivity analysis for this ROI
-# for BAND in "${BANDS[@]}"; do
-#     for DATATYPE in "${DATATYPES[@]}"; do
-#         for OPTION in "${OPTIONS[@]}"; do
-#             echo "Processing: ${TRAIN_ROI} -> all ROIs (band=${BAND}, datatype=${DATATYPE}, option=${OPTION})"
+# Run  analysis for this ROI
+for DECODE_TYPE in "${DECODE_TYPES[@]}"; do
+    for OPTION in "${OPTIONS[@]}"; do
+        echo "Processing: ${TRAIN_ROI} -> all ROIs (Decode type = ${DECODE_TYPE}, option = ${OPTION})"
 
-#             python src/connect.py \
-#                 --option "${OPTION}" \
-#                 --bids_root "${BIDS_ROOT}/derivatives/decoding(ROI)" \
-#                 --train_roi "${TRAIN_ROI}" \
-#                 --test_rois "${ROIS[@]}" \
-#                 --band "${BAND}" \
-#                 --datatype "${DATATYPE}" \
-#                 --variance "${VARIANCE}" \
-#                 --n_components "${N_COMPONENTS}" \
-#                 --n_permutations "${N_PERMUTATIONS}" \
-#                 --n_jobs 45 \
-#                 --n_folds "${N_FOLDS}" \
-#                 > "/hpc/group/coganlab/nanlinshi/subcortical/logs/connectivity_${OPTION}_${TRAIN_ROI}_${BAND}_${DATATYPE}.out" \
-#                 2> "/hpc/group/coganlab/nanlinshi/subcortical/logs/connectivity_${OPTION}_${TRAIN_ROI}_${BAND}_${DATATYPE}.err"
-#             echo "Exit code: $?"
-#         done
-#     done
-# done
+        python cca_decode.py \
+            --option "${OPTION}" \
+            --decode_type "${DECODE_TYPE}" \
+            --train_roi "${TRAIN_ROI}" \
+            --test_rois "${ROIS[@]}" \
+            --n_components "${N_COMPONENTS}" \
+            --n_permutations "${N_PERMUTATIONS}" \
+            --n_jobs 45 \
+            > "/hpc/group/coganlab/nanlinshi/subcortical/logs/connectivity_${OPTION}_${TRAIN_ROI}_${BAND}_${DATATYPE}.out" \
+            2> "/hpc/group/coganlab/nanlinshi/subcortical/logs/connectivity_${OPTION}_${TRAIN_ROI}_${BAND}_${DATATYPE}.err"
+        echo "Exit code: $?"
+    done
+done
 
 echo "Completed processing for ROI: ${TRAIN_ROI}"
