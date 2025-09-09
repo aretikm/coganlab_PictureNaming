@@ -217,11 +217,17 @@ class CrossDecoder(BaseEstimator, ClassifierMixin):
         estimator: Pipeline,
         n_components: int = 10, # Number of CCA components
         random_state: int = 42, # Random seed
+        decode_type: str = 'spatiotemporal', # What kind of decoding to do
+        window_size: int = 10, # only matters if decode_type == 'sliding_window
+        step_size: int = 1
     ):
          
         self.n_components = n_components
         self.random_state = random_state
         self.estimator = estimator
+        self.decode_type = decode_type
+        self.window_size = window_size
+        self.step_size = step_size
          
     def fit(self, X1, y1, X2, y2):
         """Fit the cross-modality decoder with CCA alignment.
@@ -264,16 +270,29 @@ class CrossDecoder(BaseEstimator, ClassifierMixin):
         # Balance datasets to ensure equal trials per class across regions
         # This is crucial for fair cross-domain comparison
         assert np.array_equal(y1, y2), "Labels must be aligned"
-        y = y1
-        
         # Fit CCA and transform both regions to aligned space
         # Output shape: (epoch, component, time) where components are CCA dimensions
         X1_cca, X2_cca = self.fit_and_transform_cca(X1, X2) # probably would add a param here to do this on the trial dimension
+        y = y1
         
-        # Train classifier on source region's CCA-aligned data
-        # This learns the mapping from aligned neural patterns to class labels
-        self.estimator.fit(X1_cca, y)
-        
+        if self.decode_type == 'spatiotemporal':    
+            # Train classifier on source region's CCA-aligned data
+            # This learns the mapping from aligned neural patterns to class labels
+            self.estimator.fit(X1_cca, y)
+            
+        elif self.decode_type == 'sliding_window':
+            assert self.window_size is not None and self.step_size is not None, "Must set window and step size for sliding window decoding"
+
+            # get all the time windows
+            X1_windows = self._window_data(X1_cca, self.window_size, self.step_size)
+
+            self.estimators_ = []
+            # fit estimator on each window and store for later
+            for X_win in X1_windows:
+                clf = clone(self.estimator)
+                clf.fit(X_win, y)
+                self.estimators_.append(clf)
+
         return self
         
     def predict(self, X2):
@@ -304,9 +323,21 @@ class CrossDecoder(BaseEstimator, ClassifierMixin):
         X2_cca = self.transform_cca(X2)
         
         # Apply trained classifier to make predictions
-        predicted = self.estimator.predict(X2_cca)
+        if self.decode_type == 'spatiotemporal':
+            predicted = self.estimator.predict(X2_cca)
+            return predicted
         
-        return predicted # probably returning y true here
+        elif self.decode_type == 'sliding_window':
+            X2_windows = self._window_data(X2_cca, self.window_size, self.step_size)
+            predictions = []
+
+            for clf, X_win in zip(self.estimators_, X2_windows):
+                pred = clf.predict(X_win)
+                predictions.append(pred)
+
+            return np.array(predictions)
+        
+        
         
     def fit_and_transform_cca(self, X1, X2):
         """Fit CCA alignment and transform both modalities' data.
@@ -455,6 +486,49 @@ class CrossDecoder(BaseEstimator, ClassifierMixin):
         logger.info(f"Balanced dataset: {len(y1_balanced)} trials total")
         
         return X1_balanced, X2_balanced, y1_balanced
+    
+    def _window_data(self, X, window_size, step_size):
+        '''Slice a 3D neural dataset into overlapping or non-overlapping temporal windows.
+
+        This helper function splits input data along the time axis into a series of 
+        windows of specified length and step size. Each window retains the original 
+        dimensions for epochs and components, producing a list of 3D arrays. 
+
+        Parameters
+        ----------
+        X : ndarray, shape (n_epochs, n_components, n_time)
+            Input neural data. `n_epochs` is the number of trials, 
+            `n_components` is the number of channels or CCA components, 
+            and `n_time` is the number of time points per trial.
+        window_size : int
+            Length of each window in samples (number of time points per window).
+        step_size : int
+            Step size in samples to move the window along the time axis.
+            For non-overlapping windows, set `step_size == window_size`.
+
+        Returns
+        -------
+        X_windowed : list of ndarray
+            A list of 3D arrays, each of shape (n_epochs, n_components, window_size),
+            corresponding to the slices of `X` along the time axis.
+
+        Notes
+        -----
+        - The last few time points may be discarded if the total length is not an exact
+        multiple of the step size.
+        - This function does **not flatten** the windows; flattening should be done
+        later if the windows are to be used as input to a 2D classifier.
+        '''
+            
+        n_epochs, n_components, n_time = X.shape
+        windows = range(0, n_time - window_size + 1, step_size)
+
+        X_windowed = []
+        for start in windows:
+            end = start + window_size
+            # X_win = X[:, :, start:end]
+            X_windowed.append(X[:, :, start:end])
+        return X_windowed
 
 
 def cross_domain_cv_predict(
@@ -525,6 +599,76 @@ def cross_domain_cv_predict(
     return y_pred
 
 
+def cross_domain_cv_predict_sliding(
+    X1,
+    y1,
+    X2,
+    y2,
+    cv,
+    cross_decoder,
+    n_jobs: int = -1,
+    predict_method: str = "predict"
+):
+    """Cross-domain OOF-style sliding window predictions on XB:
+        for each temporal window, fit the classifier on the source domain (A_train)
+        and predict on the same window in the target domain (B_test).
+
+        Parameters are analogous to cross_domain_cv_score, with:
+        - predict_method: 'predict' | 'predict_proba' | 'decision_function'
+
+        Returns
+        - y_pred: array aligned to y (index-wise), containing predictions for XB at test folds.
+                For 'predict', shape (n_samples,);
+                For 'predict_proba' or 'decision_function', shape (n_samples, n_outputs).
+    """
+    # Only 'predict' is currently supported by CrossDecoder
+    if predict_method != "predict":
+        raise ValueError("Only 'predict' is supported by CrossDecoder in CV mode.")
+
+    splits = list(cv.split(X1, y1))
+    if len(splits) == 0:
+        raise ValueError("CV splitter produced no splits")
+    
+
+    def one_fold(train_idx, test_idx):
+        dec = clone(cross_decoder)
+        X1_train, X1_test, y1_train, y1_test = sample_fold(
+            X1,
+            y1,
+            train_idx,
+            test_idx,
+        )
+        X2_train, X2_test, y2_train, y2_test = sample_fold(
+            X2,
+            y2,
+            train_idx,
+            test_idx,
+        )
+
+        # Fit the decoder (sliding window mode already handled in decoder)
+        dec.fit(X1_train, y1_train, X2_train, y2_train)
+
+        # Predict: now returns (n_windows, n_epochs_in_fold)
+        pred_windows = dec.predict(X2_test)
+        return test_idx, pred_windows  # keep windows separate
+    
+    n_epochs, n_components, n_time = X1.shape
+    n_windows = (n_time - cross_decoder.window_size) // cross_decoder.step_size + 1
+    y_pred = np.zeros((n_windows, n_epochs))
+
+    # run cross-validation with progress bar
+    # results = Parallel(n_jobs=n_jobs)(
+    #     delayed(one_fold)(tr, te) for tr, te in tqdm(splits, desc="CV folds")
+    # )
+
+    results = [one_fold(tr, te) for tr, te in splits]
+
+    for te, pred_windows in results:
+        # pred_windows.shape = (n_windows, n_epochs_in_fold)
+        y_pred[:, te] = pred_windows
+
+
+
 def cross_domain_cv_score(
     X1,
     y1,
@@ -550,7 +694,25 @@ def cross_domain_cv_score(
         predict_method=predict_method,
     )
     
-    return accuracy_score(y2, y_pred), 
+    return accuracy_score(y2, y_pred)
+
+
+def cross_domain_cv_score_sliding(
+        X1,
+        y1,
+        X2,
+        y2,
+        cv,
+        cross_decoder,
+        n_jobs: int = -1,
+        predict_method: str = "predict"
+):
+    """Cross-domain OOF-style sliding window predictions on XB:
+        for each temporal window, fit the classifier on the source domain (A_train)
+        and predict on the same window in the target domain (B_test)."""
+    from sklearn.metrics import accuracy_score
+
+
     
 
 def cross_domain_permutation_scores(
@@ -719,18 +881,45 @@ def main( # add more arguments if adding more to the parser
     )
     
     msn = MinimumNaNSplit(n_splits=n_folds, n_repeats=1)
+
+    if decode_type == 'sliding_window':
+        print(f"Running Sliding Window")
+        cross_decoder = CrossDecoder(
+            estimator=estimator,
+            n_components=n_components,
+            random_state=42,
+            decode_type=decode_type
+        )
+        cross_domain_cv_predict_sliding(
+            X1,
+            y1,
+            X2,
+            y2,
+            msn,
+            cross_decoder,
+        )
+
+    else:
+        cross_decoder = CrossDecoder(
+            estimator=estimator,
+            n_components=n_components,
+            random_state=42,
+        )
     
-    obs_scores, perm_scores, p_value = cross_domain_permutation_scores(
-        X1 = X1,
-        X2 = X2,
-        y1 = y1,
-        y2 = y2,
-        cv = msn,
-        cross_decoder = cross_decoder,
-        n_jobs=n_jobs,
-        n_permutations=n_permutations,
-    )
-    
+        obs_scores, perm_scores, p_value = cross_domain_permutation_scores(
+            X1 = X1,
+            X2 = X2,
+            y1 = y1,
+            y2 = y2,
+            cv = msn,
+            cross_decoder = cross_decoder,
+            n_jobs=n_jobs,
+            n_permutations=n_permutations,
+        )
+        print('obs_scores:', np.mean(obs_scores))
+        print('perm_scores:', np.mean(perm_scores))
+        print('p_value:', p_value)
+        
     # # score = cross_domain_cv_score(
     # #     X1 = X1,
     # #     X2 = X2,
@@ -740,11 +929,6 @@ def main( # add more arguments if adding more to the parser
     # #     cross_decoder = cross_decoder,
     # #     n_jobs=n_jobs,
     # # )
-    
-    print('obs_scores:', np.mean(obs_scores))
-    print('perm_scores:', np.mean(perm_scores))
-    print('p_value:', p_value)
-    
     
     # cross_decoder.fit(X1, y1, X2, y2)
     
@@ -762,8 +946,8 @@ if __name__ == "__main__":
     parser.add_argument("--root", type=str,
                         default="/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS")
     parser.add_argument("--decode_type", type=str, default='spatiotemporal')
-    parser.add_argument("--train_roi", type=str, default="SM_common_AIT")
-    parser.add_argument("--test_roi", type=str, default="SM_common_AIT")
+    parser.add_argument("--train_roi", type=str, default="sensory_text")
+    parser.add_argument("--test_roi", type=str, default="sensory_text")
     parser.add_argument("--train_epoch", type=str, default='stim_sound_LS')
     parser.add_argument("--test_epoch", type=str, default='stim_image_LS')
     parser.add_argument("--tminmax", type=tuple, default=(0, 1))
