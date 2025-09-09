@@ -14,7 +14,8 @@ module purge
 source ~/.bashrc
 conda activate PN
 
-# ROI list
+# ROI list - electrodes to use in decoding
+#   - Names match dictionary keys in sig_idx.keys()
 ROIS=(
     stim_sound_LS stim_image_LS stim_text_LS
     sound_SM_AIT image_SM_AIT text_SM_AIT
@@ -23,25 +24,16 @@ ROIS=(
     occipital vwfa
 )
 
-DECODE_TYPES=(spatiotemporal)
-
-# loop through and run on 
-TRAIN_EPOCH=('stim_sound_LS', 'stim_image_LS', 'stim_text-LS')
-TEST_EPOCH=('stim_sound_LS', 'stim_image_LS', 'stim_text_LS')
-
-TRAIN_ROI=()
-
-
-# BIDS_ROOT="/cwork/ns458/BIDS-1.4_Phoneme_sequencing/BIDS"
-# BANDS=('highgamma')
-# DATATYPES=('phoneme')
-
+# Options for train 2 test
 OPTIONS=(
     "(stim)sound2sound" "(stim)sound2image" "(stim)sound2text"
     "(stim)image2sound" "(stim)image2image" "(stim)image2text"
     "(stim)text2sound" "(stim)text2image" "(stim)text2text"
     )
 
+
+# will add option for sliding window
+DECODE_TYPES=(spatiotemporal)
 
 # VARIANCE=0.8
 N_COMPONENTS=10
