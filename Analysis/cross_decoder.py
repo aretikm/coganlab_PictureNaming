@@ -654,19 +654,20 @@ def cross_domain_cv_predict_sliding(
     
     n_epochs, n_components, n_time = X1.shape
     n_windows = (n_time - cross_decoder.window_size) // cross_decoder.step_size + 1
-    y_pred = np.zeros((n_windows, n_epochs))
+    y_pred = np.zeros((n_windows, n_epochs), dtype=object)
 
     # run cross-validation with progress bar
-    # results = Parallel(n_jobs=n_jobs)(
-    #     delayed(one_fold)(tr, te) for tr, te in tqdm(splits, desc="CV folds")
-    # )
+    results = Parallel(n_jobs=n_jobs)(
+        delayed(one_fold)(tr, te) for tr, te in tqdm(splits, desc="CV folds")
+    )
 
-    results = [one_fold(tr, te) for tr, te in splits]
+    # results = [one_fold(tr, te) for tr, te in splits]
 
     for te, pred_windows in results:
         # pred_windows.shape = (n_windows, n_epochs_in_fold)
         y_pred[:, te] = pred_windows
-
+    
+    return y_pred
 
 
 def cross_domain_cv_score(
@@ -711,6 +712,20 @@ def cross_domain_cv_score_sliding(
         for each temporal window, fit the classifier on the source domain (A_train)
         and predict on the same window in the target domain (B_test)."""
     from sklearn.metrics import accuracy_score
+
+    # Get OOF predictions: shape (n_windows, n_samples)
+    y_pred = cross_domain_cv_predict_sliding(
+        X1, y1, X2, y2, cv, cross_decoder,
+        n_jobs=n_jobs, predict_method=predict_method
+    )
+
+    # Compute accuracy per window
+    scores = np.array([
+        accuracy_score(y2, y_pred_window)
+        for y_pred_window in y_pred
+    ])
+
+    return scores
 
 
     
@@ -890,7 +905,7 @@ def main( # add more arguments if adding more to the parser
             random_state=42,
             decode_type=decode_type
         )
-        cross_domain_cv_predict_sliding(
+        cross_domain_cv_score_sliding(
             X1,
             y1,
             X2,
