@@ -46,23 +46,23 @@ def get_times(decode_type):
 def get_epochs(option):
     use_suff = 'LS'
     match option:
-        case 'stim_sound2sound':
+        case '(stim)sound2sound':
             train_epoch, test_epoch = 'stim_sound', 'stim_sound'
-        case 'stim_sound2image':
+        case '(stim)sound2image':
             train_epoch, test_epoch = 'stim_sound', 'stim_image'
-        case 'stim_sound2text':
+        case '(stim)sound2text':
             train_epoch, test_epoch = 'stim_sound', 'stim_text'
-        case 'stim_image2sound':
+        case '(stim)image2sound':
             train_epoch, test_epoch = 'stim_image', 'stim_sound'
-        case 'stim_image2image':
+        case '(stim)image2image':
             train_epoch, test_epoch = 'stim_image', 'stim_image'
-        case 'stim_image2text':
+        case '(stim)image2text':
             train_epoch, test_epoch = 'stim_image', 'stim_text'
-        case 'stim_text2sound':
+        case '(stim)text2sound':
             train_epoch, test_epoch = 'stim_text', 'stim_sound'
-        case 'stim_text2image':
+        case '(stim)text2image':
             train_epoch, test_epoch = 'stim_text', 'stim_image'
-        case 'stim_text2text':
+        case '(stim)text2text':
             train_epoch, test_epoch = 'stim_text', 'stim_text'
 
     train_epoch += f'_{use_suff}'

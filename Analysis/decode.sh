@@ -7,7 +7,7 @@
 #SBATCH --cpus-per-task=48
 #SBATCH --partition=coganlab-gpu,common,scavenger
 #SBATCH --chdir=/hpc/home/akm87/scripts/coganlab_PictureNaming/Analysis
-#SBATCH --array=0#-12
+#SBATCH --array=1-12
 
 # FIX BELOW
 module purge
@@ -37,15 +37,15 @@ TRAIN_ROI=()
 # DATATYPES=('phoneme')
 
 OPTIONS=(
-    stim_sound2sound stim_sound2image stim_sound2text
-    stim_image2sound stim_image2image stim_image2text
-    stim_text2sound stim_text2image stim_text2text
+    "(stim)sound2sound" "(stim)sound2image" "(stim)sound2text"
+    "(stim)image2sound" "(stim)image2image" "(stim)image2text"
+    "(stim)text2sound" "(stim)text2image" "(stim)text2text"
     )
 
 
 # VARIANCE=0.8
-# N_COMPONENTS=10
-# N_PERMUTATIONS=200
+N_COMPONENTS=10
+N_PERMUTATIONS=300
 # N_FOLDS=10
 
 # # Get the train ROI for this job
