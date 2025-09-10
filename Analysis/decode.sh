@@ -25,11 +25,12 @@ ROIS=(
 )
 
 # Options for train 2 test
-OPTIONS=(
-    "(stim)sound2sound" "(stim)sound2image" "(stim)sound2text"
-    "(stim)image2sound" "(stim)image2image" "(stim)image2text"
-    "(stim)text2sound" "(stim)text2image" "(stim)text2text"
-    )
+OPTIONS=("(stim)image2sound")
+# OPTIONS=(
+#     "(stim)sound2sound" "(stim)sound2image" "(stim)sound2text"
+#     "(stim)image2sound" "(stim)image2image" "(stim)image2text"
+#     "(stim)text2sound" "(stim)text2image" "(stim)text2text"
+#     )
 
 
 # will add option for sliding window
