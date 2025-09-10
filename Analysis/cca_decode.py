@@ -17,7 +17,8 @@ from joblib import Parallel, delayed
 from sklearn.svm import SVC
 from sklearn.decomposition import PCA
 from cross_decoder import (CrossDecoder, cross_domain_permutation_scores, 
-                           load_roi_data, _balance_datasets, cross_domain_cv_score_sliding)
+                           load_roi_data, _balance_datasets, cross_domain_cv_score_sliding,
+                           cross_domain_permutation_scores_sliding)
 from ieeg.calc.oversample import MinimumNaNSplit
 import logging
 import sys
@@ -179,6 +180,8 @@ def main(
         f.attrs['n_components'] = n_components
         f.attrs['n_permutations'] = n_permutations
         f.attrs['n_folds'] = n_folds
+        f.attrs['tmin'] = tmin
+        f.attrs['tmax'] = tmax
     
     return
 
@@ -200,7 +203,7 @@ def run_sliding_window(root,
     # load train data
     X1_, y1_ = load_roi_data(root, train_roi, train_epoch, tmin=tmin, tmax=tmax)
 
-    all_scores = []
+    all_scores, baselines, p_values = [], [], []
     valid_test_rois = []
 
     pbar = tqdm(test_rois, desc='ROI processing')
@@ -230,7 +233,7 @@ def run_sliding_window(root,
         msn = MinimumNaNSplit(n_splits=n_folds, n_repeats=1)
 
         try:
-            scores = cross_domain_cv_score_sliding(
+            obs_scores, perm_scores, p_value = cross_domain_permutation_scores_sliding(
                 X1 = X1,
                 y1 = y1,
                 X2 = X2,
@@ -239,13 +242,18 @@ def run_sliding_window(root,
                 cross_decoder = cross_decoder
             )
 
-            all_scores.append(scores)
+            all_scores.append(obs_scores)
+            baselines.append(perm_scores)
+            p_values.append(p_value)
             valid_test_rois.append(test_roi)
         except:
             logger.warning(f"Failed to process test roi: {test_roi}")
 
     # stack across ROIs (shape: n_rois × n_windows × n_epochs)
     all_scores = np.stack(all_scores)
+    baselines = np.stack(baselines)
+    p_values = np.stack(p_values)
+    
 
     # save results
     decode_root = os.path.join(root, "derivatives", "decoding")
@@ -256,6 +264,8 @@ def run_sliding_window(root,
     save_path = os.path.join(network_root, datatype + ".h5")
     with h5py.File(save_path, "w") as f:
         f.create_dataset("scores", data=all_scores)
+        f.create_dataset("baseline", data=baselines)
+        f.create_dataset("p_values", data=p_values)
         f.create_dataset("train_roi", data=train_roi)
         f.create_dataset("test_rois", data=valid_test_rois)
 
@@ -264,8 +274,12 @@ def run_sliding_window(root,
         f.attrs["decode_type"] = decode_type
         f.attrs["n_components"] = n_components
         f.attrs["n_folds"] = n_folds
+        f.attrs["n_permutations"] = n_permutations
+        f.attrs["n_folds"] = n_folds
         f.attrs["window_size"] = cross_decoder.window_size
         f.attrs["step_size"] = cross_decoder.step_size
+        f.attrs["tmin"] = tmin
+        f.attrs["tmax"] = tmax
 
     return
 

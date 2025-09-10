@@ -799,6 +799,140 @@ def cross_domain_permutation_scores(
     return obs_scores, perm_scores, p_value
 
 
+def cross_domain_sliding_permutation_scores(
+    X1,
+    y1,
+    X2,
+    y2,
+    cv,
+    cross_decoder,
+    scoring: str = "accuracy",
+    n_permutations: int = 10,
+    n_jobs: int = -1,
+    random_state: int = 42,
+):
+    scorer = get_scorer(scoring)
+    splits = list(cv.split(X1, y1))
+    if len(splits) == 0:
+        raise ValueError("CV splitter produced no splits")
+
+    obs_scores = []
+    perm_scores = []
+    for tr, te in tqdm(splits, desc="Cross-validation"):
+        dec = clone(cross_decoder)
+        X1_train, X1_test, y1_train, y1_test = sample_fold(X1, y1, tr, te)
+        X2_train, X2_test, y2_train, y2_test = sample_fold(X2, y2, tr, te)
+
+        # Fit decoder on training data
+        dec.fit(X1_train, y1_train, X2_train, y2_train)
+
+
+def cross_domain_permutation_scores_sliding(
+    X1,
+    y1,
+    X2,
+    y2,
+    cv,
+    cross_decoder,
+    scoring: str = "accuracy",
+    n_permutations: int = 10,
+    n_jobs: int = -1,
+    random_state: int = 42,
+):
+    """Permutation test for cross-domain sliding-window decoding.
+    
+    Returns
+    -------
+    obs_scores : ndarray, shape (n_folds, n_windows)
+        Observed accuracy per fold per window.
+    perm_scores : ndarray, shape (n_folds, n_permutations, n_windows)
+        Permuted accuracy distributions per fold per window.
+    p_values : ndarray, shape (n_windows,)
+        P-value per window comparing observed vs. permuted distribution.
+    """
+    from sklearn.metrics import accuracy_score
+    splits = list(cv.split(X1, y1))
+    if len(splits) == 0:
+        raise ValueError("CV splitter produced no splits")
+
+    obs_scores = []
+    perm_scores = []
+
+    for tr, te in tqdm(splits, desc="Cross-validation"):
+        dec = clone(cross_decoder)
+        X1_train, X1_test, y1_train, y1_test = sample_fold(X1, y1, tr, te)
+        X2_train, X2_test, y2_train, y2_test = sample_fold(X2, y2, tr, te)
+
+        # Fit decoder on training data
+        dec.fit(X1_train, y1_train, X2_train, y2_train)
+
+        # Get windowed predictions on test set
+        y_pred_windows = dec.predict(X2_test)  # shape (n_windows, n_test)
+        n_windows = y_pred_windows.shape[0]
+
+        # Observed scores per window
+        obs_scores_fold = np.array([
+            accuracy_score(y2_test, y_pred_windows[w])
+            for w in range(n_windows)
+        ])
+        obs_scores.append(obs_scores_fold)
+
+        X1_train_cca, X2_train_cca = dec.fit_and_transform_cca(X1_train, X2_train)
+        X2_test_cca = dec.transform_cca(X2_test)
+
+        # RNG for this fold
+        rng_fold = np.random.RandomState(random_state)
+        seeds_fold = rng_fold.randint(0, 2**31 - 1, size=n_permutations)
+
+        def one_perm(seed):
+            r = np.random.RandomState(seed)
+            y1_train_perm = y1_train.copy()
+            r.shuffle(y1_train_perm)
+            # Predict on test set; returns (n_windows, n_test)
+            X1_windows = dec._window_data(X1_train_cca, dec.window_size, dec.step_size)
+            X2_windows = dec._window_data(X2_test_cca, dec.window_size, dec.step_size)
+            pred_perm = []
+
+            for X1_win, X2_win in zip(X1_windows, X2_windows):
+                clf = clone(dec.estimator)
+                clf.fit(X1_win, y1_train_perm)
+                pred = clf.predict(X2_win)
+                pred_perm.append(pred)
+
+             # Convert to array (n_windows, n_epochs_in_fold)
+            pred_perm = np.array(pred_perm)
+            n_windows = pred_perm.shape[0]
+            return np.array([
+                accuracy_score(y2_test, pred_perm[w])
+                for w in range(n_windows)
+            ])
+
+        # Parallel permutation loop → shape (n_permutations, n_windows)
+        # perm_scores_fold = np.stack(
+        #     Parallel(n_jobs=n_jobs)(
+        #         delayed(one_perm)(s) for s in tqdm(seeds_fold, desc="Permutations")
+        #     )
+        # )
+        perm_scores_fold = np.stack([one_perm(s) for s in seeds_fold])
+        perm_scores.append(perm_scores_fold)
+
+    # Convert to arrays
+    obs_scores = np.stack(obs_scores)  # (n_folds, n_windows)
+    perm_scores = np.stack(perm_scores)  # (n_folds, n_permutations, n_windows)
+
+    # Average across folds
+    mean_obs = obs_scores.mean(axis=0)  # (n_windows,)
+    mean_perm = perm_scores.mean(axis=0)  # (n_permutations, n_windows)
+
+    # p-value per window
+    p_values = np.array([
+        (np.sum(mean_perm[:, w] >= mean_obs[w]) + 1.0) / (n_permutations + 1.0)
+        for w in range(mean_obs.shape[0])
+    ])
+
+    return obs_scores, perm_scores, p_values
+
+
 def _balance_datasets(
     X1,
     y1,
@@ -901,13 +1035,13 @@ def main( # add more arguments if adding more to the parser
             random_state=42,
             decode_type=decode_type
         )
-        cross_domain_cv_score_sliding(
+        cross_domain_permutation_scores_sliding(
             X1,
             y1,
             X2,
             y2,
             msn,
-            cross_decoder,
+            cross_decoder
         )
 
     else:
@@ -961,7 +1095,7 @@ if __name__ == "__main__":
     parser.add_argument("--test_roi", type=str, default="sensory_text")
     parser.add_argument("--train_epoch", type=str, default='stim_sound_LS')
     parser.add_argument("--test_epoch", type=str, default='stim_image_LS')
-    parser.add_argument("--tminmax", type=tuple, default=(0, 1))
+    parser.add_argument("--tminmax", type=tuple, default=(-0.5, 1))
     parser.add_argument("--n_components", type=int, default=10)
     parser.add_argument("--n_permutations", type=int, default=300)
     parser.add_argument("--n_jobs", type=int, default=-1)
