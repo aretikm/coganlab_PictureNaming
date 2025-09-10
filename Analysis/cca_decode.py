@@ -283,7 +283,7 @@ if __name__ == "__main__":
     parser.add_argument("--n_folds", type=int, default=10)
     parser.add_argument("--option", type=str, default='(stim)sound2image', 
                         choices=['(stim)sound2sound', '(stim)sound2image', '(stim)sound2text',
-                                 '(stim)_image2sound', '(stim)image2image', '(stim)image2text',
+                                 '(stim)image2sound', '(stim)image2image', '(stim)image2text',
                                  '(stim)text2sound', '(stim)text2image', '(stim)text2text']) #,
                                 #  'resp_sound2sound', 'resp_sound2image', 'resp_sound2text',
                                 #  'resp_image2sound', 'resp_image2image', 'resp_image2text',
