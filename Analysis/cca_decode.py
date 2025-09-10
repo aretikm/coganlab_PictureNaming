@@ -17,7 +17,7 @@ from joblib import Parallel, delayed
 from sklearn.svm import SVC
 from sklearn.decomposition import PCA
 from cross_decoder import (CrossDecoder, cross_domain_permutation_scores, 
-                           load_roi_data, _balance_datasets)
+                           load_roi_data, _balance_datasets, cross_domain_cv_score_sliding)
 from ieeg.calc.oversample import MinimumNaNSplit
 import logging
 import sys
@@ -69,6 +69,7 @@ def get_epochs(option):
     test_epoch += f'_{use_suff}'
 
     return train_epoch, test_epoch
+
 
 def main(
     root,
@@ -182,6 +183,93 @@ def main(
     return
 
 
+def run_sliding_window(root,
+    decode_type,
+    train_roi,
+    test_rois,
+    n_components,
+    n_permutations,
+    n_jobs,
+    n_folds,
+    option
+    ):
+
+    train_epoch, test_epoch = get_epochs(option)
+    tmin, tmax = get_times(decode_type)
+
+    # load train data
+    X1_, y1_ = load_roi_data(root, train_roi, train_epoch, tmin=tmin, tmax=tmax)
+
+    all_scores = []
+    valid_test_rois = []
+
+    pbar = tqdm(test_rois, desc='ROI processing')
+    for test_roi in pbar:
+        pbar.set_description(f"Processing {test_roi}")
+
+        # load test data
+        X2_, y2_ = load_roi_data(root, test_roi, test_epoch, tmin=tmin, tmax=tmax)
+
+        # balance datasets
+        X1, X2, y1, y2 = _balance_datasets(X1_.copy(), y1_.copy(), X2_.copy(), y2_.copy())
+        
+        estimator = make_pipeline(
+            Vectorizer(),
+            StandardScaler(),
+            # PCA(n_components=variance, random_state=42),
+            SVC(kernel='linear', random_state=42)
+        )
+
+        cross_decoder = CrossDecoder(
+            estimator=estimator,
+            n_components=n_components,
+            random_state=42,
+            decode_type='sliding_window'
+        )
+
+        msn = MinimumNaNSplit(n_splits=n_folds, n_repeats=1)
+
+        try:
+            scores = cross_domain_cv_score_sliding(
+                X1 = X1,
+                y1 = y1,
+                X2 = X2,
+                y2 = y2,
+                cv = msn,
+                cross_decoder = cross_decoder
+            )
+
+            all_scores.append(scores)
+            valid_test_rois.append(test_roi)
+        except:
+            logger.warning(f"Failed to process test roi: {test_roi}")
+
+    # stack across ROIs (shape: n_rois × n_windows × n_epochs)
+    all_scores = np.stack(all_scores)
+
+    # save results
+    decode_root = os.path.join(root, "derivatives", "decoding")
+    datatype = f"(CCA-SVM)-{decode_type}-{option}"
+    network_root = os.path.join(decode_root, f"net-{train_roi}")
+    os.makedirs(network_root, exist_ok=True)
+
+    save_path = os.path.join(network_root, datatype + ".h5")
+    with h5py.File(save_path, "w") as f:
+        f.create_dataset("scores", data=all_scores)
+        f.create_dataset("train_roi", data=train_roi)
+        f.create_dataset("test_rois", data=valid_test_rois)
+
+        f.attrs["train_on"] = train_epoch
+        f.attrs["test_on"] = test_epoch
+        f.attrs["decode_type"] = decode_type
+        f.attrs["n_components"] = n_components
+        f.attrs["n_folds"] = n_folds
+        f.attrs["window_size"] = cross_decoder.window_size
+        f.attrs["step_size"] = cross_decoder.step_size
+
+    return
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=str,
@@ -201,6 +289,8 @@ if __name__ == "__main__":
                                 #  'resp_image2sound', 'resp_image2image', 'resp_image2text',
                                 #  'resp_text2sound', 'resp_text2image', 'resp_text2text'])
     args = parser.parse_args()
-    main(**vars(args))
-    
-    
+
+    if args.decode_type == 'spatiotemporal':
+        main(**vars(args))
+    elif args.decode_type == 'sliding_window':
+        run_sliding_window(**vars(args))

@@ -336,9 +336,7 @@ class CrossDecoder(BaseEstimator, ClassifierMixin):
                 predictions.append(pred)
 
             return np.array(predictions)
-        
-        
-        
+            
     def fit_and_transform_cca(self, X1, X2):
         """Fit CCA alignment and transform both modalities' data.
         
@@ -726,8 +724,6 @@ def cross_domain_cv_score_sliding(
     ])
 
     return scores
-
-
     
 
 def cross_domain_permutation_scores(
