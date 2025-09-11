@@ -30,7 +30,7 @@ def get_bids_layout(task_name, task_v):
     return layout
 
 
-def line_filter_wrapper(layout, sub, deriv_folder='clean', Snjobs: int = -1):
+def line_filter_wrapper(layout, sub, deriv_folder='clean', njobs: int = -1):
     ''' Perform line filtering
 
     Function takes a BIDS layout and subject ID
@@ -46,7 +46,7 @@ def line_filter_wrapper(layout, sub, deriv_folder='clean', Snjobs: int = -1):
     from ieeg.io import raw_from_layout, save_derivative
     from ieeg.mt_filter import line_filter
     print("Line Filtering Subject: {}".format(sub))
-    raw = raw_from_layout(layout, subject=sub, extension='.edf', preload=True)
+    raw = raw_from_layout(layout, subject=sub, extension='.edf', preload=True, desc=None)
 
     line_filter(raw, mt_bandwidth=10., n_jobs=njobs, copy=False, verbose=10,
         filter_length='700ms', freqs=[60], notch_widths=20)
@@ -55,6 +55,7 @@ def line_filter_wrapper(layout, sub, deriv_folder='clean', Snjobs: int = -1):
         notch_widths=20)
 
     PN_path = layout.root
+    print(PN_path)
 
     # Check if derivatives folder exists and create if not
     if not os.path.exists(os.path.join(PN_path, "derivatives")):
