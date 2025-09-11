@@ -94,7 +94,7 @@ def run_preprocessing(layout, subjects, task_list, epochs, debug, plot_in, mark)
 
             try:
                 if sub_task == 'line':
-                    ph.line_filter_wrapper(layout, sub)
+                    ph.line_filter_wrapper(layout, sub, deriv_folder='clean_withMusc')
                     continue
 
                 good = ph.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=mark)

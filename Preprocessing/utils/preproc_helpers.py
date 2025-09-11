@@ -30,7 +30,7 @@ def get_bids_layout(task_name, task_v):
     return layout
 
 
-def line_filter_wrapper(layout, sub, njobs: int = -1):
+def line_filter_wrapper(layout, sub, deriv_folder='clean', Snjobs: int = -1):
     ''' Perform line filtering
 
     Function takes a BIDS layout and subject ID
@@ -59,12 +59,12 @@ def line_filter_wrapper(layout, sub, njobs: int = -1):
     # Check if derivatives folder exists and create if not
     if not os.path.exists(os.path.join(PN_path, "derivatives")):
         os.mkdir(os.path.join(PN_path, "derivatives"))
-        os.mkdir(os.path.join(PN_path, "derivatives", "clean"))
-    elif not os.path.exists(os.path.join(PN_path, "derivatives", "clean")):
-        os.mkdir(os.path.join(PN_path, "derivatives", "clean"))
+        os.mkdir(os.path.join(PN_path, "derivatives", deriv_folder))
+    elif not os.path.exists(os.path.join(PN_path, "derivatives", deriv_folder)):
+        os.mkdir(os.path.join(PN_path, "derivatives", deriv_folder))
 
     # save the data
-    save_derivative(raw, layout, "clean", True)
+    save_derivative(raw, layout, deriv_folder, True)
     logger.info(f"Sub {sub} line filtered")
     return True
 
