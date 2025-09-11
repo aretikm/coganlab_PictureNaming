@@ -11,12 +11,13 @@ import config as config
 import preproc_helpers as ph
 
 from ieeg.io import get_data
+print("DONE IMPORTING")
 
 
 HOME = os.path.expanduser("~")
-LAB_root = os.path.join(HOME, "Box", "CoganLab")
-PN_path = os.path.join(LAB_root, "BIDS-1.3_PictureNaming", "BIDS")
-print(PN_path)
+# LAB_root = os.path.join(HOME, "Box", "CoganLab")
+# PN_path = os.path.join(LAB_root, "BIDS-1.3_PictureNaming", "BIDS")
+# print(PN_path)
 
 
 layout = get_data("PictureNaming", root=config.LAB_root)
