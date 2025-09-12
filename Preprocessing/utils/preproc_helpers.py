@@ -70,7 +70,7 @@ def line_filter_wrapper(layout, sub, deriv_folder='clean', njobs: int = -1):
     return True
 
 
-def load_data_wrapper(layout, sub, deriv, car, mark_chans, crop_empty=True):
+def load_data_wrapper(layout, sub, deriv, car, mark_chans, crop_empty=False):
     '''Loads data based on subject and derivative
 
     Args:
