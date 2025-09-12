@@ -4,7 +4,7 @@
 #SBATCH --output=/hpc/home/akm87/out/Decode/CCA_SVM.out
 #SBATCH --error=/hpc/home/akm87/out/Decode/CCA_SVM.err
 #SBATCH --mem=100G
-#SBATCH --cpus-per-task=48
+#SBATCH --cpus-per-task=10
 #SBATCH --partition=coganlab-gpu,common,scavenger
 #SBATCH --chdir=/hpc/home/akm87/scripts/coganlab_PictureNaming/Analysis
 #SBATCH --array=1-12
@@ -25,15 +25,14 @@ ROIS=(
 )
 
 # Options for train 2 test
-OPTIONS=("(stim)image2sound")
-# OPTIONS=(
-#     "(stim)sound2sound" "(stim)sound2image" "(stim)sound2text"
-#     "(stim)image2sound" "(stim)image2image" "(stim)image2text"
-#     "(stim)text2sound" "(stim)text2image" "(stim)text2text"
-#     )
+# OPTIONS=("(stim)image2sound")
+OPTIONS=(
+    "(stim)sound2sound" "(stim)sound2image" "(stim)sound2text"
+    "(stim)image2sound" "(stim)image2image" "(stim)image2text"
+    "(stim)text2sound" "(stim)text2image" "(stim)text2text"
+    )
 
 
-# will add option for sliding window
 DECODE_TYPES=(spatiotemporal)
 
 # VARIANCE=0.8
