@@ -118,7 +118,7 @@ def run_preprocessing(layout, subjects, task_list, epochs, debug, plot_in, mark)
                     ph.run_gamma_perm(layout, sub, good, epochs, base_epoch='stim_text_LS', base_time=(0, 0.5))
 
                 elif sub_task == 'plot_spec':
-                    ph.plot_specs(layout, sub, epochs)
+                    ph.plot_specs(layout, sub, good, epochs)
 
                 else:
                     msg = f"Unknown task specified: {sub_task}"

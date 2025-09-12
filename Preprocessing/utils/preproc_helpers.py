@@ -81,8 +81,9 @@ def load_data_wrapper(layout, sub, deriv, car, mark_chans, crop_empty=True):
         mark_chans (bool): Runs channel_outlier_marker if true
             This only needs to be done once per patient
     '''
-    from ieeg.io import raw_from_layout
+    from ieeg.io import raw_from_layout, update
     from ieeg.navigate import crop_empty_data, channel_outlier_marker
+    from ieeg.io import update
     logging.debug("Loading raw data for subject {}".format(sub))
     raw = raw_from_layout(layout.derivatives[("derivatives/" + deriv)],
                           subject=sub, desc=deriv,
@@ -180,17 +181,17 @@ def zip_epochs(epochs):
     return zip(out_epochs, t_s, names)
 
 
-def plot_specs(layout, sub, ep):
+def plot_specs(layout, sub, good, ep):
     '''Wrapper function to plot spectrograms without rerunning multitaper and wavelet.
     Can add param to plot only one or the other later.
     '''
     epochs = zip_epochs(ep)
     epoch, t, names = zip(*epochs) #unzips into epoch, t, and name
-    plot_chans(layout, sub, conds=names, spec_type='wavelet')
+    plot_chans(layout, sub, conds=names, spec_type='wavelet', good=good)
     #plot_chans(layout, sub, conds=names, spec_type='multitaper')
 
 
-def plot_chans(layout, sub, conds, spec_type, njobs: int = -1):
+def plot_chans(layout, sub, conds, spec_type, good=None, njobs: int = -1):
     '''Plots channel grids
 
     Args:
@@ -206,6 +207,9 @@ def plot_chans(layout, sub, conds, spec_type, njobs: int = -1):
     for cond in conds:
         filename = os.path.join(layout.root, 'derivatives', 'spec', spec_type, sub, f'{cond}-tfr.h5')
         spec = mne.time_frequency.read_tfrs(filename)
+        if good:
+            fnames = [os.path.relpath(f, layout.root) for f in good.filenames]
+            spec.info['description'] = "files: " + ",".join(fnames)
         # info_file = os.path.join(layout.root, spec.info['subject_info']['files'][0])
         # load the first file back out
         desc = spec.info['description']
@@ -214,6 +218,7 @@ def plot_chans(layout, sub, conds, spec_type, njobs: int = -1):
             info_file = os.path.join(layout.root, fnames[0])
             # info_file = info_file.replace(" ", "")
             all_bad = get_bad_chans(info_file)
+            print(all_bad)
         else:
             raise ValueError("No filenames found in info['description']")
         # all_bad = get_bad_chans(info_file)
