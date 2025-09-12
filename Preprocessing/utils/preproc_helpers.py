@@ -70,7 +70,7 @@ def line_filter_wrapper(layout, sub, deriv_folder='clean', njobs: int = -1):
     return True
 
 
-def load_data_wrapper(layout, sub, deriv, car, mark_chans, crop_empty=False):
+def load_data_wrapper(layout, sub, deriv, car, mark_chans, crop_empty=True):
     '''Loads data based on subject and derivative
 
     Args:
@@ -96,6 +96,8 @@ def load_data_wrapper(layout, sub, deriv, car, mark_chans, crop_empty=False):
         good = raw
     if mark_chans:
         raw.info['bads'] = channel_outlier_marker(good, 3, 2)
+        update(raw, layout, "auto-detected from channel_outlier_marker")
+        
     
     print("Dropping bad channels: {}".format(raw.info['bads']))
     good.drop_channels(raw.info['bads'])
@@ -205,7 +207,16 @@ def plot_chans(layout, sub, conds, spec_type, njobs: int = -1):
         filename = os.path.join(layout.root, 'derivatives', 'spec', spec_type, sub, f'{cond}-tfr.h5')
         spec = mne.time_frequency.read_tfrs(filename)
         # info_file = os.path.join(layout.root, spec.info['subject_info']['files'][0])
-        all_bad = get_bad_chans(info_file)
+        # load the first file back out
+        desc = spec.info['description']
+        if desc.startswith("files:"):
+            fnames = desc.replace("files: ", "").split(",")
+            info_file = os.path.join(layout.root, fnames[0])
+            # info_file = info_file.replace(" ", "")
+            all_bad = get_bad_chans(info_file)
+        else:
+            raise ValueError("No filenames found in info['description']")
+        # all_bad = get_bad_chans(info_file)
         spec.info.update(bads=[b for b in all_bad if b in spec.ch_names])
 
         if spec_type == 'wavelet':
@@ -266,7 +277,8 @@ def run_wavelet_spec(layout, sub, good, ep, plot, njobs: int = -1):
         spec_a._data = np.log10(spec_a._data) * 20
         # using layout.root below here
         fnames = [os.path.relpath(f, layout.root) for f in good.filenames]
-        spec_a.info['subject_info']['files'] = tuple(fnames)
+        # spec_a.info['subject_info']['files'] = tuple(fnames)
+        spec_a.info['description'] = "files: " + ",".join(fnames)
         spec_a.info['bads'] = good.info['bads']
         filename = os.path.join(save_dir, f'{name}-tfr.h5')
         mne.time_frequency.write_tfrs(filename, spec_a, overwrite=True)
