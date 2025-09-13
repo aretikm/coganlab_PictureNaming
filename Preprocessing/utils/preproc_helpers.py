@@ -425,15 +425,16 @@ def run_gamma_perm(layout, sub, good, ep, base_epoch: str = 'start', base_time: 
 
 def rescale_array(epoch_data, base_data, mode='zscore'):
     import numpy as np
+    # Compute baseline across trials and time (axis=(0,2)), keep channels
     if mode == 'mean':
-        baseline_mean = np.nanmean(base_data, axis=2, keepdims=True)
+        baseline_mean = np.nanmean(base_data, axis=(0,2), keepdims=True)  # shape: (1, channels, 1)
         return epoch_data / baseline_mean
     elif mode == 'zscore':
-        bmean = np.nanmean(base_data, axis=2, keepdims=True)
-        bstd = np.nanstd(base_data, axis=2, keepdims=True)
+        bmean = np.nanmean(base_data, axis=(0,2), keepdims=True)
+        bstd = np.nanstd(base_data, axis=(0,2), keepdims=True)
         return (epoch_data - bmean) / bstd
     elif mode == 'percent':
-        bmean = np.nanmean(base_data, axis=2, keepdims=True)
+        bmean = np.nanmean(base_data, axis=(0,2), keepdims=True)
         return (epoch_data - bmean) / bmean * 100
     else:
         raise ValueError(f"Unknown mode {mode}")
