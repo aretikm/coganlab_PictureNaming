@@ -440,7 +440,7 @@ def rescale_array(epoch_data, base_data, mode='zscore'):
         raise ValueError(f"Unknown mode {mode}")
 
 
-def run_gamma_perm_parallel(layout, sub, ep, base_epoch: str = 'start', base_time: tuple = (-0.5, 0), plot: bool = False, njobs: int = -1, nperm: int = 1000):
+def run_gamma_perm_parallel(layout, sub, base_epoch: str = 'start', base_time: tuple = (-0.5, 0), plot: bool = False, njobs: int = -1, nperm: int = 1000):
     from ieeg.calc import stats, scaling
     import mne
     import numpy as np
