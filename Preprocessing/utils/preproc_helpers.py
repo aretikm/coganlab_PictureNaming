@@ -424,6 +424,7 @@ def run_gamma_perm(layout, sub, good, ep, base_epoch: str = 'start', base_time: 
 
 
 def rescale_array(epoch_data, base_data, mode='zscore'):
+    import numpy as np
     if mode == 'mean':
         baseline_mean = np.nanmean(base_data, axis=2, keepdims=True)
         return epoch_data / baseline_mean
@@ -471,7 +472,6 @@ def run_gamma_perm_parallel(layout, sub, good, ep, base_epoch: str = 'start', ba
             sig1 = f[name]["data"][:]
             times = f[name]["times"][:]
         
-        times = [t[0] - 0.5, t[1] + 0.5]
         # crop baseline to -0.5 to 0 s
         t0_idx = np.searchsorted(times_full, base_time[0])
         t1_idx = np.searchsorted(times_full, base_time[1])
@@ -562,7 +562,6 @@ def extract_gamma(layout, good, ep, sub, njobs: int = -1, save_dir=None):
             grp.attrs["n_channels"] = trials.info["nchan"]
     logging.info(f"{sub}: Gamma saved to {h5_file}")
 
-    # return out
 
 
 def plot_gamma_mask(mask, epoch_mask, gamma_dir, fname):
