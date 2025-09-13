@@ -96,8 +96,9 @@ def run_preprocessing(layout, subjects, task_list, epochs, debug, plot_in, mark)
                 if sub_task == 'line':
                     ph.line_filter_wrapper(layout, sub, deriv_folder='cleanWMusc')
                     continue
-
-                good = ph.load_data_wrapper(layout, sub, deriv="cleanWMusc", car=True, mark_chans=mark)
+                
+                if sub_task != 'gamma_parallel':
+                    good = ph.load_data_wrapper(layout, sub, deriv="cleanWMusc", car=True, mark_chans=mark)
 
                 if sub_task == 'wavelet':
                     ph.run_wavelet_spec(layout, sub, good, epochs, plot=plot_in)
@@ -112,7 +113,7 @@ def run_preprocessing(layout, subjects, task_list, epochs, debug, plot_in, mark)
                     ph.extract_gamma(layout, good, epochs, sub)
                 
                 elif sub_task == 'gamma_parallel':
-                    ph.run_gamma_perm_parallel(layout, sub, good, epochs)
+                    ph.run_gamma_perm_parallel(layout, sub)
                 
                 elif sub_task == 'gamma_sound':
                     ph.run_gamma_perm(layout, sub, good, epochs, base_epoch='stim_sound_LS', base_time=(0, 0.5))
