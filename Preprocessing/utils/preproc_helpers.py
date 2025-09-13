@@ -477,6 +477,12 @@ def run_gamma_perm_parallel(layout, sub, good, ep, base_epoch: str = 'start', ba
         t1_idx = np.searchsorted(times_full, base_time[1])
         base = base_data[:, :, t0_idx:t1_idx]
 
+        t0_idx = np.searchsorted(times_full, t[0])
+        t1_idx = np.searchsorted(times_full, t[1])
+        sig1 = sig1[:, :, t0_idx:t1_idx]  # subset of the data for analysis
+
+        logging.info(f"Base shape: {base.shape}\n{name} shape: {sig1.shape}")
+
         logging.info(f"{sub}: starting time perm")
 
         print(sig1.shape)
@@ -486,14 +492,14 @@ def run_gamma_perm_parallel(layout, sub, good, ep, base_epoch: str = 'start', ba
             sig1, base, p_thresh=0.05, axis=0, n_perm=nperm, n_jobs=1, ignore_adjacency=1
         )
 
-        # Rescaled measures
-        power = scaling.rescale(sig1, base, 'mean', copy=True).crop(*t).get_data().astype(np.float32)
-        zscore = scaling.rescale(sig1, base, 'zscore', copy=True).crop(*t).get_data().astype(np.float32)
-        percent = scaling.rescale(sig1, base, 'percent', copy=True).crop(*t).get_data().astype(np.float32)
+        # Rescale measures
+        power = rescale_array(sig1, base, mode='mean')   # assumes helper for arrays
+        zscore = rescale_array(sig1, base, mode='zscore')
+        percent = rescale_array(sig1, base, mode='percent')
 
         return {
             "cond": name,
-            "times": np.array(epoch.times[(epoch.time_as_index(t[0])[0]):(epoch.time_as_index(t[1])[0])]),
+            "times": np.array(epoch.times[(epoch.time_as_index(t[0])[0]):(epoch.time_as_index(t[1])[0])]), # CHANGE THIS TO TIMES< FIGURE OUT IF NEED TO CROP
             "mask": mask.astype(np.int8),
             "power": power,
             "zscore": zscore,
@@ -503,8 +509,8 @@ def run_gamma_perm_parallel(layout, sub, good, ep, base_epoch: str = 'start', ba
     
     # --- Run in parallel
     results = Parallel(n_jobs=njobs)(
-        delayed(process_epoch)(name, out[name], t)
-        for epoch, t, name in zip_epochs(ep)
+        delayed(process_epoch)(name)
+        for name in cond_names
     )
     results = [r for r in results if r is not None]
 
@@ -519,7 +525,7 @@ def run_gamma_perm_parallel(layout, sub, good, ep, base_epoch: str = 'start', ba
             grp.create_dataset("percent", data=res["percent"], compression="gzip")
             grp.create_dataset("pvals", data=res["pvals"], compression="gzip")
 
-    logging.info(f"{sub}: Gamma permutation results saved to {h5_file}")
+    logging.info(f"{sub}: Gamma permutation results saved to {h5_save_file}")
 
 
 def extract_gamma(layout, good, ep, sub, njobs: int = -1, save_dir=None):
