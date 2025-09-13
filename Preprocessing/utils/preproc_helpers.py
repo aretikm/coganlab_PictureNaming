@@ -412,11 +412,11 @@ def run_gamma_perm(layout, sub, good, ep, base_epoch: str = 'start', base_time: 
         count += 1
     logging.debug(f"{sub}: Saving stats")
     for tag, epoch_mask, power, z_score, percent, p_vals in data:
-        power.save(save_dir + f"/{tag}_v_{base_epoch}_power-epo.fif", overwrite=True,fmt='double')
-        z_score.save(save_dir + f"/{tag}_v_{base_epoch}_zscore-epo.fif", overwrite=True,fmt='double')
-        epoch_mask.save(save_dir + f"/{tag}_v_{base_epoch}_mask-ave.fif", overwrite=True)
-        p_vals.save(save_dir + f"/{tag}_v_{base_epoch}_pval-ave.fif", overwrite=True)
-        percent.save(save_dir + f"/{tag}_v_{base_epoch}_percent-epo.fif", overwrite=True, fmt='double')
+        power.save(save_dir + f"/{tag}_v_{base_epoch}_power_wMusc-epo.fif", overwrite=True,fmt='double')
+        z_score.save(save_dir + f"/{tag}_v_{base_epoch}_zscore_wMusc-epo.fif", overwrite=True,fmt='double')
+        epoch_mask.save(save_dir + f"/{tag}_v_{base_epoch}_mask_wMusc-ave.fif", overwrite=True)
+        p_vals.save(save_dir + f"/{tag}_v_{base_epoch}_pval_wMusc-ave.fif", overwrite=True)
+        percent.save(save_dir + f"/{tag}_v_{base_epoch}_percent_wMusc-epo.fif", overwrite=True, fmt='double')
     
     base.save(save_dir + f"/{base_epoch}-epo.fif", overwrite=True)
 
