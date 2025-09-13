@@ -464,7 +464,7 @@ def run_gamma_perm_parallel(layout, sub, good, ep, base_epoch: str = 'start', ba
 
     logging.info(f"Cond names: {cond_names}")
 
-    def process_epoch(name, epoch, t):
+    def process_epoch(name):
         if name == base_epoch:
             return None # skip baseline
 
@@ -477,15 +477,9 @@ def run_gamma_perm_parallel(layout, sub, good, ep, base_epoch: str = 'start', ba
         t1_idx = np.searchsorted(times_full, base_time[1])
         base = base_data[:, :, t0_idx:t1_idx]
 
-        t0_idx = np.searchsorted(times_full, t[0])
-        t1_idx = np.searchsorted(times_full, t[1])
-        sig1 = sig1[:, :, t0_idx:t1_idx]  # subset of the data for analysis
-
         logging.info(f"Base shape: {base.shape}\n{name} shape: {sig1.shape}")
 
         logging.info(f"{sub}: starting time perm")
-
-        print(sig1.shape)
 
         # Permutation test
         mask, p_act = stats.time_perm_cluster(
@@ -499,7 +493,7 @@ def run_gamma_perm_parallel(layout, sub, good, ep, base_epoch: str = 'start', ba
 
         return {
             "cond": name,
-            "times": np.array(epoch.times[(epoch.time_as_index(t[0])[0]):(epoch.time_as_index(t[1])[0])]), # CHANGE THIS TO TIMES< FIGURE OUT IF NEED TO CROP
+            "times": times,
             "mask": mask.astype(np.int8),
             "power": power,
             "zscore": zscore,
