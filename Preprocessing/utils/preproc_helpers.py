@@ -423,11 +423,113 @@ def run_gamma_perm(layout, sub, good, ep, base_epoch: str = 'start', base_time: 
     del data
 
 
-def extract_gamma(good, epochs, sub, njobs: int = -1):
+def rescale_array(epoch_data, base_data, mode='zscore'):
+    if mode == 'mean':
+        baseline_mean = np.nanmean(base_data, axis=2, keepdims=True)
+        return epoch_data / baseline_mean
+    elif mode == 'zscore':
+        bmean = np.nanmean(base_data, axis=2, keepdims=True)
+        bstd = np.nanstd(base_data, axis=2, keepdims=True)
+        return (epoch_data - bmean) / bstd
+    elif mode == 'percent':
+        bmean = np.nanmean(base_data, axis=2, keepdims=True)
+        return (epoch_data - bmean) / bmean * 100
+    else:
+        raise ValueError(f"Unknown mode {mode}")
+
+
+def run_gamma_perm_parallel(layout, sub, good, ep, base_epoch: str = 'start', base_time: tuple = (-0.5, 0), plot: bool = False, njobs: int = -1, nperm: int = 1000):
+    from ieeg.calc import stats, scaling
+    import mne
+    import numpy as np
+    import h5py
+    from joblib import Parallel, delayed
+
+    logging.info(f"{sub}: Running Gamma (HDF5 precomputed)")
+    save_dir = os.path.join(layout.root, 'derivatives', 'stats', sub)
+    os.makedirs(save_dir, exist_ok=True)
+    h5_save_file = os.path.join(save_dir, f"{sub}_gamma_perm.h5")
+
+    gamma_dir = os.path.join(layout.root, 'derivatives', 'gamma', sub)
+    h5_gamma_file = os.path.join(gamma_dir, f"{sub}_gamma.h5")
+
+    # --- Load gamma HDF5
+    with h5py.File(h5_gamma_file, "r") as f:
+        cond_names = list(f.keys())
+        # baseline array
+        base_data = f[base_epoch]["data"][:]
+        times_full = f[base_epoch]["times"][:]
+        sfreq = f[base_epoch].attrs["sfreq"]
+
+    logging.info(f"Cond names: {cond_names}")
+
+    def process_epoch(name, epoch, t):
+        if name == base_epoch:
+            return None # skip baseline
+
+        with h5py.File(h5_gamma_file, "r") as f:
+            sig1 = f[name]["data"][:]
+            times = f[name]["times"][:]
+        
+        times = [t[0] - 0.5, t[1] + 0.5]
+        # crop baseline to -0.5 to 0 s
+        t0_idx = np.searchsorted(times_full, base_time[0])
+        t1_idx = np.searchsorted(times_full, base_time[1])
+        base = base_data[:, :, t0_idx:t1_idx]
+
+        logging.info(f"{sub}: starting time perm")
+
+        print(sig1.shape)
+
+        # Permutation test
+        mask, p_act = stats.time_perm_cluster(
+            sig1, base, p_thresh=0.05, axis=0, n_perm=nperm, n_jobs=1, ignore_adjacency=1
+        )
+
+        # Rescaled measures
+        power = scaling.rescale(sig1, base, 'mean', copy=True).crop(*t).get_data().astype(np.float32)
+        zscore = scaling.rescale(sig1, base, 'zscore', copy=True).crop(*t).get_data().astype(np.float32)
+        percent = scaling.rescale(sig1, base, 'percent', copy=True).crop(*t).get_data().astype(np.float32)
+
+        return {
+            "cond": name,
+            "times": np.array(epoch.times[(epoch.time_as_index(t[0])[0]):(epoch.time_as_index(t[1])[0])]),
+            "mask": mask.astype(np.int8),
+            "power": power,
+            "zscore": zscore,
+            "percent": percent,
+            "pvals": p_act.astype(np.float32)
+        }
+    
+    # --- Run in parallel
+    results = Parallel(n_jobs=njobs)(
+        delayed(process_epoch)(name, out[name], t)
+        for epoch, t, name in zip_epochs(ep)
+    )
+    results = [r for r in results if r is not None]
+
+     # --- Save everything in one HDF5 file
+    with h5py.File(h5_save_file, "w") as f:
+        for res in results:
+            grp = f.create_group(res["cond"])
+            grp.create_dataset("times", data=res["times"])
+            grp.create_dataset("mask", data=res["mask"], compression="gzip")
+            grp.create_dataset("power", data=res["power"], compression="gzip")
+            grp.create_dataset("zscore", data=res["zscore"], compression="gzip")
+            grp.create_dataset("percent", data=res["percent"], compression="gzip")
+            grp.create_dataset("pvals", data=res["pvals"], compression="gzip")
+
+    logging.info(f"{sub}: Gamma permutation results saved to {h5_file}")
+
+
+def extract_gamma(layout, good, ep, sub, njobs: int = -1, save_dir=None):
     from ieeg.navigate import trial_ieeg, outliers_to_nan
     from ieeg.timefreq import gamma, utils
+    import h5py
+    import numpy as np
     # out = []
     out = {}
+    epochs = zip_epochs(ep)
     # High Gamma filter and epoching
     for epoch, t, name in epochs:
         logging.debug(f"{sub}: Extracting Gamma for {name}")
@@ -444,9 +546,23 @@ def extract_gamma(good, epochs, sub, njobs: int = -1):
         trials.filenames = good.filenames
         #out.append(trials)
         out[name] = trials
-        del trials
     logging.info(f"{sub}: Gamma extraction done")
-    return out
+
+    save_dir = os.path.join(layout.root, 'derivatives', 'gamma', sub)
+    os.makedirs(save_dir, exist_ok=True)
+    h5_file = os.path.join(save_dir, f"{sub}_gamma.h5")
+
+    with h5py.File(h5_file, "w") as f:
+        for name, trials in out.items():
+            grp = f.create_group(name)
+            grp.create_dataset("data", data=trials.get_data().astype(np.float32),
+                                compression="gzip", chunks=True)
+            grp.create_dataset("times", data=trials.times)
+            grp.attrs["sfreq"] = trials.info["sfreq"]
+            grp.attrs["n_channels"] = trials.info["nchan"]
+    logging.info(f"{sub}: Gamma saved to {h5_file}")
+
+    # return out
 
 
 def plot_gamma_mask(mask, epoch_mask, gamma_dir, fname):

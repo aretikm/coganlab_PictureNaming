@@ -108,6 +108,12 @@ def run_preprocessing(layout, subjects, task_list, epochs, debug, plot_in, mark)
                 elif sub_task == 'gamma':
                     ph.run_gamma_perm(layout, sub, good, epochs)
                 
+                elif sub_task == 'extract_gamma':
+                    ph.extract_gamma(layout, good, epochs, sub)
+                
+                elif sub_task == 'gamma_parallel':
+                    ph.run_gamma_perm_parallel(layout, sub, good, epochs)
+                
                 elif sub_task == 'gamma_sound':
                     ph.run_gamma_perm(layout, sub, good, epochs, base_epoch='stim_sound_LS', base_time=(0, 0.5))
                 
