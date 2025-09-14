@@ -463,6 +463,8 @@ def run_gamma_perm_parallel(layout, sub, base_epoch: str = 'start', base_time: t
         times_full = f[base_epoch]["times"][:]
         sfreq = f[base_epoch].attrs["sfreq"]
 
+        ch_names = np.array(f[base_epoch]["ch_names"][:], dtype="S")
+
     logging.info(f"Cond names: {cond_names}")
 
     def process_epoch(name):
@@ -519,6 +521,7 @@ def run_gamma_perm_parallel(layout, sub, base_epoch: str = 'start', base_time: t
             grp.create_dataset("zscore", data=res["zscore"], compression="gzip")
             grp.create_dataset("percent", data=res["percent"], compression="gzip")
             grp.create_dataset("pvals", data=res["pvals"], compression="gzip")
+            grp.create_dataset("ch_names", data=ch_names)
 
     logging.info(f"{sub}: Gamma permutation results saved to {h5_save_file}")
 
