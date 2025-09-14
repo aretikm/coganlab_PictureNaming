@@ -559,6 +559,8 @@ def extract_gamma(layout, good, ep, sub, njobs: int = -1, save_dir=None):
             grp.create_dataset("data", data=trials.get_data().astype(np.float32),
                                 compression="gzip", chunks=True)
             grp.create_dataset("times", data=trials.times)
+            grp.create_dataset("ch_names", data=np.array(trials.info["ch_names"], dtype="S"))
+
             grp.attrs["sfreq"] = trials.info["sfreq"]
             grp.attrs["n_channels"] = trials.info["nchan"]
     logging.info(f"{sub}: Gamma saved to {h5_file}")
