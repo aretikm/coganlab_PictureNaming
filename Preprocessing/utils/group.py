@@ -580,8 +580,7 @@ def load_arr_h5(root, subjects, conds, to_load, timing, **kwargs):
     dat, times = load_dict_h5(root, subjects, conds, to_load, timing, **kwargs)
     time_axis = next(iter(times.values()))
     dat = combine(dat, [0, 2])
-    data = LabeledArray.from_dict(dat)
-
+    data = LabeledArray.from_dict({c: {s: a.astype(float) for s, a in subs.items()} for c, subs in dat.items()})
     data.labels = (data.labels[0], data.labels[1], time_axis)
     return data
 
@@ -661,7 +660,7 @@ def sort_onsets(data_inp, time_range: bool = False, wide_win: bool = False):
 def get_sig(data_inp, time_range=None, save_name=None):
     '''
 
-    data_inp
+    data_inp: from LabeledArray, chans x time x mask
     '''
     import numpy as np
     from ieeg.arrays.label import LabeledArray
