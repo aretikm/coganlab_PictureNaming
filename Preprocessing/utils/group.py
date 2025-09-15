@@ -658,61 +658,16 @@ def sort_onsets(data_inp, time_range: bool = False, wide_win: bool = False):
     return data_out, sorted_idx, chans_all_idx
 
 
-def get_sig(data_inp, time_range: bool = False):
-    '''Select channels with significant mask within a time range (time_range)
+def get_sig(data_inp, time_range=None, save_name=None):
+    '''
 
-    Args:
-        data_inp (LabeledArray) chans x time x mask
-        time_range (bool or tuple):
-            - by default False: use whole window
-            - if tuple is passed, tuple should be the times to use
-    Returns:
-        # data_out: LabeledArray (chans x time x mask)
-            - where for each subject at each time point the value is the mask value
-            - sorted according to sorted_idx
-        sorted_idx: indices of data_out sorted
-        chans_all_idx: set of indices from LARGE dataset
-            - significant in this condition given a time_range
-
+    data_inp
     '''
     import numpy as np
-    from ieeg.calc.mat import LabeledArray
+    from ieeg.arrays.label import LabeledArray
 
-    times = data_inp.labels[1]
-    times = np.array([float(i) for i in times])
 
-    chans = data_inp.labels[0] # all channels (haven't checked for significance yet)
-    print(data_inp)
-    data = data_inp.__array__() # data mask, array is in chans x time format
 
-    chans_all_idx = set()
-    onsets_s = []
-    chan_list = []
-    if not time_range:
-        # if time_range not specified, use everything after timepoint 0
-        idx = np.where(times >= 0)[0]
-    else:
-        # use timepoints in the range specified by time_range
-        idx = np.where((times >= time_range[0]) & (times <= time_range[1]))[0]
-
-    for ch_idx, ch_name in enumerate(chans):
-        # ch_idx is index in chans (from 0 to 1650 for stim_sound)
-        # ch_name is string of "sub chan" format
-        ch_data = data[ch_idx]
-
-        # if ANY timepoint the time range is signficant (cluster corrected) add it to sig chans
-        if np.any(ch_data[idx] == 1):
-            chan_list.append(ch_name)
-            # get onset, onset is index in time array where first significant cluster is located
-            onset = np.where(ch_data[idx] == 1)[0][0]
-            print(ch_name, ch_idx)
-            chans_all_idx.add(ch_idx)
-            onsets_s.append(onset)
-        else:
-            onsets_s.append(1000)
-    sorted_idx = np.argsort(np.array(onsets_s))
-    chans_s_sorted = [chans[i] for i in sorted_idx]
-    return chans_s_sorted, sorted_idx, chans_all_idx
 
 
 def get_unique_subs(chans):
