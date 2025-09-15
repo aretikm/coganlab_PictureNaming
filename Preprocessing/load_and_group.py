@@ -7,10 +7,12 @@ from sys import platform
 import sys
 if platform == 'linux':
     directory ='/hpc/home/akm87/scripts/coganlab_PictureNaming'
+    root = '/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS'
 elif platform == 'darwin':
     directory = '/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming'
 else:
     directory ='C:\\Users\\akm87\\Documents\\github\\coganlab_PictureNaming'
+    root = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
 
 utils = os.path.join(directory, 'Preprocessing', 'utils')
 analysis = os.path.join(directory, 'Analysis')
@@ -19,9 +21,6 @@ sys.path.append(analysis)
 
 from group import load_arr_h5, get_sig_dict
 import config as config
-
-root = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
-# root = '/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS'
 
 subjects =['D0077', 'D0079', 'D0081', 'D0084', 'D0085', 'D0086', 'D0088', 'D0090', 'D0093', 'D0094', 'D0096', 'D0100', 'D0101', 'D0102', 'D0105', 'D0106', 'D0107', 'D0108', 'D0119', 'D0121', 'D0122', 'D0123', 'D0125']
 conds = ['stim_sound_LS', 'stim_image_LS','stim_text_LS',

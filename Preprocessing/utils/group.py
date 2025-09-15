@@ -688,7 +688,7 @@ def get_sig_dict(data, combos, save_path):
         arr = data[cond]
         sig_ch = get_sig(arr, time_range=time_range)
         all_sig[sig_name] = sig_ch
-        logging.info(f"Cond: {cond}, Time_range: {time_range}, Num_sig_chans: {len(sig_ch)}")
+        print(f"Cond: {cond}, Time_range: {time_range}, Num_sig_chans: {len(sig_ch)}")
 
     save_sig(all_sig, save_path)
     return all_sig
