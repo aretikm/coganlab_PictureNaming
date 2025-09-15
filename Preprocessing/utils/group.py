@@ -402,7 +402,6 @@ def load_sub_cond_h5(root, sub, cond, stat_type, t, avg=True):
         data = np.array(f[cond][stat_type][:])
         ch_names = np.array([ch.decode('utf-8') for ch in f['ch_names'][:] if ch.decode('utf-8') != 'Trigger'])
 
-
     t_idx_start = np.searchsorted(times, t[0], side='left')
     t_idx_end = np.searchsorted(times, t[1], side='right')
     times_crop = times[t_idx_start:t_idx_end]
@@ -477,6 +476,7 @@ def load_sub_cond(root, sub, cond, stat_type, t, avg=True, contrast: str = 'star
 
     out_cond['__times__'] = time_labels
     return sub, cond, out_cond
+
 
 def load_dict_h5(root, subjects, conds, to_load, timing, **kwargs):
     from itertools import product
@@ -570,6 +570,19 @@ def load_arr(root, subjects, conds, to_load, timing, **kwargs):
     data = LabeledArray.from_dict(dat)
 
     data.labels = (data.labels[0], data.labels[1], np.round(time_axis, 2))
+    return data
+
+
+def load_arr_h5(root, subjects, conds, to_load, timing, **kwargs):
+    ''' Handles Loading in the dictionary and returns a labeledarray of the data requested
+    '''
+    from ieeg.arrays.label import LabeledArray, combine
+    dat, times = load_dict_h5(root, subjects, conds, to_load, timing, **kwargs)
+    time_axis = next(iter(times.values()))
+    dat = combine(dat, [0, 2])
+    data = LabeledArray.from_dict(dat)
+
+    data.labels = (data.labels[0], data.labels[1], time_axis)
     return data
 
 
