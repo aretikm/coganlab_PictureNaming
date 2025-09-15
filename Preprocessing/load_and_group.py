@@ -27,9 +27,9 @@ out_path = os.path.join(root, 'derivatives', 'stats', 'group_WMusc')
 os.makedirs(out_path, exist_ok=True)
 
 subjects =['D0077', 'D0079', 'D0081', 'D0084', 'D0085', 'D0086', 'D0088', 'D0090', 'D0093', 'D0094', 'D0096', 'D0100', 'D0101', 'D0102', 'D0105', 'D0106', 'D0107', 'D0108', 'D0119', 'D0121', 'D0122', 'D0123', 'D0125']
-conds = ['stim_sound_LS', 'stim_image_LS','stim_text_LS',
-         'stim_sound_JL', 'stim_image_JL','stim_text_JL',
-         'resp_sound_LS', 'resp_image_LS','resp_text_LS',
+conds = ['stim_sound_LS', 'stim_image_LS','stim_text_LS', 'stim_visual_LS',
+         'stim_sound_JL', 'stim_image_JL','stim_text_JL', 'stim_visual_JL',
+         'resp_sound_LS', 'resp_image_LS','resp_text_LS', 'resp_visual_LS',
          'resp', 'go']
 # UNCOMMENT TO RELOAD DATA
 
@@ -41,7 +41,7 @@ conds = ['stim_sound_LS', 'stim_image_LS','stim_text_LS',
 in_f = os.path.join(out_path, 'mask')
 mask = LabeledArray.fromfile(in_f)
 
-print(f"Conditions Loaded: {mask.labels[0]}\nData Shape: {mask.shape}\nTime Range: {min(mask.labels[2])} to {max(mask.labels[2])} s")
+print(f"Conditions Loaded: {mask.labels[0]}\nData Shape: {mask.shape}\nTime Range: {mask.labels[2][0]} to {mask.labels[2][-1]} s")
 
 
 combos=[
@@ -71,10 +71,5 @@ combos=[
     ('resp_visual_LS', (-0.5, 0.5), 'resp_visual_LS')
 ]
 
-
-
-
-
-
-# out_f = os.path.join(out_path, 'sig_indices.json')
-# sig_idx = get_sig_dict(mask, combos, out_f)
+out_f = os.path.join(out_path, 'sig_indices.json')
+sig_idx = get_sig_dict(mask, combos, out_f)

@@ -666,7 +666,7 @@ def get_sig(data_inp, time_range=None):
     import numpy as np
     from ieeg.arrays.label import LabeledArray
 
-    times = data_inp.labels[1]
+    times = np.array([float(t) for t in data_inp.labels[1]])
     chans = data_inp.labels[0]
 
     if time_range is None:
@@ -680,6 +680,7 @@ def get_sig(data_inp, time_range=None):
     for ch_idx, ch_name in enumerate(chans):
         if np.any(arr[ch_idx, t_idx] == 1):
             sig_chans.add(ch_idx)
+    return sig_chans
 
 
 def get_sig_dict(data, combos, save_path):
