@@ -6,7 +6,7 @@ elif platform == 'darwin':
     directory = '/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming'
 else:
     directory ='C:\\Users\\akm87\\Documents\\github\\coganlab_PictureNaming'
-
+import os
 utils = os.path.join(directory, 'Preprocessing', 'utils')
 analysis = os.path.join(directory, 'Analysis')
 
@@ -30,7 +30,7 @@ print("DONE IMPORTING")
 layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
 
-sub = 'D0100'
+sub = 'D0121'
 deriv='cleanWMusc'
 ## LOAD DATA AND DO CHANNEL OUTLIER REMOVAL
 # good = ph.load_data_wrapper(layout, sub, 'clean', 0, 1)
@@ -57,9 +57,11 @@ raw = raw_from_layout(layout.derivatives[("derivatives/" + deriv)],
                           extension='.edf', preload=False)
 
 all_bad = raw.info['bads']
+
+
 names = []
-for i in (range(1, 16)):
-    n = 'RTPM' + str(i)
+for i in (range(1, 5)):
+    n = 'LFP' + str(i)
     names.append(n)
 
 all_bad.extend(names)
