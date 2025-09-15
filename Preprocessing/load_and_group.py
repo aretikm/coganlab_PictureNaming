@@ -19,8 +19,10 @@ analysis = os.path.join(directory, 'Analysis')
 sys.path.append(utils)
 sys.path.append(analysis)
 from ieeg.arrays.label import LabeledArray
+import json
 
-from group import load_arr_h5, get_sig_dict
+from group import load_arr_h5, get_sig_dict, save_sig
+from plotters import get_conjunctions
 import config as config
 
 out_path = os.path.join(root, 'derivatives', 'stats', 'group_WMusc')
@@ -31,11 +33,17 @@ conds = ['stim_sound_LS', 'stim_image_LS','stim_text_LS', 'stim_visual_LS',
          'stim_sound_JL', 'stim_image_JL','stim_text_JL', 'stim_visual_JL',
          'resp_sound_LS', 'resp_image_LS','resp_text_LS', 'resp_visual_LS',
          'resp', 'go']
-# UNCOMMENT TO RELOAD DATA
 
-mask = load_arr_h5(root, subjects, conds, 'mask', timing=(-1, 2), n_jobs=-1)
-out_f = os.path.join(out_path, 'mask')
-mask.tofile(out_f)
+zscore = load_arr_h5(root, subjects, conds, 'zscore', timing=(-1, 2), n_jobs=-1)
+out_f = os.path.join(out_path, 'zscore')
+zscore.tofile(out_f)
+print(f"Conditions Loaded: {zscore.labels[0]}\nData Shape: {zscore.shape}\nTime Range: {zscore.labels[2][0]} to {zscore.labels[2][-1]} s")
+
+# UNCOMMENT TO RELOAD DATA
+# mask = load_arr_h5(root, subjects, conds, 'mask', timing=(-1, 2), n_jobs=-1)
+# out_f = os.path.join(out_path, 'mask')
+# mask.tofile(out_f)
+
 
 # LOAD DATA FROM group_WMusc FOLDER
 # in_f = os.path.join(out_path, 'mask')
@@ -72,4 +80,9 @@ mask.tofile(out_f)
 # ]
 
 # out_f = os.path.join(out_path, 'sig_indices.json')
-# sig_idx = get_sig_dict(mask, combos, out_f)
+# sig_idx = get_sig_dict(mask, combos)
+
+# sig_all = get_conjunctions(sig_idx)
+
+# save_sig(sig_all, out_f)
+# print('Done')

@@ -683,7 +683,7 @@ def get_sig(data_inp, time_range=None):
     return sig_chans
 
 
-def get_sig_dict(data, combos, save_path):
+def get_sig_dict(data, combos):
     all_sig = {}
     for cond, time_range, sig_name, in combos:
         arr = data[cond]
@@ -691,7 +691,6 @@ def get_sig_dict(data, combos, save_path):
         all_sig[sig_name] = sig_ch
         print(f"Cond: {cond}, Time_range: {time_range}, Num_sig_chans: {len(sig_ch)}")
 
-    save_sig(all_sig, save_path)
     return all_sig
 
 
@@ -701,14 +700,9 @@ def save_sig(all_sig, save_path):
     '''Saves dictionary of significant electrodes to a json file'''
     serializable = {k: list(v) for k, v in all_sig.items()}
 
-    if os.path.exists(save_path):
-        with open(save_path, 'r') as f:
-            existing = json.load(f)
-        existing.update(serializable)
-        serializable = existing
-
     with open(save_path, 'w') as f:
         json.dump(serializable, f, indent=2)
+    print(f"Saved {len(serializable.keys())} significant indices to {save_path}")
 
 
 def get_unique_subs(chans):
