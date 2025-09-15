@@ -30,7 +30,7 @@ print("DONE IMPORTING")
 layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
 
-sub = 'D0125'
+sub = 'D0100'
 deriv='cleanWMusc'
 ## LOAD DATA AND DO CHANNEL OUTLIER REMOVAL
 # good = ph.load_data_wrapper(layout, sub, 'clean', 0, 1)
