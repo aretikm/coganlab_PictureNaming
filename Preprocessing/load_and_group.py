@@ -18,14 +18,31 @@ utils = os.path.join(directory, 'Preprocessing', 'utils')
 analysis = os.path.join(directory, 'Analysis')
 sys.path.append(utils)
 sys.path.append(analysis)
+from ieeg.arrays.label import LabeledArray
 
 from group import load_arr_h5, get_sig_dict
 import config as config
 
+out_path = os.path.join(root, 'derivatives', 'stats', 'group_WMusc')
+os.makedirs(out_path, exist_ok=True)
+
 subjects =['D0077', 'D0079', 'D0081', 'D0084', 'D0085', 'D0086', 'D0088', 'D0090', 'D0093', 'D0094', 'D0096', 'D0100', 'D0101', 'D0102', 'D0105', 'D0106', 'D0107', 'D0108', 'D0119', 'D0121', 'D0122', 'D0123', 'D0125']
 conds = ['stim_sound_LS', 'stim_image_LS','stim_text_LS',
          'stim_sound_JL', 'stim_image_JL','stim_text_JL',
-         'resp_sound_LS', 'resp_image_LS','resp_text_LS']
+         'resp_sound_LS', 'resp_image_LS','resp_text_LS',
+         'resp', 'go']
+# UNCOMMENT TO RELOAD DATA
+
+# mask = load_arr_h5(root, subjects, conds, 'mask', timing=(-1, 2), n_jobs=-1)
+# out_f = os.path.join(out_path, 'mask')
+# mask.tofile(out_f)
+
+# LOAD DATA FROM group_WMusc FOLDER
+in_f = os.path.join(out_path, 'mask')
+mask = LabeledArray.fromfile(in_f)
+
+print(f"Conditions Loaded: {mask.labels[0]}\nData Shape: {mask.shape}\nTime Range: {min(mask.labels[2])} to {max(mask.labels[2])} s")
+
 
 combos=[
     # special ones, before and after certain events
@@ -55,11 +72,9 @@ combos=[
 ]
 
 
-mask = load_arr_h5(root, subjects, conds, 'mask', timing=(-1, 2), n_jobs=-1)
-print(f"Conditions Loaded: {mask.labels[0]}\nData Shape: {mask.shape}\nTime Range: {min(mask.labels[2])} to {max(mask.labels[2])} s")
 
-out_path = os.path.join(root, 'derivatives', 'stats', 'group_WMusc')
-os.makedirs(out_path, exist_ok=True)
 
-out_f = os.path.join(out_path, 'sig_indices.json')
-sig_idx = get_sig_dict(mask, combos, out_f)
+
+
+# out_f = os.path.join(out_path, 'sig_indices.json')
+# sig_idx = get_sig_dict(mask, combos, out_f)
