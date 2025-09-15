@@ -406,15 +406,20 @@ def load_sub_cond_h5(root, sub, cond, stat_type, t, avg=True):
     t_idx_start = np.searchsorted(times, t[0], side='left')
     t_idx_end = np.searchsorted(times, t[1], side='right')
     times_crop = times[t_idx_start:t_idx_end]
-    data_crop = data[:, :, t_idx_start:t_idx_end]
+    if data.ndim == 3:
+        data_crop = data[:, :, t_idx_start:t_idx_end]
+    elif data.ndim == 2:
+        data_crop = data[:, t_idx_start:t_idx_end]
+    else:
+        raise ValueError(f"Unexpected data shape: {data.shape}")
 
     if avg and data.ndim == 3:
-        data_crop = np.mean(data_crop, axis=0)  # Average over trials
+        data_crop = np.nanmean(data_crop, axis=0)  # Average over trials
     
     for i, ch in enumerate(ch_names):
         out_cond[ch] = data_crop[i] if avg else data_crop[:, i, :]
 
-    return sub, cond, times,  out_cond
+    return sub, cond, out_cond, times_crop
 
 
 def load_sub_cond(root, sub, cond, stat_type, t, avg=True, contrast: str = 'start'): 
