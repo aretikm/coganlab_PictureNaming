@@ -385,6 +385,38 @@ def get_reader_suffix(stat_type):
     return fif_read, suffix
 
 
+def load_sub_cond_h5(root, sub, cond, stat_type, t, avg=True):
+    """
+    Load data for one subject and one condition from HDF5 into dict form.
+    """
+    import numpy as np
+    from collections import OrderedDict
+    import h5py
+
+    out_cond = OrderedDict()
+    stats_dir = os.path.join(root, "derivatives", "stats", sub)
+    h5_file = os.path.join(stats_dir, f"{sub}_gamma_perm.h5")
+
+    with h5py.File(h5_file, "r") as f:
+        times = np.array(f[cond]["times"][:])
+        data = np.array(f[cond][stat_type][:])
+        ch_names = np.array([ch.decode('utf-8') for ch in f['ch_names'][:] if ch.decode('utf-8') != 'Trigger'])
+
+
+    t_idx_start = np.searchsorted(times, t[0], side='left')
+    t_idx_end = np.searchsorted(times, t[1], side='right')
+    times_crop = times[t_idx_start:t_idx_end]
+    data_crop = data[:, :, t_idx_start:t_idx_end]
+
+    if avg and data.ndim == 3:
+        data_crop = np.mean(data_crop, axis=0)  # Average over trials
+    
+    for i, ch in enumerate(ch_names):
+        out_cond[ch] = data_crop[i] if avg else data_crop[:, i, :]
+
+    return sub, cond, times,  out_cond
+
+
 def load_sub_cond(root, sub, cond, stat_type, t, avg=True, contrast: str = 'start'): 
     from collections import OrderedDict
     
@@ -440,6 +472,33 @@ def load_sub_cond(root, sub, cond, stat_type, t, avg=True, contrast: str = 'star
 
     out_cond['__times__'] = time_labels
     return sub, cond, out_cond
+
+def load_dict_h5(root, subjects, conds, to_load, timing, **kwargs):
+    from itertools import product
+    from joblib import Parallel, delayed
+    from collections import OrderedDict
+    from tqdm import tqdm
+    out = OrderedDict()
+    times_dict = OrderedDict()  # <- store one times axis per condition
+    combos = product(subjects, conds)
+    kwargs.setdefault("n_jobs", 1)
+    kwargs.setdefault("backend", "loky")
+
+    proc = Parallel(**kwargs)(
+        delayed(load_sub_cond_h5)(root, subject, cond, to_load, timing)
+        for subject, cond in combos
+    )
+    for subject, cond, result, times in tqdm(
+        proc,
+        total=len(subjects) * len(conds),
+        desc=f"(n_jobs={kwargs['n_jobs']}) Loading {to_load}",
+        unit="files"
+    ):
+        if result is not None:
+            out.setdefault(subject, OrderedDict())[cond] = result
+            times_dict[cond] = times  # one per condition (will overwrite if same cond across subjects)
+
+    return out, times_dict
 
 
 def load_dict(root, subjects, conds, to_load, timing, **kwargs):
