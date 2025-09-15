@@ -657,16 +657,57 @@ def sort_onsets(data_inp, time_range: bool = False, wide_win: bool = False):
     return data_out, sorted_idx, chans_all_idx
 
 
-def get_sig(data_inp, time_range=None, save_name=None):
+def get_sig(data_inp, time_range=None):
     '''
 
     data_inp: from LabeledArray, chans x time x mask
+        for example, if mask is a LabeledArray of 6 (conditions) x 4587 (chans) x 301 (time), pass in mask[condition] for a LabeledArray of chans x time
     '''
     import numpy as np
     from ieeg.arrays.label import LabeledArray
 
+    times = data_inp.labels[1]
+    chans = data_inp.labels[0]
+
+    if time_range is None:
+        t_idx = np.arange(len(times))
+    else:
+        t_idx = np.where((times >= time_range[0]) & (times <= time_range[1]))[0]
+    
+    arr = data_inp.__array__()  # channels x times
+    sig_chans = set()
+
+    for ch_idx, ch_name in enumerate(chans):
+        if np.any(arr[ch_idx, t_idx] == 1):
+            sig_chans.add(ch_idx)
 
 
+def get_sig_dict(data, combos, save_path):
+    all_sig = {}
+    for cond, time_range, sig_name, in combos:
+        arr = data[cond]
+        sig_ch = get_sig(arr, time_range=time_range)
+        all_sig[sig_name] = sig_ch
+        logging.info(f"Cond: {cond}, Time_range: {time_range}, Num_sig_chans: {len(sig_ch)}")
+
+    save_sig(all_sig, save_path)
+    return all_sig
+
+
+def save_sig(all_sig, save_path):
+    import json
+    import os
+    '''Saves dictionary of significant electrodes to a json file'''
+    serializable = {k: list(v) for k, v in all_sig.items()}
+
+    if os.path.exists(save_path):
+        with open(save_path, 'r') as f:
+            existing = json.load(f)
+        existing.update(serializable)
+        serializable = existing
+
+    with open(save_path, 'w') as f:
+        json.dump(serializable, f, indent=2)
 
 
 def get_unique_subs(chans):
