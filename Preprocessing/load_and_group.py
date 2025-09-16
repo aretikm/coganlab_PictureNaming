@@ -28,8 +28,6 @@ import config as config
 import numpy as np
 from ieeg.io import raw_from_layout
 
-task = 'reload_data' #'reload_data', 'load_stats'
-
 
 def reload_data(root, subjects, conds, out_path):
     print(f"Re loading zscore and mask data to {out_path}")
@@ -104,7 +102,7 @@ def add_events_to_file(filename, key, events, event_ids, event_labels):
             print(f"Events already exist in {filename}.")
         else:
             grp.create_dataset('events', data=events)
-            grp.create_dataset('event_ids', data=np.array(event_ids, dtype=h5py.string_dtype(encoding='utf-8')))
+            grp.create_dataset('event_ids', data=np.array(event_ids))
             grp.create_dataset('event_labels',data=np.array(event_labels, dtype=h5py.string_dtype(encoding='utf-8')))
             print(f"{len(events)} Events added to {filename} under {key}.")
 
