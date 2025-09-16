@@ -100,13 +100,13 @@ def add_events_to_file(filename, key, events, event_ids, event_labels):
         grp = f.require_group(key)
         for dset in ["events", "event_ids", "event_labels"]:
             if dset in grp:
-                print(f"Resetting existing {dset} dataset in {filename} under {key}.")
+                print(f"Resetting existing {dset} dataset in {key}.")
                 del grp[dset]
         
         grp.create_dataset('events', data=events)
         grp.create_dataset('event_ids', data=np.array(event_ids))
         grp.create_dataset('event_labels',data=np.array(event_labels, dtype=h5py.string_dtype(encoding='utf-8')))
-        print(f"{len(events)} Events added to {filename} under {key}.\n\n")
+        print(f"{len(events)} Events added under {key}.\n\n")
 
 
 def process_subject_events(sub, deriv='cleanWMusc'):
