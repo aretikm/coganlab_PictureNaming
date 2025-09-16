@@ -595,9 +595,17 @@ def load_arr_h5(root, subjects, conds, to_load, timing, **kwargs):
     '''
     from ieeg.arrays.label import LabeledArray, combine
     dat, times = load_dict_h5(root, subjects, conds, to_load, timing, **kwargs)
+    avg = kwargs.get('avg', True)
     time_axis = next(iter(times.values()))
-    dat = combine(dat, [0, 2])
-    data = LabeledArray.from_dict({c: {s: a.astype(float) for s, a in subs.items()} for c, subs in dat.items()})
+    if not avg:
+        dat = combine(dat, [0, 3])
+    else:
+        dat = combine(dat, [0, 2])
+
+    if to_load == 'mask':
+        data = LabeledArray.from_dict({c: {s: a.astype(float) for s, a in subs.items()} for c, subs in dat.items()})
+    else:
+        data = LabeledArray.from_dict(dat)
     data.labels = (data.labels[0], data.labels[1], time_axis)
     return data
 
@@ -1478,7 +1486,8 @@ def remove_A1(data_inp, ch_labels_roi, sig):
 
 if __name__ == '__main__':
     import preproc_helpers as ph
-    root = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
+    # root = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
+    root = '/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS'
     subjects = ['D0077', 'D0079', 'D0081', 'D0084', 'D0085', 'D0086', 'D0088', 'D0090', 'D0093', 'D0094', 'D0096', 'D0100', 'D0101', 'D0102', 'D0105', 'D0106', 'D0107', 'D0108', 'D0119', 'D0121', 'D0122', 'D0123', 'D0125']
     ep = ('Stimulus/sound/ListenSpeak', 'Stimulus/visual/ListenSpeak')
 
@@ -1492,4 +1501,6 @@ if __name__ == '__main__':
     # sub, cond, out_cond, times_crop = load_sub_cond_h5(root, 'D0077', 'stim_sound_LS', 'zscore', t=(-0.5, 1), avg=True)
     # sub, cond, out_cond, times_crop = load_sub_cond_h5(root, 'D0077', 'stim_sound_LS', 'mask', t=(-0.5, 1))
     data = load_arr_h5(root, subjects, ['stim_sound_LS'], 'zscore', (-0.5, 1.5), avg=False, n_jobs=-1)
+    print(data.labels)
+    print(data.shape)
     print('pause')
