@@ -129,7 +129,28 @@ def process_subject_events(sub, deriv='cleanWMusc'):
                 add_events_to_file(h5_gamma_perm, key, events, event_ids, event_labels)
             except Exception as e:
                 print(f"Could not add events for {key} in {sub}: {e}")
-                continue
+                
+
+def test_print_files():
+    h5_gamma = os.path.join(root, 'derivatives', 'gamma', 'D0077', 'D0077_gamma.h5')
+    h5_gamma_perm = os.path.join(root, 'derivatives', 'stats', 'D0077', 'D0077_gamma_perm.h5')
+    name = 'stim_sound_LS'
+    with h5py.File(h5_gamma, 'r') as f:
+        print(f"Keys in {h5_gamma}: {list(f.keys())}")
+        events = f[f"{name}/events"][:]
+        event_ids = f[f"{name}/event_ids"][:]
+        event_labels = f[f"{name}/event_labels"][:]
+        print(f"Events in {name}: {events}, {len(events)} total")
+        print(f"Event IDs in {name}: {event_ids}")
+        print(f"Event Labels in {name}: {event_labels}")
+
+    with h5py.File(h5_gamma_perm, 'r') as f:
+        print(f"Keys in {h5_gamma_perm}: {list(f.keys())}")
+        events_perm = f[f"{name}/events"][:]
+        print(f"Events in {name}: {events_perm}, {len(events_perm)} total")
+        event_ids_perm = f[f"{name}/event_ids"][:]
+        event_labels_perm = f[f"{name}/event_labels"][:]
+
 
 out_path = os.path.join(root, 'derivatives', 'stats', 'group_WMusc')
 os.makedirs(out_path, exist_ok=True)
