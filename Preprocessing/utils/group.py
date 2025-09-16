@@ -385,7 +385,7 @@ def get_reader_suffix(stat_type):
     return fif_read, suffix
 
 
-def load_sub_cond_h5(root, sub, cond, stat_type, t, avg=True):
+def load_sub_cond_h5(root, sub, cond, stat_type, t, avg=True, **kwargs):
     """
     Load data for one subject and one condition from HDF5 into dict form.
     """
@@ -402,6 +402,10 @@ def load_sub_cond_h5(root, sub, cond, stat_type, t, avg=True):
         data = np.array(f[cond][stat_type][:])
         ch_names = np.array([ch.decode('utf-8') for ch in f['ch_names'][:] if ch.decode('utf-8') != 'Trigger'])
 
+        events = np.array(f[cond]['events'][:])
+        event_ids = np.array(f[cond]['event_ids'][:])
+        event_labels = np.array([el.decode('utf-8') for el in f[cond]['event_labels'][:]])
+
     t_idx_start = np.searchsorted(times, t[0], side='left')
     t_idx_end = np.searchsorted(times, t[1], side='right')
     times_crop = times[t_idx_start:t_idx_end]
@@ -412,11 +416,24 @@ def load_sub_cond_h5(root, sub, cond, stat_type, t, avg=True):
     else:
         raise ValueError(f"Unexpected data shape: {data.shape}")
 
-    if avg and data.ndim == 3:
-        data_crop = np.nanmean(data_crop, axis=0)  # Average over trials
+    if data.ndim == 3:
+        if avg:
+            data_crop = np.nanmean(data_crop, axis=0)  # Average over trials
     
-    for i, ch in enumerate(ch_names):
-        out_cond[ch] = data_crop[i] if avg else data_crop[:, i, :]
+            for i, ch in enumerate(ch_names):
+                out_cond[ch] = data_crop[i]
+        else:
+            for ev_id, ev_label in zip(event_ids, event_labels):
+                ev_mask = events == ev_id
+                ev = ev_label.split('/')[1]
+                ev = ev.split('.')[0]
+                out_cond[ev] = OrderedDict()
+                for i, ch in enumerate(ch_names):
+                    out_cond[ev][ch] = data_crop[ev_mask, i, :]
+
+    elif data.ndim == 2:
+        for i, ch in enumerate(ch_names):
+            out_cond[ch] = data_crop[i]
 
     return sub, cond, out_cond, times_crop
 
@@ -490,7 +507,7 @@ def load_dict_h5(root, subjects, conds, to_load, timing, **kwargs):
     kwargs.setdefault("backend", "loky")
 
     proc = Parallel(**kwargs)(
-        delayed(load_sub_cond_h5)(root, subject, cond, to_load, timing)
+        delayed(load_sub_cond_h5)(root, subject, cond, to_load, timing, **kwargs)
         for subject, cond in combos
     )
     for subject, cond, result, times in tqdm(
@@ -1461,14 +1478,17 @@ def remove_A1(data_inp, ch_labels_roi, sig):
 
 if __name__ == '__main__':
     import preproc_helpers as ph
-    root = '/Users/areti/Desktop/Box/CoganLab/BIDS-1.3_PictureNaming/BIDS'
+    root = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
     subjects = ['D0077', 'D0079', 'D0081', 'D0084', 'D0085', 'D0086', 'D0088', 'D0090', 'D0093', 'D0094', 'D0096', 'D0100', 'D0101', 'D0102', 'D0105', 'D0106', 'D0107', 'D0108', 'D0119', 'D0121', 'D0122', 'D0123', 'D0125']
     ep = ('Stimulus/sound/ListenSpeak', 'Stimulus/visual/ListenSpeak')
 
     epochs, t, names = zip(*(ph.zip_epochs(ep)))
 
-    zscore = load_dict(root, subjects, names, 'zscore', timing=(-0.5, 1), n_jobs=-1)
+    # zscore = load_dict(root, subjects, names, 'zscore', timing=(-0.5, 1), n_jobs=-1)
 
-    sub, cond, out_cond = load_sub_cond(root, 'D0077', 'stim_sound_LS', 'zscore', t=(-0.5, 1))
-    sub, cond, out_cond = load_sub_cond(root, 'D0077', 'stim_sound_LS', 'mask')
+    # sub, cond, out_cond = load_sub_cond(root, 'D0077', 'stim_sound_LS', 'zscore', t=(-0.5, 1))
+    # sub, cond, out_cond = load_sub_cond(root, 'D0077', 'stim_sound_LS', 'mask')
+    # sub, cond, out_cond, times_crop = load_sub_cond_h5(root, 'D0077', 'stim_sound_LS', 'zscore', t=(-0.5, 1), avg=False)
+    # sub, cond, out_cond, times_crop = load_sub_cond_h5(root, 'D0077', 'stim_sound_LS', 'zscore', t=(-0.5, 1), avg=True)
+    # sub, cond, out_cond, times_crop = load_sub_cond_h5(root, 'D0077', 'stim_sound_LS', 'mask', t=(-0.5, 1))
     print('pause')
