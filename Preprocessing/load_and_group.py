@@ -98,13 +98,15 @@ def add_events_to_file(filename, key, events, event_ids, event_labels):
     print(f"Adding events for {key} to {filename}")
     with h5py.File(filename, 'a') as f:
         grp = f.require_group(key)
-        if 'events' in grp:
-            print(f"Events already exist in {filename}.")
-        else:
-            grp.create_dataset('events', data=events)
-            grp.create_dataset('event_ids', data=np.array(event_ids))
-            grp.create_dataset('event_labels',data=np.array(event_labels, dtype=h5py.string_dtype(encoding='utf-8')))
-            print(f"{len(events)} Events added to {filename} under {key}.")
+        for dset in ["events", "event_ids", "event_labels"]:
+            if dset in grp:
+                print(f"Resetting existing {dset} dataset in {filename} under {key}.")
+                del grp[dset]
+        
+        grp.create_dataset('events', data=events)
+        grp.create_dataset('event_ids', data=np.array(event_ids))
+        grp.create_dataset('event_labels',data=np.array(event_labels, dtype=h5py.string_dtype(encoding='utf-8')))
+        print(f"{len(events)} Events added to {filename} under {key}.")
 
 
 def process_subject_events(sub, deriv='cleanWMusc'):
