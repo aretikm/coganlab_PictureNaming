@@ -1491,4 +1491,5 @@ if __name__ == '__main__':
     # sub, cond, out_cond, times_crop = load_sub_cond_h5(root, 'D0077', 'stim_sound_LS', 'zscore', t=(-0.5, 1), avg=False)
     # sub, cond, out_cond, times_crop = load_sub_cond_h5(root, 'D0077', 'stim_sound_LS', 'zscore', t=(-0.5, 1), avg=True)
     # sub, cond, out_cond, times_crop = load_sub_cond_h5(root, 'D0077', 'stim_sound_LS', 'mask', t=(-0.5, 1))
+    data = load_arr_h5(root, subjects, ['stim_sound_LS'], 'zscore', (-0.5, 1.5), avg=False, n_jobs=-1)
     print('pause')

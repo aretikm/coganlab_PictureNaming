@@ -26,7 +26,6 @@ from group import load_arr_h5, get_sig_dict, save_sig
 from plotters import get_conjunctions
 import config as config
 import numpy as np
-from ieeg.io import raw_from_layout
 
 
 def reload_data(root, subjects, conds, out_path):
@@ -72,7 +71,11 @@ def add_chans_to_file(filename, chan_names):
             print(f"Channel names added to {filename}.")
 
 
-def process_subject_chans(layout, sub, deriv='cleanWMusc'):
+def process_subject_chans(sub, deriv='cleanWMusc'):
+    from ieeg.io import raw_from_layout
+    from ieeg.io import get_data
+    layout = get_data("PictureNaming", root=config.LAB_root)
+
     if sub == 'group' or sub in config.BAD_PATIENTS:
         return
     print(f"Processing {sub}...")
