@@ -121,16 +121,16 @@ def load_roi_data(
         data = LabeledArray.fromfile(z_path)
 
 
-    if data.shape[4] == 150:
+    if data.shape[-1] == 150:
         t_start = -0.5         
         t_end = 1.5
         fs = 100
-    elif data.shape[4] == 301:
+    elif data.shape[-1] == 301:
         t_start = -1
         t_end = 2
         fs = 100
     else:
-        raise ValueError('Check shape of input data. Currently calculating timing from -0.5s to 1.5s data')
+        raise ValueError('Check shape of input data. Currently calculating timing from -0.5s to 1.5s data or -1s to 2s data only.')
     
     start_idx = int(fs * (tmin - t_start))  # Start at tmin seconds
     end_idx = int(fs * (tmax - t_start))    # End at tmax seconds
