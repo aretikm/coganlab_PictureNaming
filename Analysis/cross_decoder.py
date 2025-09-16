@@ -58,6 +58,7 @@ from sklearn.base import BaseEstimator, ClassifierMixin
 from ieeg.calc.oversample import MinimumNaNSplit
 from tqdm import tqdm
 from ieeg.arrays.label import LabeledArray
+import json
 
 logging.basicConfig(
     level=logging.INFO,
@@ -74,6 +75,7 @@ def load_roi_data(
     epoch_name,
     tmin,
     tmax,
+    use_musc
 ):
     """Load and preprocess neural data from a specific brain region (ROI).
     
@@ -107,15 +109,25 @@ def load_roi_data(
         If data is not epoched from -0.5 to 1s
     """
     # not using bids path just yet. Using my own stuff to load the data
-    with open(os.path.join(root, 'derivatives', 'stats', 'group', 'sig_indices.pkl'), 'rb') as f:
-        sig_idx = pickle.load(f)
-    
-    z_path = os.path.join(root, 'derivatives', 'stats', 'group', 'zscore')
-    data = LabeledArray.fromfile(z_path)
+    if use_musc:
+        with open(os.path.join(root, 'derivatives', 'stats', 'group_WMusc', 'sig_indices.json'), 'r') as f:
+            sig_idx = json.load(f)
+        z_path = os.path.join(root, 'derivatives', 'stats', 'group_WMusc', 'zscore')
+        data = LabeledArray.fromfile(z_path)
+    else:
+        with open(os.path.join(root, 'derivatives', 'stats', 'group', 'sig_indices.pkl'), 'rb') as f:
+            sig_idx = pickle.load(f)
+        z_path = os.path.join(root, 'derivatives', 'stats', 'group', 'zscore')
+        data = LabeledArray.fromfile(z_path)
+
 
     if data.shape[4] == 150:
-        t_start = -0.5          # data starts at -1 s
+        t_start = -0.5         
         t_end = 1.5
+        fs = 100
+    elif data.shape[4] == 301:
+        t_start = -1
+        t_end = 2
         fs = 100
     else:
         raise ValueError('Check shape of input data. Currently calculating timing from -0.5s to 1.5s data')
@@ -999,7 +1011,8 @@ def main( # add more arguments if adding more to the parser
     n_permutations,
     n_jobs,
     n_folds,
-    test_on # Can make add stuff if I want to start testing on something other than the shared space (like aligning the data to one modality)
+    test_on, # Can make add stuff if I want to start testing on something other than the shared space (like aligning the data to one modality)
+    use_musc # Whether or not to use clean data with muscle chans or clean data without
 ):
     tmin = tminmax[0]
     tmax = tminmax[1]
@@ -1013,8 +1026,8 @@ def main( # add more arguments if adding more to the parser
     )
     
     # load X1 and X2
-    X1, y1 = load_roi_data(root, train_roi, train_epoch, tmin, tmax)
-    X2, y2 = load_roi_data(root, test_roi, test_epoch, tmin, tmax)
+    X1, y1 = load_roi_data(root, train_roi, train_epoch, tmin, tmax, use_musc=use_musc)
+    X2, y2 = load_roi_data(root, test_roi, test_epoch, tmin, tmax, use_musc=use_musc)
     
     # balance datasets
     X1, X2, y1, y2 = _balance_datasets(X1, y1, X2, y2)
@@ -1101,6 +1114,7 @@ if __name__ == "__main__":
     parser.add_argument("--n_jobs", type=int, default=-1)
     parser.add_argument("--n_folds", type=int, default=10)
     parser.add_argument("--test_on", type=str, default='shared') # space to test on, by default, test on shared latent space
+    parser.add_argument("--use_musc", type=bool, default=True) # whether or not to use muscle chans
     
     args = parser.parse_args()
     main(**vars(args))

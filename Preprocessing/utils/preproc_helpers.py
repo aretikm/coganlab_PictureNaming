@@ -70,7 +70,7 @@ def line_filter_wrapper(layout, sub, deriv_folder='clean', njobs: int = -1):
     return True
 
 
-def load_data_wrapper(layout, sub, deriv, car, mark_chans, crop_empty=True):
+def load_data_wrapper(layout, sub, deriv, car, mark_chans, crop_empty=False):
     '''Loads data based on subject and derivative
 
     Args:
@@ -563,7 +563,9 @@ def extract_gamma(layout, good, ep, sub, njobs: int = -1, save_dir=None):
                                 compression="gzip", chunks=True)
             grp.create_dataset("times", data=trials.times)
             grp.create_dataset("ch_names", data=np.array(trials.info["ch_names"], dtype="S"))
-
+            grp.create_dataset("events", data=trials.events[:,2])
+            grp.create_dataset("event_ids", data=np.array(list(trials.event_id.values())))
+            grp.create_dataset("event_labels", data=np.array([str(k) for k in trials.event_id.keys()], dtype="S"))
             grp.attrs["sfreq"] = trials.info["sfreq"]
             grp.attrs["n_channels"] = trials.info["nchan"]
     logging.info(f"{sub}: Gamma saved to {h5_file}")
@@ -600,6 +602,7 @@ if __name__ == "__main__":
     sub='D0077'
     ep = ('Stimulus/text/ListenSpeak', 'Stimulus/image/ListenSpeak', 'Stimulus/sound/ListenSpeak')
     epochs, t, names = zip(*(zip_epochs(ep)))
-    good = load_data_wrapper(layout, sub, deriv="clean", car=False, mark_chans=False)
+    good = load_data_wrapper(layout, sub, deriv="cleanWMusc", car=True, mark_chans=False)
+    extract_gamma(layout, good, ep, sub)
 
     

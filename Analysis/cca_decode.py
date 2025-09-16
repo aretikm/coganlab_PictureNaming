@@ -82,6 +82,7 @@ def main(
     n_jobs,
     n_folds,
     option,
+    use_musc
 ):
     
     # load X1 and X2
@@ -93,7 +94,7 @@ def main(
     tmin, tmax = get_times(decode_type)
 
     
-    X1_, y1_ = load_roi_data(root, train_roi, train_epoch, tmin=tmin, tmax=tmax)
+    X1_, y1_ = load_roi_data(root, train_roi, train_epoch, tmin=tmin, tmax=tmax, use_musc=use_musc)
     scores, baselines, p_values = [], [], []
     valid_test_rois = []
     
@@ -103,7 +104,7 @@ def main(
         
         pbar.set_description(f"Processing {test_roi}")
         
-        X2_, y2_ = load_roi_data(root, test_roi, test_epoch, tmin=tmin, tmax=tmax)
+        X2_, y2_ = load_roi_data(root, test_roi, test_epoch, tmin=tmin, tmax=tmax, use_musc=use_musc)
     
         # balance datasets
         X1, X2, y1, y2 = _balance_datasets(X1_.copy(), y1_.copy(), X2_.copy(), y2_.copy())
@@ -153,17 +154,6 @@ def main(
     network_root = os.path.join(decode_root, f"net-{train_roi}")
     os.makedirs(network_root, exist_ok=True)
 
-    # save_path = BIDSPath(
-    #     root=os.path.join(root, 'derivatives', 'decoding'),
-    #     datatype=f'(CCA)(SVM)({option}){decode_type}',
-    #     description=option,
-    #     suffix=option,
-    #     extension='.h5',
-    #     check=False
-    # )
-    # save_path = save_path.copy().update(subject=train_roi)
-    # save_path.mkdir(exist_ok=True)
-
     save_path = os.path.join(network_root, datatype + '.h5')
 
     with h5py.File(save_path, 'w') as f:
@@ -194,14 +184,15 @@ def run_sliding_window(root,
     n_permutations,
     n_jobs,
     n_folds,
-    option
+    option,
+    use_musc
     ):
 
     train_epoch, test_epoch = get_epochs(option)
     tmin, tmax = get_times(decode_type)
 
     # load train data
-    X1_, y1_ = load_roi_data(root, train_roi, train_epoch, tmin=tmin, tmax=tmax)
+    X1_, y1_ = load_roi_data(root, train_roi, train_epoch, tmin=tmin, tmax=tmax, use_musc=use_musc)
 
     all_scores, baselines, p_values = [], [], []
     valid_test_rois = []
@@ -211,7 +202,7 @@ def run_sliding_window(root,
         pbar.set_description(f"Processing {test_roi}")
 
         # load test data
-        X2_, y2_ = load_roi_data(root, test_roi, test_epoch, tmin=tmin, tmax=tmax)
+        X2_, y2_ = load_roi_data(root, test_roi, test_epoch, tmin=tmin, tmax=tmax, use_musc=use_musc)
 
         # balance datasets
         X1, X2, y1, y2 = _balance_datasets(X1_.copy(), y1_.copy(), X2_.copy(), y2_.copy())
@@ -289,8 +280,8 @@ if __name__ == "__main__":
     parser.add_argument("--root", type=str,
                         default="/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS")
     parser.add_argument("--decode_type", type=str, default='spatiotemporal')
-    parser.add_argument("--train_roi", type=str, default="SM_common_AIT")
-    parser.add_argument("--test_rois", nargs='+', default=["SM_common_AIT"])
+    parser.add_argument("--train_roi", type=str, default="sensory_text")
+    parser.add_argument("--test_rois", nargs='+', default=["sensory_text"])
     parser.add_argument("--n_components", type=int, default=10)
     parser.add_argument("--n_permutations", type=int, default=300)
     parser.add_argument("--n_jobs", type=int, default=-1)
@@ -302,6 +293,7 @@ if __name__ == "__main__":
                                 #  'resp_sound2sound', 'resp_sound2image', 'resp_sound2text',
                                 #  'resp_image2sound', 'resp_image2image', 'resp_image2text',
                                 #  'resp_text2sound', 'resp_text2image', 'resp_text2text'])
+    parser.add_argument("--use_musc", action='store_true', default=False)
     args = parser.parse_args()
 
     if args.decode_type == 'spatiotemporal':
