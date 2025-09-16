@@ -424,12 +424,19 @@ def load_sub_cond_h5(root, sub, cond, stat_type, t, avg=True, **kwargs):
                 out_cond[ch] = data_crop[i]
         else:
             for ev_id, ev_label in zip(event_ids, event_labels):
-                ev_mask = events == ev_id
                 ev = ev_label.split('/')[1]
                 ev = ev.split('.')[0]
-                out_cond[ev] = OrderedDict()
+                out_cond.setdefault(ev, OrderedDict())
                 for i, ch in enumerate(ch_names):
-                    out_cond[ev][ch] = data_crop[ev_mask, i, :]
+                    try:
+                        # Find the indices corresponding to this event ID
+                        trial_idx = np.where(events == ev_id)[0]
+                        out_cond[ev].setdefault(ch, {})
+                        out_cond[ev][ch] = data_crop[trial_idx, i, :]
+                    except IndexError:
+                        raise IndexError(f"Mismatch in sub={sub}, cond={cond}, ev={ev_label}, "
+                                        f"data_crop.shape={data_crop.shape}"
+                                        f"data_crop = {data_crop}, ev_mask = {ev_mask}")
 
     elif data.ndim == 2:
         for i, ch in enumerate(ch_names):

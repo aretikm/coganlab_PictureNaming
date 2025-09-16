@@ -30,7 +30,7 @@ import numpy as np
 
 def reload_data(root, subjects, conds, out_path):
     print(f"Re loading zscore and mask data to {out_path}")
-    zscore = load_arr_h5(root, subjects, conds, 'zscore', timing=(-1, 2), n_jobs=-1)
+    zscore = load_arr_h5(root, subjects, conds, 'zscore', timing=(-1, 2), n_jobs=-1, avg=False)
     out_f = os.path.join(out_path, 'zscore')
     zscore.tofile(out_f)
     print(f"Conditions Loaded: {zscore.labels[0]}\nData Shape: {zscore.shape}\nTime Range: {zscore.labels[2][0]} to {zscore.labels[2][-1]} s")
@@ -158,6 +158,7 @@ def test_print_files():
 out_path = os.path.join(root, 'derivatives', 'stats', 'group_WMusc')
 os.makedirs(out_path, exist_ok=True)
 
+subjects =['D0077', 'D0079', 'D0081', 'D0084', 'D0085', 'D0086', 'D0088', 'D0090', 'D0093', 'D0094', 'D0096', 'D0100', 'D0101', 'D0102', 'D0105', 'D0106', 'D0107', 'D0108', 'D0119', 'D0121', 'D0122', 'D0123', 'D0125']
 subjects =['D0077', 'D0079', 'D0081', 'D0084', 'D0085', 'D0086', 'D0088', 'D0090', 'D0093', 'D0094', 'D0096', 'D0100', 'D0101', 'D0102', 'D0105', 'D0106', 'D0107', 'D0108', 'D0119', 'D0121', 'D0122', 'D0123', 'D0125']
 conds = ['stim_sound_LS', 'stim_image_LS','stim_text_LS', 'stim_visual_LS',
         'stim_sound_JL', 'stim_image_JL','stim_text_JL', 'stim_visual_JL',
