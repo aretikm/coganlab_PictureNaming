@@ -33,11 +33,12 @@ def reload_data(root, subjects, conds, out_path):
     zscore = load_arr_h5(root, subjects, conds, 'zscore', timing=(-1, 2), n_jobs=-1, avg=False)
     out_f = os.path.join(out_path, 'zscore')
     zscore.tofile(out_f)
-    print(f"Conditions Loaded: {zscore.labels[0]}\nData Shape: {zscore.shape}\nTime Range: {zscore.labels[2][0]} to {zscore.labels[2][-1]} s")
+    print(f"Conditions Loaded: {zscore.labels[0]}\nData Shape: {zscore.shape}\nTime Range: {zscore.labels[-1][0]} to {zscore.labels[-1][-1]} s")
 
     mask = load_arr_h5(root, subjects, conds, 'mask', timing=(-1, 2), n_jobs=-1)
     out_f = os.path.join(out_path, 'mask')
     mask.tofile(out_f)
+    print(f"Conditions Loaded: {mask.labels[0]}\nData Shape: {mask.shape}\nTime Range: {mask.labels[2][0]} to {mask.labels[2][-1]} s")
 
 
 def load_stats(out_path, data_type):
