@@ -69,7 +69,7 @@ def get_epochs(option):
     train_epoch += f'_{use_suff}'
     test_epoch += f'_{use_suff}'
 
-    return train_epoch, test_epoch
+    return train_epoch, test_epoch, use_suff
 
 
 def main(
@@ -86,7 +86,7 @@ def main(
 ):
     
     # load X1 and X2
-    train_epoch, test_epoch = get_epochs(option)
+    train_epoch, test_epoch, suf = get_epochs(option)
 
     # currently using same timing for training and testing.
     # Can add tmin, tmax to get_epochs if I want to do different
@@ -135,6 +135,7 @@ def main(
                 n_jobs=n_jobs,
                 n_permutations=n_permutations,
             )
+            print(obs_scores.shape, perm_scores.shape, p_value.shape)
             scores.append(obs_scores)
             baselines.append(perm_scores)
             p_values.append(p_value)
@@ -149,7 +150,7 @@ def main(
     # save results as h5 file
     # don't think I can save as a BIDSPath
     decode_root = os.path.join(root, 'derivatives', 'decoding')
-    datatype=f'(CCA-SVM)-{decode_type}-{option}'
+    datatype=f'(CCA-SVM)-{decode_type}-{option}-{suf}'
 
     network_root = os.path.join(decode_root, f"net-{train_roi}")
     os.makedirs(network_root, exist_ok=True)
@@ -188,7 +189,7 @@ def run_sliding_window(root,
     use_musc
     ):
 
-    train_epoch, test_epoch = get_epochs(option)
+    train_epoch, test_epoch, suf = get_epochs(option)
     tmin, tmax = get_times(decode_type)
 
     # load train data
@@ -248,7 +249,7 @@ def run_sliding_window(root,
 
     # save results
     decode_root = os.path.join(root, "derivatives", "decoding")
-    datatype = f"(CCA-SVM)-{decode_type}-{option}"
+    datatype = f"(CCA-SVM)-{decode_type}-{option}-{suf}"
     network_root = os.path.join(decode_root, f"net-{train_roi}")
     os.makedirs(network_root, exist_ok=True)
 
