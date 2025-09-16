@@ -613,7 +613,7 @@ def load_arr_h5(root, subjects, conds, to_load, timing, **kwargs):
         data = LabeledArray.from_dict({c: {s: a.astype(float) for s, a in subs.items()} for c, subs in dat.items()})
     else:
         data = LabeledArray.from_dict(dat)
-    data.labels = (data.labels[0], data.labels[1], time_axis)
+    data.labels = data.labels[:-1] + [time_axis]
     return data
 
 
