@@ -474,6 +474,9 @@ def run_gamma_perm_parallel(layout, sub, base_epoch: str = 'start', base_time: t
         with h5py.File(h5_gamma_file, "r") as f:
             sig1 = f[name]["data"][:]
             times = f[name]["times"][:]
+            events = f[name]["events"][:]
+            event_ids = f[name]["event_ids"][:]
+            event_labels = np.array(f[name]["event_labels"][:], dtype="S")
         
         # crop baseline to -0.5 to 0 s
         t0_idx = np.searchsorted(times_full, base_time[0])
@@ -501,7 +504,10 @@ def run_gamma_perm_parallel(layout, sub, base_epoch: str = 'start', base_time: t
             "power": power,
             "zscore": zscore,
             "percent": percent,
-            "pvals": p_act.astype(np.float32)
+            "pvals": p_act.astype(np.float32),
+            "events": events,
+            "event_ids": event_ids,
+            "event_labels": event_labels
         }
     
     # --- Run in parallel
@@ -521,6 +527,9 @@ def run_gamma_perm_parallel(layout, sub, base_epoch: str = 'start', base_time: t
             grp.create_dataset("zscore", data=res["zscore"], compression="gzip")
             grp.create_dataset("percent", data=res["percent"], compression="gzip")
             grp.create_dataset("pvals", data=res["pvals"], compression="gzip")
+            grp.create_dataset("events", data=res["events"])
+            grp.create_dataset("event_ids", data=res["event_ids"])
+            grp.create_dataset("event_labels", data=res["event_labels"])
             grp.create_dataset("ch_names", data=ch_names)
 
     logging.info(f"{sub}: Gamma permutation results saved to {h5_save_file}")
