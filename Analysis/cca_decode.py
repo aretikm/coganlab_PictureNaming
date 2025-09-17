@@ -45,7 +45,7 @@ def get_times(decode_type):
 
 
 def get_epochs(option):
-    use_suff = 'JL'
+    use_suff = 'LS'
     match option:
         case '(stim)sound2sound':
             train_epoch, test_epoch = 'stim_sound', 'stim_sound'
@@ -222,7 +222,8 @@ def run_sliding_window(root,
             decode_type='sliding_window'
         )
 
-        msn = MinimumNaNSplit(n_splits=n_folds, n_repeats=1)
+        #msn = MinimumNaNSplit(n_splits=n_folds, n_repeats=1)
+        msn = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=42)
 
         try:
             obs_scores, perm_scores, p_value = cross_domain_permutation_scores_sliding(

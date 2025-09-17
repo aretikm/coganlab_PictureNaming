@@ -19,7 +19,7 @@ TRAIN_ROI=(stim_sound_LS stim_sound_LS stim_image_LS stim_image_LS stim_text_LS 
 TEST_ROI=(stim_image_LS stim_text_LS stim_sound_LS stim_text_LS stim_sound_LS stim_image_LS)
 OPTIONS=("(stim)sound2image" "(stim)sound2text" "(stim)image2sound" "(stim)image2text" "(stim)text2sound" "(stim)text2image")
 
-DECODE_TYPES=(spatiotemporal)
+DECODE_TYPES=(spatiotemporal sliding_window)
 
 # VARIANCE=0.8
 N_COMPONENTS=10
