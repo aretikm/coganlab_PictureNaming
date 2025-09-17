@@ -122,8 +122,8 @@ def main(
             random_state=42,
         )
         
-        msn = MinimumNaNSplit(n_splits=n_folds, n_repeats=1)
-        
+        # msn = MinimumNaNSplit(n_splits=n_folds, n_repeats=1)
+        msn = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=42)
         try:
             obs_scores, perm_scores, p_value = cross_domain_permutation_scores(
                 X1 = X1,
