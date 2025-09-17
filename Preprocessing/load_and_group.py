@@ -138,7 +138,7 @@ def process_subject_events(sub, deriv='cleanWMusc'):
 def test_print_files():
     h5_gamma = os.path.join(root, 'derivatives', 'gamma', 'D0077', 'D0077_gamma.h5')
     h5_gamma_perm = os.path.join(root, 'derivatives', 'stats', 'D0077', 'D0077_gamma_perm.h5')
-    name = 'stim_sound_LS'
+    name = 'stim_sound_JL'
     with h5py.File(h5_gamma, 'r') as f:
         print(f"Keys in {h5_gamma}: {list(f.keys())}")
         events = f[f"{name}/events"][:]
@@ -151,7 +151,7 @@ def test_print_files():
     with h5py.File(h5_gamma_perm, 'r') as f:
         print(f"Keys in {h5_gamma_perm}: {list(f.keys())}")
         events_perm = f[f"{name}/events"][:]
-        print(f"Events in {name}: {events_perm}, {len(events_perm)} total")
+        print(f"Events in {name}: {events_perm}, {len(events_perm)} total, Unique of each trial type: {np.unique(events_perm, return_counts=True)}")
         event_ids_perm = f[f"{name}/event_ids"][:]
         event_labels_perm = f[f"{name}/event_labels"][:]
 
@@ -159,7 +159,6 @@ def test_print_files():
 out_path = os.path.join(root, 'derivatives', 'stats', 'group_WMusc')
 os.makedirs(out_path, exist_ok=True)
 
-subjects =['D0077', 'D0079', 'D0081', 'D0084', 'D0085', 'D0086', 'D0088', 'D0090', 'D0093', 'D0094', 'D0096', 'D0100', 'D0101', 'D0102', 'D0105', 'D0106', 'D0107', 'D0108', 'D0119', 'D0121', 'D0122', 'D0123', 'D0125']
 subjects =['D0077', 'D0079', 'D0081', 'D0084', 'D0085', 'D0086', 'D0088', 'D0090', 'D0093', 'D0094', 'D0096', 'D0100', 'D0101', 'D0102', 'D0105', 'D0106', 'D0107', 'D0108', 'D0119', 'D0121', 'D0122', 'D0123', 'D0125']
 conds = ['stim_sound_LS', 'stim_image_LS','stim_text_LS', 'stim_visual_LS',
         'stim_sound_JL', 'stim_image_JL','stim_text_JL', 'stim_visual_JL',

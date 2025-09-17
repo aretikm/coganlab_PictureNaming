@@ -945,6 +945,15 @@ def cross_domain_permutation_scores_sliding(
     return obs_scores, perm_scores, p_values
 
 
+def drop_nan_epochs(X, y):
+    """Drop epochs with NaNs in the data."""
+    bad_trials = np.all(np.isnan(X), axis=(1, 2))
+    good_trials = ~bad_trials
+
+    logger.info(f"Dropped {bad_trials.sum()} trials with NaNs, keeping {good_trials.sum()} trials")
+    return X[good_trials], y[good_trials]
+
+
 def _balance_datasets(
     X1,
     y1,
@@ -952,6 +961,9 @@ def _balance_datasets(
     y2,
 ):
     """Balance datasets to have same trials per class."""
+    X1, y1 = drop_nan_epochs(X1, y1)
+    X2, y2 = drop_nan_epochs(X2, y2)
+
     unique_classes = np.intersect1d(np.unique(y1), np.unique(y2))
     
     balanced_data = []

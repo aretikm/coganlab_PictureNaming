@@ -135,13 +135,13 @@ def main(
                 n_jobs=n_jobs,
                 n_permutations=n_permutations,
             )
-            print(obs_scores.shape, perm_scores.shape, p_value.shape)
+            # print(obs_scores.shape, perm_scores.shape, p_value.shape)
             scores.append(obs_scores)
             baselines.append(perm_scores)
             p_values.append(p_value)
             valid_test_rois.append(test_roi)
-        except:
-            logger.warning(f'Failed to process test roi: {test_roi}')
+        except Exception as e:
+            logger.warning(f'Failed to process test roi: {test_roi}, {e}')
         
     scores = np.stack(scores)
     baselines = np.stack(baselines)
@@ -238,8 +238,8 @@ def run_sliding_window(root,
             baselines.append(perm_scores)
             p_values.append(p_value)
             valid_test_rois.append(test_roi)
-        except:
-            logger.warning(f"Failed to process test roi: {test_roi}")
+        except Exception as e:
+            logger.warning(f"Failed to process test roi: {test_roi}, {e}")
 
     # stack across ROIs (shape: n_rois × n_windows × n_epochs)
     all_scores = np.stack(all_scores)
@@ -281,8 +281,8 @@ if __name__ == "__main__":
     parser.add_argument("--root", type=str,
                         default="/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS")
     parser.add_argument("--decode_type", type=str, default='spatiotemporal')
-    parser.add_argument("--train_roi", type=str, default="sensory_text")
-    parser.add_argument("--test_rois", nargs='+', default=["sensory_text"])
+    parser.add_argument("--train_roi", type=str, default="SM_common_AIT")
+    parser.add_argument("--test_rois", nargs='+', default=["SM_common_AIT"])
     parser.add_argument("--n_components", type=int, default=10)
     parser.add_argument("--n_permutations", type=int, default=300)
     parser.add_argument("--n_jobs", type=int, default=-1)
