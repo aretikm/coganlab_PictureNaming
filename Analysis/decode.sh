@@ -14,6 +14,10 @@ module purge
 source ~/.bashrc
 conda activate PN
 
+
+OPTIONS=("(stim)sound2image" "(stim)sound2text" "(stim)image2sound" "(stim)image2text" "(stim)text2sound" "(stim)text2image")
+
+
 # index to use for selecting ROI pairs and options
 IDX=${SLURM_ARRAY_TASK_ID}
 OPTION=${OPTIONS[$IDX]} # allways going through options
@@ -29,8 +33,6 @@ OPTION=${OPTIONS[$IDX]} # allways going through options
 # If using single ROIs, just set TRAIN and TEST directly
 TRAIN=SM_common_AIT
 TEST=SM_common_AIT
-
-OPTIONS=("(stim)sound2image" "(stim)sound2text" "(stim)image2sound" "(stim)image2text" "(stim)text2sound" "(stim)text2image")
 
 DECODE_TYPES=(spatiotemporal sliding_window)
 
