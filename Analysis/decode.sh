@@ -14,9 +14,22 @@ module purge
 source ~/.bashrc
 conda activate PN
 
+# index to use for selecting ROI pairs and options
+IDX=${SLURM_ARRAY_TASK_ID}
+OPTION=${OPTIONS[$IDX]} # allways going through options
 
-TRAIN_ROI=(stim_sound_LS stim_sound_LS stim_image_LS stim_image_LS stim_text_LS stim_text_LS)
-TEST_ROI=(stim_image_LS stim_text_LS stim_sound_LS stim_text_LS stim_sound_LS stim_image_LS)
+# if using multiple ROIs, make sure to keep the order consistent
+# e.g., sound2image and image2sound should use the same ROIs
+# TRAIN_ROI and TEST_ROI should be in the same order as OPTIONS
+# TRAIN_ROI=(stim_sound_LS stim_sound_LS stim_image_LS stim_image_LS stim_text_LS stim_text_LS)
+# TEST_ROI=(stim_image_LS stim_text_LS stim_sound_LS stim_text_LS stim_sound_LS stim_image_LS)
+# TRAIN=${TRAIN_ROI[$IDX]}
+# TEST=${TEST_ROI[$IDX]}
+
+# If using single ROIs, just set TRAIN and TEST directly
+TRAIN=SM_common_AIT
+TEST=SM_common_AIT
+
 OPTIONS=("(stim)sound2image" "(stim)sound2text" "(stim)image2sound" "(stim)image2text" "(stim)text2sound" "(stim)text2image")
 
 DECODE_TYPES=(spatiotemporal sliding_window)
@@ -26,10 +39,7 @@ N_COMPONENTS=10
 N_PERMUTATIONS=300
 # N_FOLDS=10
 # Use SLURM_ARRAY_TASK_ID to pick the combo
-IDX=${SLURM_ARRAY_TASK_ID}
-TRAIN=${TRAIN_ROI[$IDX]}
-TEST=${TEST_ROI[$IDX]}
-OPTION=${OPTIONS[$IDX]}
+
 
 echo "Job ID: ${SLURM_JOB_ID}"
 echo "Array Task ID: ${SLURM_ARRAY_TASK_ID}"
