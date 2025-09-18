@@ -15,25 +15,25 @@ source ~/.bashrc
 conda activate PN
 
 
-# OPTIONS=("(stim)sound2image" "(stim)sound2text" "(stim)image2sound" "(stim)image2text" "(stim)text2sound" "(stim)text2image")
+OPTIONS=("(stim)sound2image" "(stim)sound2text" "(stim)image2sound" "(stim)image2text" "(stim)text2sound" "(stim)text2image")
 
 
 # index to use for selecting ROI pairs and options
 IDX=${SLURM_ARRAY_TASK_ID}
-# OPTION=${OPTIONS[$IDX]} # allways going through options
+OPTION=${OPTIONS[$IDX]} # allways going through options
 
 # if using multiple ROIs, make sure to keep the order consistent
 # e.g., sound2image and image2sound should use the same ROIs
 # TRAIN_ROI and TEST_ROI should be in the same order as OPTIONS
-# TRAIN_ROI=(stim_sound_LS stim_sound_LS stim_image_LS stim_image_LS stim_text_LS stim_text_LS)
-# TEST_ROI=(stim_image_LS stim_text_LS stim_sound_LS stim_text_LS stim_sound_LS stim_image_LS)
-# TRAIN=${TRAIN_ROI[$IDX]}
-# TEST=${TEST_ROI[$IDX]}
+TRAIN_ROI=(stim_sound_LS stim_sound_LS stim_image_LS stim_image_LS stim_text_LS stim_text_LS)
+TEST_ROI=(stim_image_LS stim_text_LS stim_sound_LS stim_text_LS stim_sound_LS stim_image_LS)
+TRAIN=${TRAIN_ROI[$IDX]}
+TEST=${TEST_ROI[$IDX]}
 
 # If using single ROIs, just set TRAIN and TEST directly
-OPTION="(stim)sound2text"
-TRAIN=stim_sound_LS
-TEST=stim_text_LS
+# OPTION="(stim)sound2text"
+# TRAIN=SM_common_AIT
+# TEST=SM_common_AIT
 
 DECODE_TYPES=(spatiotemporal sliding_window)
 
@@ -61,11 +61,11 @@ for DECODE_TYPE in "${DECODE_TYPES[@]}"; do
         --n_components "${N_COMPONENTS}" \
         --n_permutations "${N_PERMUTATIONS}" \
         --n_jobs 45 \
-        --use_musc \
-        > "/hpc/home/akm87/out/Decode/CCA_SVM_${OPTION}_${TRAIN}_${TEST}_${DECODE_TYPE}.out" \
-        2> "/hpc/home/akm87/out/Decode/CCA_SVM_${OPTION}_${TRAIN}_${TEST}_${DECODE_TYPE}.err"
+        > "/hpc/home/akm87/out/Decode/CCA_SVM_${OPTION}_${TRAIN}_${TEST}_${DECODE_TYPE}-clean.out" \
+        2> "/hpc/home/akm87/out/Decode/CCA_SVM_${OPTION}_${TRAIN}_${TEST}_${DECODE_TYPE}-clean.err"
 
     echo "Exit code: $?"
 done
 
 echo "Completed processing for ROI pair: ${TRAIN} -> ${TEST}"
+        # --use_musc \

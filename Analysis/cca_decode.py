@@ -45,7 +45,7 @@ def get_times(decode_type):
 
 
 def get_epochs(option):
-    use_suff = 'JL'
+    use_suff = 'LS'
     match option:
         case '(stim)sound2sound':
             train_epoch, test_epoch = 'stim_sound', 'stim_sound'
@@ -150,7 +150,7 @@ def main(
     # save results as h5 file
     # don't think I can save as a BIDSPath
     decode_root = os.path.join(root, 'derivatives', 'decoding')
-    datatype=f'(CCA-SVM)-{decode_type}-{option}-{suf}'
+    datatype=f'(CCA-SVM)-{decode_type}-{option}-{suf}-clean'
 
     network_root = os.path.join(decode_root, f"net-{train_roi}")
     os.makedirs(network_root, exist_ok=True)
@@ -250,7 +250,7 @@ def run_sliding_window(root,
 
     # save results
     decode_root = os.path.join(root, "derivatives", "decoding")
-    datatype = f"(CCA-SVM)-{decode_type}-{option}-{suf}"
+    datatype = f"(CCA-SVM)-{decode_type}-{option}-{suf}-clean"
     network_root = os.path.join(decode_root, f"net-{train_roi}")
     os.makedirs(network_root, exist_ok=True)
 
