@@ -403,7 +403,7 @@ def load_sub_cond_h5(root, sub, cond, stat_type, t, avg=True, **kwargs):
     with h5py.File(h5_file, "r") as f:
         times = np.array(f[cond]["times"][:])
         data = np.array(f[cond][stat_type][:])
-        ch_names = np.array([ch.decode('utf-8') for ch in f['ch_names'][:] if ch.decode('utf-8') != 'Trigger'])
+        ch_names = np.array([ch.decode('utf-8') for ch in f[cond]['ch_names'][:] if ch.decode('utf-8') != 'Trigger'])
 
         events = np.array(f[cond]['events'][:])
         event_ids = np.array(f[cond]['event_ids'][:])

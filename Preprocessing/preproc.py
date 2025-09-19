@@ -94,11 +94,11 @@ def run_preprocessing(layout, subjects, task_list, epochs, debug, plot_in, mark)
 
             try:
                 if sub_task == 'line':
-                    ph.line_filter_wrapper(layout, sub, deriv_folder='cleanWMusc')
+                    ph.line_filter_wrapper(layout, sub, deriv_folder='clean')
                     continue
                 
                 if sub_task != 'gamma_parallel':
-                    good = ph.load_data_wrapper(layout, sub, deriv="cleanWMusc", car=True, mark_chans=mark)
+                    good = ph.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=mark)
 
                 if sub_task == 'wavelet':
                     ph.run_wavelet_spec(layout, sub, good, epochs, plot=plot_in)

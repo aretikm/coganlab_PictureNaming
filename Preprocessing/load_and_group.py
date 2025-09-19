@@ -144,9 +144,11 @@ def test_print_files():
         events = f[f"{name}/events"][:]
         event_ids = f[f"{name}/event_ids"][:]
         event_labels = f[f"{name}/event_labels"][:]
+        ch_names = f[f'{name}/ch_names'][:]
         print(f"Events in {name}: {events}, {len(events)} total")
         print(f"Event IDs in {name}: {event_ids}")
         print(f"Event Labels in {name}: {event_labels}")
+        print(f"Chan names: {ch_names}, total: {len(ch_names)}")
 
     with h5py.File(h5_gamma_perm, 'r') as f:
         print(f"Keys in {h5_gamma_perm}: {list(f.keys())}")
@@ -156,7 +158,7 @@ def test_print_files():
         event_labels_perm = f[f"{name}/event_labels"][:]
 
 
-out_path = os.path.join(root, 'derivatives', 'stats', 'group_WMusc')
+out_path = os.path.join(root, 'derivatives', 'stats', 'group')
 os.makedirs(out_path, exist_ok=True)
 
 subjects =['D0077', 'D0079', 'D0081', 'D0084', 'D0085', 'D0086', 'D0088', 'D0090', 'D0093', 'D0094', 'D0096', 'D0100', 'D0101', 'D0102', 'D0105', 'D0106', 'D0107', 'D0108', 'D0119', 'D0121', 'D0122', 'D0123', 'D0125']
