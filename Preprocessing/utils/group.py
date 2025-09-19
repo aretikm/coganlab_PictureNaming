@@ -692,6 +692,53 @@ def sort_onsets(data_inp, time_range: bool = False, wide_win: bool = False):
     return data_out, sorted_idx, chans_all_idx
 
 
+def make_venns_SM(root, sig, name):
+    import matplotlib.pyplot as plt
+    from matplotlib_venn import venn2
+    #### Venns
+    venn_path = os.path.join(root, 'derivatives', 'grouped', 'venns')
+    os.makedirs(venn_path, exist_ok=True)
+    sound_counts = len(sig['sound_SM_AV'])
+    vis_counts = len(sig['visual_SM_AV'])
+    common_counts = len(sig['SM_common_AV'])
+    fig, ax = plt.subplots(figsize=(10,10))
+
+    venn = venn2(
+        subsets={'10': sound_counts, '01': vis_counts, '11': common_counts},
+        set_labels=('Auditory SM', 'Visual SM', 'Common')
+    )
+    # Set colors
+    val = 1
+    venn.get_patch_by_id('10').set_color(get_color('sound'))
+    venn.get_patch_by_id('11').set_color(get_color('sensorimotor'))
+    venn.get_patch_by_id('01').set_color(get_color('visual'))
+
+    # Adjust alpha
+    for patch in venn.patches:
+        if patch:
+            patch.set_alpha(0.8)
+
+    # Make set labels larger, bold, and matching colors
+    venn.set_labels[0].set_fontsize(30)
+    venn.set_labels[0].set_fontweight("bold")
+    venn.set_labels[0].set_color(get_color('sound'))
+
+    venn.set_labels[1].set_fontsize(30)
+    venn.set_labels[1].set_fontweight("bold")
+    venn.set_labels[1].set_color(get_color('visual'))
+    for i, label in enumerate(venn.subset_labels):
+        if label:
+            if i == 0:
+                label.set_color('white')
+            else:
+                label.set_color('black')
+            label.set_fontsize(30)
+            label.set_fontweight("bold")
+    fig.savefig(os.path.join(venn_path, f'SM_venn_{name}.png'), bbox_inches='tight')
+
+
+
+
 def get_sig(data_inp, time_range=None):
     '''
 

@@ -191,7 +191,7 @@ def SM_common_all(layout, data_orig, sig, directory=None):
     group.plot_brain(data_orig, sig['visual_SM_AV'], group.get_color('visual'), fig=fig)
     group.save_brain_plots(layout, fig, 'SM_uniqs_AV_Common', directory)
 
-    fig = group.plot_brain(data_orig, sig['SM_all'], group.get_color('sensorimotor'))
+    fig = group.plot_brain(data_orig, sig['SM_all_AV'], group.get_color('sensorimotor'))
     group.save_brain_plots(layout, fig, 'SM_all', directory)
 
 
@@ -287,13 +287,13 @@ def resp_common_all(layout, data_orig, sig):
 def trial_split_conditions(layout, data_orig, sig):
     fig = group.plot_brain(data_orig, sig['sound_trial'], group.get_color('sound'))
     group.save_brain_plots(layout, fig, 'auditory_trial')
-    
+
     fig = group.plot_brain(data_orig, sig['image_trial'], group.get_color('image'))
     group.save_brain_plots(layout, fig, 'image_trial')
 
     fig = group.plot_brain(data_orig, sig['text_trial'], group.get_color('text'))
     group.save_brain_plots(layout, fig, 'text_trial')
-    
+
     fig = group.plot_brain(data_orig, sig['visual_trial'], group.get_color('text'))
     group.save_brain_plots(layout, fig, 'visual_trial')
 

@@ -12,6 +12,8 @@ from ieeg.io import get_data
 import os
 import json
 import mne
+import matplotlib.pyplot as plt
+from matplotlib_venn import venn2
 debug = False
 
 # from itertools import product
@@ -32,22 +34,27 @@ root = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
 
 sig = {} # holds the set of significant electrode indices
 epo = {} # holds the epoch data for plotting the waveform
-clean_path = os.path.join(root, 'derivatives', 'stats', 'group_clean')
+clean_path = os.path.join(root, 'derivatives', 'stats', 'group')
 musc_path = os.path.join(root, 'derivatives', 'stats', 'group_WMusc')
 
 
 # LOAD THE DATA IN
-sig_path = os.path.join(clean_path, 'sig_indices.pkl')
-with open(sig_path, 'rb') as f:
-    sig_clean = pickle.load(f)
+# sig_path = os.path.join(clean_path, 'sig_indices.pkl')
+# with open(sig_path, 'rb') as f:
+#     sig_clean = pickle.load(f)
 
-data_path = os.path.join(clean_path, 'data_orig.pkl')
-with open(data_path, 'rb') as f:
-    data_dict = pickle.load(f)
-data_clean = LabeledArray.from_dict(data_dict)
+# data_path = os.path.join(clean_path, 'data_orig.pkl')
+# with open(data_path, 'rb') as f:
+#     data_dict = pickle.load(f)
+# data_clean = LabeledArray.from_dict(data_dict)
+
+with open(os.path.join(clean_path, 'sig_indices.json'), 'r') as f:
+    sig_clean = json.load(f)
+
+data_clean = LabeledArray.fromfile(os.path.join(clean_path, 'mask'))['stim_sound_LS']
 
 with open(os.path.join(musc_path, 'sig_indices.json'), 'r') as f:
-    sig_idx = json.load(f)
+    sig_musc = json.load(f)
 
 data_musc = LabeledArray.fromfile(os.path.join(musc_path, 'mask'))['stim_sound_LS']
 
@@ -65,53 +72,14 @@ if print_lengths:
 ##############################################################################################
 
 sig_clean = get_conjunctions(sig_clean)
-sig_musc = get_conjunctions(sig_idx)
+sig_musc = get_conjunctions(sig_musc)
 total_clean = set(range(0, len(data_clean))) # all electrodes. insignificant + significant
 total_musc = set(range(0, len(data_musc)))
 
 
 print("conjunctions done")
-
-#### Venns
-venn_path = os.path.join(root, 'derivatives', 'grouped', 'venns')
-os.makedirs(venn_path, exist_ok=True)
-sound_counts = len(sig_musc['sound_SM_AV'])
-vis_counts = len(sig_musc['visual_SM_AV'])
-common_counts = len(sig_musc['SM_common_AV'])
-fig, ax = plt.subplots(figsize=(10,10))
-
-venn = venn2(
-    subsets={'10': sound_counts, '01': vis_counts, '11': common_counts},
-    set_labels=('Auditory SM', 'Visual SM', 'Common')
-)
-# Set colors
-val = 1
-venn.get_patch_by_id('10').set_color(group.get_color('sound'))
-venn.get_patch_by_id('11').set_color(group.get_color('sensorimotor'))
-venn.get_patch_by_id('01').set_color(group.get_color('visual'))
-
-# Adjust alpha
-for patch in venn.patches:
-    if patch:
-        patch.set_alpha(0.8)
-
-# Make set labels larger, bold, and matching colors
-venn.set_labels[0].set_fontsize(30)
-venn.set_labels[0].set_fontweight("bold")
-venn.set_labels[0].set_color(group.get_color('sound'))
-
-venn.set_labels[1].set_fontsize(30)
-venn.set_labels[1].set_fontweight("bold")
-venn.set_labels[1].set_color(group.get_color('visual'))
-for i, label in enumerate(venn.subset_labels):
-    if label:
-        if i == 0:
-            label.set_color('white')
-        else:
-            label.set_color('black')
-        label.set_fontsize(30)
-        label.set_fontweight("bold")
-fig.savefig(os.path.join(venn_path, 'SM_venn_musc.png'), bbox_inches='tight')
+group.make_venns_SM(root, sig_clean, 'clean')
+group.make_venns_SM(root, sig_musc, 'musc')
 
 ##############################################################################################
 ###################################    BRAINS   #############################################
@@ -119,39 +87,40 @@ fig.savefig(os.path.join(venn_path, 'SM_venn_musc.png'), bbox_inches='tight')
 if brains:
     old=False
     if old:
-        plot_sigs(layout,data_orig, sig, total)
+        sig = sig_clean
+        # plot_sigs(root,data_clean, sig, total)
 
-        SM_split_conditions(layout, data_orig, sig)
-        SM_uniq_conditions(layout, data_orig, sig)
-        SM_common_all(layout, data_orig, sig)
+        # SM_split_conditions(root, data_clean, sig)
+        # SM_uniq_conditions(root, data_clean, sig)
+        # SM_common_all(root, data_clean, sig)
 
-        stims_split_conditions(layout, data_orig, sig)
+        stims_split_conditions(root, data_clean, sig)
 
-        sensory_split_conditions(layout, data_orig, sig)
+        sensory_split_conditions(root, data_clean, sig)
 
-        motor_split_conditions(layout, data_orig, sig)
-        motor_uniq_conditions(layout, data_orig, sig)
-        motor_common_all(layout, data_orig, sig)
+        motor_split_conditions(root, data_clean, sig)
+        motor_uniq_conditions(root, data_clean, sig)
+        motor_common_all(root, data_clean, sig)
         
-        resp_split_conditions(layout, data_orig, sig)
-        resp_common_all(layout, data_orig, sig)
+        resp_split_conditions(root, data_clean, sig)
+        resp_common_all(root, data_clean, sig)
         
-        trial_split_conditions(layout, data_orig, sig)
-        trial_uniq_conditions(layout, data_orig, sig)
-        delay_split_conditions(layout, data_orig, sig)
-        delay_uniq_conditions(layout, data_orig, sig)
-        delay_common_all(layout, data_orig, sig)
-        delay_overlaps_modality_brain(layout, data_orig, sig)
+        trial_split_conditions(root, data_clean, sig)
+        trial_uniq_conditions(root, data_clean, sig)
+        delay_split_conditions(root, data_clean, sig)
+        delay_uniq_conditions(root, data_clean, sig)
+        delay_common_all(root, data_clean, sig)
+        delay_overlaps_modality_brain(root, data_clean, sig)
     
-    SM_split_conditions(root, data_musc, sig_musc, directory='WMusc')
-    SM_uniq_conditions(root, data_musc, sig_musc, directory='WMusc')
-    # SM_common_all(root, data_musc, sig_musc, directory='WMusc')
+    # SM_split_conditions(root, data_musc, sig_musc, directory='WMusc')
+    # SM_uniq_conditions(root, data_musc, sig_musc, directory='WMusc')
+    # # SM_common_all(root, data_musc, sig_musc, directory='WMusc')
 
-    stims_split_conditions(root, data_musc, sig_musc, directory='WMusc')
-    sensory_split_conditions(root, data_musc, sig_musc, directory='WMusc')
-    motor_split_conditions(root, data_musc, sig_musc, directory='WMusc')
-    motor_uniq_conditions(root, data_musc, sig_musc, directory='WMusc')
-    motor_common_all(root, data_musc, sig_musc, directory='WMusc')
+    # stims_split_conditions(root, data_musc, sig_musc, directory='WMusc')
+    # sensory_split_conditions(root, data_musc, sig_musc, directory='WMusc')
+    # motor_split_conditions(root, data_musc, sig_musc, directory='WMusc')
+    # motor_uniq_conditions(root, data_musc, sig_musc, directory='WMusc')
+    # motor_common_all(root, data_musc, sig_musc, directory='WMusc')
         
     pass
 

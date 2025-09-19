@@ -46,7 +46,8 @@ def load_stats(out_path, data_type):
     print(f"Loading {data_type} data from {out_path}")
     in_f = os.path.join(out_path, data_type)
     data = LabeledArray.fromfile(in_f)
-    print(f"Conditions Loaded: {data.labels[0]}\nData Shape: {data.shape}\nTime Range: {data.labels[2][0]} to {data.labels[2][-1]} s")
+    print(f"Conditions Loaded: {data.labels[0]}\nData Shape: {data.shape}\nTime Range: {data.labels[-1][0]} to {data.labels[-1][-1]} s")
+    return data
 
 
 def reload_sig_idx(out_path, mask, combos):
@@ -57,6 +58,14 @@ def reload_sig_idx(out_path, mask, combos):
 
     save_sig(sig_all, out_f)
     print('Done')
+
+
+def load_sig_idx(out_path):
+    import json
+    with open(os.path.join(out_path, 'sig_indices.json'), 'r') as f:
+        sig_idx = json.load(f)
+    return sig_idx
+
 
 
 def add_chans_to_file(filename, chan_names):
@@ -194,3 +203,6 @@ combos=[
     ('resp_text_LS', (-0.5, 0.5), 'resp_text_LS'),
     ('resp_visual_LS', (-0.5, 0.5), 'resp_visual_LS')
 ]
+
+mask = load_stats(out_path, 'mask')
+reload_sig_idx(out_path, mask, combos)
