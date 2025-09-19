@@ -25,15 +25,15 @@ OPTION=${OPTIONS[$IDX]} # allways going through options
 # if using multiple ROIs, make sure to keep the order consistent
 # e.g., sound2image and image2sound should use the same ROIs
 # TRAIN_ROI and TEST_ROI should be in the same order as OPTIONS
-TRAIN_ROI=(stim_sound_LS stim_sound_LS stim_image_LS stim_image_LS stim_text_LS stim_text_LS)
-TEST_ROI=(stim_image_LS stim_text_LS stim_sound_LS stim_text_LS stim_sound_LS stim_image_LS)
-TRAIN=${TRAIN_ROI[$IDX]}
-TEST=${TEST_ROI[$IDX]}
+# TRAIN_ROI=(stim_sound_LS stim_sound_LS stim_image_LS stim_image_LS stim_text_LS stim_text_LS)
+# TEST_ROI=(stim_image_LS stim_text_LS stim_sound_LS stim_text_LS stim_sound_LS stim_image_LS)
+# TRAIN=${TRAIN_ROI[$IDX]}
+# TEST=${TEST_ROI[$IDX]}
 
 # If using single ROIs, just set TRAIN and TEST directly
 # OPTION="(stim)sound2text"
-# TRAIN=SM_common_AIT
-# TEST=SM_common_AIT
+TRAIN=SM_common_AIT
+TEST=SM_common_AIT
 
 DECODE_TYPES=(spatiotemporal sliding_window)
 
