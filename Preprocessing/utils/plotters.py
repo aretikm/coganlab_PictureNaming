@@ -18,6 +18,8 @@ def get_conjunctions(sig):
     '''
     all_elecs = set()
     for key in sig.keys():
+        if type(sig[key]) is not set:
+            sig[key] = set(sig[key])
         all_elecs |= sig[key]
     sig['all_elecs'] = all_elecs
     ##### STIMS #####
@@ -230,30 +232,30 @@ def sensory_split_conditions(layout, data_orig, sig, directory=None):
     group.save_brain_plots(layout, fig, 'sensory_visual', directory)
 
 
-def motor_split_conditions(layout, data_orig, sig):
+def motor_split_conditions(layout, data_orig, sig, directory=None):
     fig = group.plot_brain(data_orig, sig['motor_sound'], group.get_color("sound"))
-    group.save_brain_plots(layout, fig, 'motor_sound')
+    group.save_brain_plots(layout, fig, 'motor_sound', directory)
 
     fig = group.plot_brain(data_orig, sig['motor_image'], group.get_color("image"))
-    group.save_brain_plots(layout, fig, 'motor_image')
+    group.save_brain_plots(layout, fig, 'motor_image', directory)
 
     fig = group.plot_brain(data_orig, sig['motor_text'], group.get_color("text"))
-    group.save_brain_plots(layout, fig, 'motor_text')
+    group.save_brain_plots(layout, fig, 'motor_text', directory)
 
     fig = group.plot_brain(data_orig, sig['motor_visual'], group.get_color("visual"))
-    group.save_brain_plots(layout, fig, 'motor_visual')
+    group.save_brain_plots(layout, fig, 'motor_visual', directory)
 
 
-def motor_uniq_conditions(layout, data_orig, sig):
+def motor_uniq_conditions(layout, data_orig, sig, directory=None):
     fig = group.plot_brain(data_orig, sig['sound_motor_AIT'], group.get_color('sound')) 
     fig = group.plot_brain(data_orig, sig['image_motor_AIT'], group.get_color('image'), fig=fig) 
     fig = group.plot_brain(data_orig, sig['text_motor_AIT'], group.get_color('text'), fig=fig)
-    group.save_brain_plots(layout, fig, 'motor_uniqs_AIT')
+    group.save_brain_plots(layout, fig, 'motor_uniqs_AIT', directory)
 
     # # UNIQUES: plotting sound vs visual
     fig = group.plot_brain(data_orig, sig['sound_motor_AV'], group.get_color('sound'))
     group.plot_brain(data_orig, sig['visual_motor_AV'], group.get_color('visual'), fig=fig)
-    group.save_brain_plots(layout, fig, 'motor_uniqs_AV')
+    group.save_brain_plots(layout, fig, 'motor_uniqs_AV', directory)
 
 
 def motor_common_all(layout, data_orig, sig):

@@ -18,7 +18,10 @@ utils_path = os.path.join(directory, 'Preprocessing/utils/')
 analysis_path = os.path.join(directory, 'Analysis')
 sys.path.append(utils_path)
 sys.path.append(analysis_path)
-import config as config
+try:
+    import config as config
+except:
+    import utils.config as config
     
 
 def replace_value(x, skip=True):
@@ -797,7 +800,7 @@ def plot_onsets(layout, data_inp, cond):
     fig.savefig(file_dir)
 
 
-def format_chans(labels, skip=True):
+def format_chans(labels, skip=True, split_on=''):
     '''Format for plot_on_average is a list of subs
     and a list of lists of channel names. This function:
      - takes a list of strings (labels) of the significant electrodes 
@@ -813,7 +816,7 @@ def format_chans(labels, skip=True):
     sub_channels = defaultdict(list)
 
     for lab in labels:
-        id, ch = lab.split()
+        id, ch = lab.split(split_on)
         if skip and '107' in id:
             continue
         sub = 'D' + id[1:].lstrip('0') # fixing formatting in subid
@@ -830,7 +833,7 @@ def format_chans(labels, skip=True):
     return subs, chan_names
 
 
-def plot_brain(data, idx_set, cond_col, fig=None, label_each=None):
+def plot_brain(data, idx_set, cond_col, fig=None, label_each=None, axis=0, size=0.25):
     '''Plots electrodes on brains
     Args:
         data (LabeledArray): ALL channels, not just significant ones. This is what idx_set indexes into
@@ -846,18 +849,18 @@ def plot_brain(data, idx_set, cond_col, fig=None, label_each=None):
     '''
     from ieeg.viz.mri import plot_on_average
     idx_list = list(idx_set)
-    labels = data.labels[0][idx_list]
-    subs, chans = format_chans(labels, skip=True)
+    labels = data.labels[axis][idx_list]
+    subs, chans = format_chans(labels, skip=True, split_on='-')
 
     logging.info(f"Subs: {subs}\n\nChans: {chans}")
     
     if fig is not None: # can pass in a figure to plot electrodes on top of
-        plot_on_average_AM(subs, picks=chans, fig=fig, hemi='both', color=cond_col, size=0.25, transparency=0.3, label_every=label_each)
+        plot_on_average_AM(subs, picks=chans, fig=fig, hemi='both', color=cond_col, size=size, transparency=0.3, label_every=label_each)
     else:
         try:
-            fig = plot_on_average_AM(subs, picks=chans, hemi='both', color=cond_col, size=0.25, transparency=0.3, label_every=label_each)
+            fig = plot_on_average_AM(subs, picks=chans, hemi='both', color=cond_col, size=size, transparency=0.3, label_every=label_each)
         except TypeError:
-            fig = plot_on_average_AM(subs, picks=chans, hemi='rh', color=cond_col, size=0.25, transparency=0.3, label_every=label_each)
+            fig = plot_on_average_AM(subs, picks=chans, hemi='rh', color=cond_col, size=size, transparency=0.3, label_every=label_each)
     return fig
 
 

@@ -1,23 +1,6 @@
 import logging  # FIGURE OUT LOGGING
 import os
 
-logs_dir = os.path.join(os.path.dirname(__file__), "logs")
-os.makedirs(logs_dir, exist_ok=True)
-log_path = os.path.join(logs_dir, "grouping.log")
-lev = logging.INFO
-
-# Remove all handlers associated with the root logger object
-for handler in logging.root.handlers[:]:
-    logging.root.removeHandler(handler)
-
-# Set mode='w' to overwrite the log file each time (reset)
-file_handler = logging.FileHandler(log_path, mode='w')
-file_handler.setLevel(lev)
-formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
-file_handler.setFormatter(formatter)
-logging.getLogger().addHandler(file_handler)
-logging.getLogger().setLevel(lev)
-
 import utils.group as group
 import utils.config as config
 import utils.preproc_helpers as ph
@@ -27,87 +10,46 @@ from ieeg.arrays.label import LabeledArray
 from itertools import product
 from ieeg.io import get_data
 import os
-
+import json
 import mne
-mne.viz.set_3d_backend('pyvistaqt')
 debug = False
 
 # from itertools import product
 # # OPTIONS
 reload_data = False
 check_half_subs = False
-print_lengths = True
+print_lengths = False
 plot_avg_HG_on_brain = False
 
 # for running many conds
 plot_onsets = False
-brains = False 
+brains = True 
 traces = False
 histograms = False
 plot_outliers = False
 remove_a1 = False
-
-# # CONDS
-epochs = tuple(
-            list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'Stimulus/visual'], ['ListenSpeak', 'JustListen']))) + 
-            list(map("/".join, product(['Response/image', 'Response/text', 'Response/sound', 'Response/visual'], ['ListenSpeak'])))
-        )
-ep = ph.zip_epochs(epochs)
-e, t, names = zip(*ep)
-names = list(names)
-#   # visual resp condition - combines text and image
-
-conds = names.copy()
-conds.append("pre_resp")
-conds.append("post_go")
-conds.extend(['pre_resp', 'post_go', 'post_aud', 'post_image', 'post_text', 'post_visual', 'pre_go'])
-
-layout = get_data("PictureNaming", root=config.LAB_root)
-# print(layout)
+root = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
 
 sig = {} # holds the set of significant electrode indices
 epo = {} # holds the epoch data for plotting the waveform
-stat_path = os.path.join(layout.root, 'derivatives', 'stats', 'group')
-if reload_data:
-    group.stat_loader_wrapper(layout, conds, stat_path, append=False)
+clean_path = os.path.join(root, 'derivatives', 'stats', 'group_clean')
+musc_path = os.path.join(root, 'derivatives', 'stats', 'group_WMusc')
+
 
 # LOAD THE DATA IN
-sig_path = os.path.join(stat_path, 'sig_indices.pkl')
+sig_path = os.path.join(clean_path, 'sig_indices.pkl')
 with open(sig_path, 'rb') as f:
-    sig = pickle.load(f)
+    sig_clean = pickle.load(f)
 
-data_path = os.path.join(stat_path, 'data_orig.pkl')
+data_path = os.path.join(clean_path, 'data_orig.pkl')
 with open(data_path, 'rb') as f:
     data_dict = pickle.load(f)
-data_orig = LabeledArray.from_dict(data_dict)
+data_clean = LabeledArray.from_dict(data_dict)
 
-load_zscore = False
-# if load_zscore == True:
-#     subjects = layout.get(return_type='id', target="subject")
-#     subjects = [s for s in subjects if s not in config.BAD_PATIENTS]
-#     ep = ('Stimulus/image/ListenSpeak', 'Stimulus/text/ListenSpeak', 'Stimulus/sound/ListenSpeak')
-#     epochs, t, names = zip(*(ph.zip_epochs(ep)))
-#     zscore = group.load_dict(layout, subjects, names, 'zscore')
-#     from ieeg.arrays.label import combine
-#     zscore = combine(zscore, [0, 3])
-#     zscore_array = LabeledArray.from_dict(zscore)
-#     times = Decode.get_times('stim')
-#     new_time_labels = np.linspace(times[0], times[1], num=len(zscore_array.labels[4]))
-#     # Convert to string labels if needed
-#     new_time_labels = [float(f"{t:.2f}") for t in new_time_labels]
+with open(os.path.join(musc_path, 'sig_indices.json'), 'r') as f:
+    sig_idx = json.load(f)
 
-#     # Assign to axis 4
-#     labels = list(zscore_array.labels) 
-#     labels[4] = new_time_labels
-#     print(labels)
-
-#     trials = [int(l) for l in labels[3]]
-#     labels[3] = trials
-#     zscore_array.labels = tuple(labels)
-
-#     zscore_path = os.path.join(stat_path, 'zscore')
-#     zscore_array.tofile(zscore_path)
-    
+data_musc = LabeledArray.fromfile(os.path.join(musc_path, 'mask'))['stim_sound_LS']
 
 if print_lengths:
     for key in sig.keys():
@@ -122,11 +64,54 @@ if print_lengths:
 ###################################    SETS   #############################################
 ##############################################################################################
 
-sig = get_conjunctions(sig)
-total = set(range(0, len(data_orig))) # all electrodes. insignificant + significant
+sig_clean = get_conjunctions(sig_clean)
+sig_musc = get_conjunctions(sig_idx)
+total_clean = set(range(0, len(data_clean))) # all electrodes. insignificant + significant
+total_musc = set(range(0, len(data_musc)))
 
 
 print("conjunctions done")
+
+#### Venns
+venn_path = os.path.join(root, 'derivatives', 'grouped', 'venns')
+os.makedirs(venn_path, exist_ok=True)
+sound_counts = len(sig_musc['sound_SM_AV'])
+vis_counts = len(sig_musc['visual_SM_AV'])
+common_counts = len(sig_musc['SM_common_AV'])
+fig, ax = plt.subplots(figsize=(10,10))
+
+venn = venn2(
+    subsets={'10': sound_counts, '01': vis_counts, '11': common_counts},
+    set_labels=('Auditory SM', 'Visual SM', 'Common')
+)
+# Set colors
+val = 1
+venn.get_patch_by_id('10').set_color(group.get_color('sound'))
+venn.get_patch_by_id('11').set_color(group.get_color('sensorimotor'))
+venn.get_patch_by_id('01').set_color(group.get_color('visual'))
+
+# Adjust alpha
+for patch in venn.patches:
+    if patch:
+        patch.set_alpha(0.8)
+
+# Make set labels larger, bold, and matching colors
+venn.set_labels[0].set_fontsize(30)
+venn.set_labels[0].set_fontweight("bold")
+venn.set_labels[0].set_color(group.get_color('sound'))
+
+venn.set_labels[1].set_fontsize(30)
+venn.set_labels[1].set_fontweight("bold")
+venn.set_labels[1].set_color(group.get_color('visual'))
+for i, label in enumerate(venn.subset_labels):
+    if label:
+        if i == 0:
+            label.set_color('white')
+        else:
+            label.set_color('black')
+        label.set_fontsize(30)
+        label.set_fontweight("bold")
+fig.savefig(os.path.join(venn_path, 'SM_venn_musc.png'), bbox_inches='tight')
 
 ##############################################################################################
 ###################################    BRAINS   #############################################
@@ -153,11 +138,21 @@ if brains:
         
         trial_split_conditions(layout, data_orig, sig)
         trial_uniq_conditions(layout, data_orig, sig)
-    delay_split_conditions(layout, data_orig, sig)
-    delay_uniq_conditions(layout, data_orig, sig)
-    delay_common_all(layout, data_orig, sig)
-    delay_overlaps_modality_brain(layout, data_orig, sig)
+        delay_split_conditions(layout, data_orig, sig)
+        delay_uniq_conditions(layout, data_orig, sig)
+        delay_common_all(layout, data_orig, sig)
+        delay_overlaps_modality_brain(layout, data_orig, sig)
+    
+    SM_split_conditions(root, data_musc, sig_musc, directory='WMusc')
+    SM_uniq_conditions(root, data_musc, sig_musc, directory='WMusc')
+    # SM_common_all(root, data_musc, sig_musc, directory='WMusc')
 
+    stims_split_conditions(root, data_musc, sig_musc, directory='WMusc')
+    sensory_split_conditions(root, data_musc, sig_musc, directory='WMusc')
+    motor_split_conditions(root, data_musc, sig_musc, directory='WMusc')
+    motor_uniq_conditions(root, data_musc, sig_musc, directory='WMusc')
+    motor_common_all(root, data_musc, sig_musc, directory='WMusc')
+        
     pass
 
 
