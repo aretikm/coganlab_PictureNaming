@@ -112,12 +112,13 @@ def load_roi_data(
         group_type = 'group_WMusc'
     else:
         group_type = 'group'
+    logging.info(f'Using stats directory: {group_type}')
     with open(os.path.join(root, 'derivatives', 'stats', group_type, 'sig_indices.json'), 'r') as f:
         sig_idx = json.load(f)
     z_path = os.path.join(root, 'derivatives', 'stats', group_type, 'zscore')
     data = LabeledArray.fromfile(z_path)
 
-    print(f"Data shape: {data.shape}")
+    logging.info(f"Data shape: {data.shape}")
 
     if data.shape[-1] == 150:
         t_start = -0.5         
