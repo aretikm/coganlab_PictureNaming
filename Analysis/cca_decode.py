@@ -40,12 +40,12 @@ def get_times(decode_type):
             tmax = 1
         case 'sliding_window':
             tmin = -0.5
-            tmax = 1
+            tmax = 2
     return tmin, tmax
 
 
 def get_epochs(option):
-    use_suff = 'JL'
+    use_suff = 'LS'
     match option:
         case '(stim)sound2sound':
             train_epoch, test_epoch = 'stim_sound', 'stim_sound'
