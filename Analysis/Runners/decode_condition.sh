@@ -36,7 +36,8 @@ TEST=${TEST_ROI[$IDX]}
 # TRAIN=SM_common_AIT
 # TEST=SM_common_AIT
 
-DECODE_TYPES=(spatiotemporal sliding_window)
+# DECODE_TYPES=(spatiotemporal sliding_window)
+DECODE_TYPES=(sliding_window)
 
 # VARIANCE=0.8
 N_COMPONENTS=10
