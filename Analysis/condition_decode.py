@@ -1,7 +1,7 @@
 
 import argparse
 from cross_decoder import (CrossDecoder, cross_domain_permutation_scores, 
-                           load_condition_data, _balance_datasets, cross_domain_cv_predict, cross_domain_cv_score_sliding,
+                           load_condition_data, _balance_datasets, cross_domain_cv_predict, cross_domain_cv_predict_sliding, cross_domain_cv_score_sliding,
                            cross_domain_permutation_scores_sliding)
 import h5py
 import numpy as np
@@ -109,6 +109,72 @@ def main(
     
     return
 
+def run_sliding_window(
+        root,
+        decode_type,
+        train_roi,
+        test_roi,
+        n_components,
+        n_permutations,
+        n_jobs,
+        n_folds,
+        option
+):
+    tmin, tmax = get_times(decode_type)
+    train_epoch, test_epoch = get_epochs(option)
+
+    X1_, y1_ = load_condition_data(root, train_roi, train_epoch, tmin, tmax)
+    X2_, y2_ = load_condition_data(root, test_roi, test_epoch, tmin, tmax)
+    X1, X2, y1, y2 = _balance_datasets(X1_.copy(), y1_.copy(), X2_.copy(), y2_.copy())
+
+    estimator = make_pipeline(
+        Vectorizer(),
+        StandardScaler(),
+        # PCA(n_components=variance, random_state=42),
+        SVC(kernel='linear', random_state=42)
+    )
+    cross_decoder = CrossDecoder(
+        estimator=estimator,
+        n_components=n_components,
+        random_state=42
+        )
+    
+    msn = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=42)
+    y_pred = cross_domain_cv_predict_sliding(
+                X1,
+                y1,
+                X2,
+                y2,
+                msn,
+                cross_decoder,
+                n_jobs=n_jobs
+            )
+
+    # y2 and y_pred used in accuracy_score(y2, y_pred) to get score
+    decode_root = os.path.join(root, 'derivatives', 'decoding')
+    datatype=f'(condition)-(CCA-SVM)-{decode_type}-{option}'
+    network_root = os.path.join(decode_root, f"net-{train_roi}")
+    os.makedirs(network_root, exist_ok=True)
+    save_path = os.path.join(network_root, datatype + '.h5')
+    logging.info(f"Saving to: {save_path}")
+    with h5py.File(save_path, 'w') as f:
+        f.create_dataset('y_true', data=np.array(y2, dtype="S"))
+        f.create_dataset('y_pred', data=np.array(y_pred, dtype="S"))
+        f.create_dataset('train_roi', data=train_roi)
+        f.create_dataset('test_roi', data=test_roi)
+
+        f.attrs['train_on'] = train_epoch
+        f.attrs['test_on'] = test_epoch
+        f.attrs['decode_type'] = decode_type
+        # f.attrs['variance'] = variance
+        f.attrs['n_components'] = n_components
+        f.attrs['n_permutations'] = n_permutations
+        f.attrs['n_folds'] = n_folds
+        f.attrs['tmin'] = tmin
+        f.attrs['tmax'] = tmax
+    
+    return
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
@@ -125,3 +191,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.decode_type == 'spatiotemporal':
         main(**vars(args))
+    elif args.decode_type == 'sliding_window':
+        run_sliding_window(**vars(args))
