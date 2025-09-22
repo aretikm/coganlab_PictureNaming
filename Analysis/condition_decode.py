@@ -174,6 +174,7 @@ def run_sliding_window(
                 y2,
                 msn,
                 cross_decoder,
+                n_permutations=n_permutations,
                 n_jobs=n_jobs
             )
     all_scores.append(obs_scores)
