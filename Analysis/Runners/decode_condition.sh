@@ -57,7 +57,7 @@ for DECODE_TYPE in "${DECODE_TYPES[@]}"; do
         --option "${OPTION}" \
         --decode_type "${DECODE_TYPE}" \
         --train_roi "${TRAIN}" \
-        --test_rois "${TEST}" \
+        --test_roi "${TEST}" \
         --n_components "${N_COMPONENTS}" \
         --n_permutations "${N_PERMUTATIONS}" \
         --n_jobs 45 \
