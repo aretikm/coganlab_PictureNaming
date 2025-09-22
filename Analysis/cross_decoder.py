@@ -256,7 +256,7 @@ def load_condition_data(
                 print(f"{old_shape} -> {shuffled_data.shape}")
                 label = "LS" if ep.endswith("LS") else "JL"
                 data_split[label].append(shuffled_data)
-                print("label = ", label, ",", len(data_split[label]))
+                # print("label = ", label, ",", len(data_split[label]))
 
     X_LS = np.concatenate(data_split['LS'], axis=0)
     X_JL = np.concatenate(data_split["JL"], axis=0)

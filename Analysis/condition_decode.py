@@ -90,9 +90,10 @@ def main(
     network_root = os.path.join(decode_root, f"net-{train_roi}")
     os.makedirs(network_root, exist_ok=True)
     save_path = os.path.join(network_root, datatype + '.h5')
+    logging.info(f"Saving to: {save_path}")
     with h5py.File(save_path, 'w') as f:
-        f.create_dataset('y_true', data=y2)
-        f.create_dataset('y_pred', data=y_pred)
+        f.create_dataset('y_true', data=np.array(y2, dtype="S"))
+        f.create_dataset('y_pred', data=np.array(y_pred, dtype="S"))
         f.create_dataset('train_roi', data=train_roi)
         f.create_dataset('test_roi', data=test_roi)
 
