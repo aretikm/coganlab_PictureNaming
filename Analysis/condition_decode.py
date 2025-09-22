@@ -161,7 +161,8 @@ def run_sliding_window(
     cross_decoder = CrossDecoder(
         estimator=estimator,
         n_components=n_components,
-        random_state=42
+        random_state=42,
+        decode_type='sliding_window'
         )
     all_scores, baselines, p_values = [], [], []
     
