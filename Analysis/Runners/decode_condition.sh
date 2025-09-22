@@ -20,7 +20,8 @@ OPTIONS=("(stim)sound2image" "(stim)sound2text" "(stim)image2sound" "(stim)image
 
 # index to use for selecting ROI pairs and options
 IDX=${SLURM_ARRAY_TASK_ID}
-OPTION=${OPTIONS[$IDX]} # allways going through options
+# OPTION=${OPTIONS[$IDX]} # allways going through options
+OPTION="stim"
 
 # if using multiple ROIs, make sure to keep the order consistent
 # e.g., sound2image and image2sound should use the same ROIs
