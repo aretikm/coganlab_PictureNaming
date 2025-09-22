@@ -241,7 +241,7 @@ def load_condition_data(
     data_split = {'LS': [], 'JL': []}
 
     for ep in data.labels[0]:
-        print(ep)
+        # print(ep)
         if 'visual' in ep:
             continue
         if (ep.endswith("LS") or ep.endswith("JL")) and (epoch_name in ep):
@@ -253,7 +253,7 @@ def load_condition_data(
                 shuffled_data = stim_data[:, perm, :]
                 old_shape = shuffled_data.shape
                 shuffled_data = rearrange(shuffled_data, 'c o t -> o c t')
-                print(f"{old_shape} -> {shuffled_data.shape}")
+                # print(f"{old_shape} -> {shuffled_data.shape}")
                 label = "LS" if ep.endswith("LS") else "JL"
                 data_split[label].append(shuffled_data)
                 # print("label = ", label, ",", len(data_split[label]))
