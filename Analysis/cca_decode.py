@@ -189,7 +189,7 @@ def run_sliding_window(root,
     # load train data
     X1_, y1_ = load_roi_data(root, train_roi, train_epoch, tmin=tmin, tmax=tmax, use_musc=use_musc)
 
-    all_scores, baselines, p_values = [], [], []
+    
     valid_test_rois = []
 
     pbar = tqdm(test_rois, desc='ROI processing')

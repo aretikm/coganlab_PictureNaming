@@ -1,7 +1,7 @@
 
 import argparse
 from cross_decoder import (CrossDecoder, cross_domain_permutation_scores, 
-                           load_condition_data, _balance_datasets, cross_domain_cv_predict, cross_domain_cv_predict_sliding,cross_domain_cv_score_sliding,
+                           load_condition_data, _balance_datasets, cross_domain_cv_predict,cross_domain_cv_score_sliding,
                            cross_domain_permutation_scores_sliding)
 import h5py
 import numpy as np
@@ -163,9 +163,10 @@ def run_sliding_window(
         n_components=n_components,
         random_state=42
         )
+    all_scores, baselines, p_values = [], [], []
     
     msn = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=42)
-    y_pred = cross_domain_cv_predict_sliding(
+    obs_scores, perm_scores, p_value = cross_domain_permutation_scores_sliding(
                 X1,
                 y1,
                 X2,
@@ -174,6 +175,13 @@ def run_sliding_window(
                 cross_decoder,
                 n_jobs=n_jobs
             )
+    all_scores.append(obs_scores)
+    baselines.append(perm_scores)
+    p_values.append(p_value)
+
+    all_scores = np.stack(all_scores)
+    baselines = np.stack(baselines)
+    p_values = np.stack(p_values)
 
     # y2 and y_pred used in accuracy_score(y2, y_pred) to get score
     decode_root = os.path.join(root, 'derivatives', 'decoding')
