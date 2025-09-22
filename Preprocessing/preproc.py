@@ -21,20 +21,13 @@ def parse_args():
 
 
 def setup_logging(debug):
-    logs_dir = os.path.join(os.path.dirname(__file__), "logs")
-    os.makedirs(logs_dir, exist_ok=True)
-    log_path = os.path.join(logs_dir, "preproc.log")
-    lev = logging.DEBUG if debug else logging.INFO
-    # Remove all handlers associated with the root logger object
-    for handler in logging.root.handlers[:]:
-        logging.root.removeHandler(handler)
-
-    file_handler = logging.FileHandler(log_path)
-    file_handler.setLevel(lev)
-    formatter = logging.Formatter('%(asctime)s - %(levelname)s - %(message)s')
-    file_handler.setFormatter(formatter)
-    logging.getLogger().addHandler(file_handler)
-    logging.getLogger().setLevel(lev)
+    logging.basicConfig(
+        level=logging.INFO,
+        format='%(asctime)s - %(levelname)s - %(message)s',
+        datefmt='%Y-%m-%d %H:%M:%S',
+        stream=sys.stdout,
+    )
+    logger = logging.getLogger(__name__)
 
 
 def get_subject_list(layout, allowed_subjects=None):

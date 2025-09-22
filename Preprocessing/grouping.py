@@ -1,5 +1,12 @@
 import logging  # FIGURE OUT LOGGING
 import os
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    datefmt='%Y-%m-%d %H:%M:%S',
+    stream=sys.stdout,
+)
+logger = logging.getLogger(__name__)
 
 import utils.group as group
 import utils.config as config

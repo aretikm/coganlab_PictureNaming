@@ -2,18 +2,12 @@
 """Clean and efficient cross-modality decoding implementation."""
 
 import argparse
-from pathlib import Path
 import h5py
 import numpy as np
-from mne_bids import BIDSPath
 from sklearn.model_selection import StratifiedKFold
 from sklearn.preprocessing import StandardScaler
 from sklearn.pipeline import make_pipeline
-from sklearn.metrics import get_scorer
-from sklearn.base import clone
 from mne.decoding import Vectorizer
-from einops import rearrange
-from joblib import Parallel, delayed
 from sklearn.svm import SVC
 from sklearn.decomposition import PCA
 from cross_decoder import (CrossDecoder, cross_domain_permutation_scores, 

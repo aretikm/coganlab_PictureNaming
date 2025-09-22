@@ -174,8 +174,8 @@ def load_condition_data(
     epoch_name,
     tmin,
     tmax,
-    use_musc
-):
+    use_musc=False
+    ):
     """Load and preprocess neural data from a specific brain region (ROI).
     
     Loads neural time series data from pickle files,
@@ -207,18 +207,17 @@ def load_condition_data(
     ValueError
         If data is not epoched from -0.5 to 1s
     """
-    # not using bids path just yet. Using my own stuff to load the data
     if use_musc:
-        with open(os.path.join(root, 'derivatives', 'stats', 'group_WMusc', 'sig_indices.json'), 'r') as f:
-            sig_idx = json.load(f)
-        z_path = os.path.join(root, 'derivatives', 'stats', 'group_WMusc', 'zscore')
-        data = LabeledArray.fromfile(z_path)
+        group_type = 'group_WMusc'
     else:
-        with open(os.path.join(root, 'derivatives', 'stats', 'group', 'sig_indices.pkl'), 'rb') as f:
-            sig_idx = pickle.load(f)
-        z_path = os.path.join(root, 'derivatives', 'stats', 'group', 'zscore')
-        data = LabeledArray.fromfile(z_path)
+        group_type = 'group'
+    logging.info(f'Using stats directory: {group_type}')
+    with open(os.path.join(root, 'derivatives', 'stats', group_type, 'sig_indices.json'), 'r') as f:
+        sig_idx = json.load(f)
+    z_path = os.path.join(root, 'derivatives', 'stats', group_type, 'zscore')
+    data = LabeledArray.fromfile(z_path)
 
+    logging.info(f"Data shape: {data.shape}")
 
     if data.shape[-1] == 150:
         t_start = -0.5         
@@ -239,32 +238,32 @@ def load_condition_data(
     # data = data[... , tmin:tmax]
 
     chans = [c for c in data.labels[2][list(sig_idx[roi])]] # find the electrodes to use
-    data_split = {}
-    for stim in data.labels[1]: # iterating through stimuli (apple, duck, umbrella, star) and adding sig chans data to a dict with keys that are stim
-        stim_data = data[epoch_name,stim,chans,:,:]
+    data_split = {'LS': [], 'JL': []}
 
-        # shuffle the trial structure
-        perm = np.random.permutation(stim_data.shape[1])
-        shuffled_data = stim_data[:, perm, :]
-        data_split[stim] = shuffled_data
+    for ep in data.labels[0]:
+        print(ep)
+        if 'visual' in ep:
+            continue
+        if (ep.endswith("LS") or ep.endswith("JL")) and (epoch_name in ep):
+            for stim in data.labels[1]:
+                stim_data = data[ep,stim,chans,:,:]
 
-    X_list = []
-    y_list = []
+                # shuffle the trial structure
+                perm = np.random.permutation(stim_data.shape[1])
+                shuffled_data = stim_data[:, perm, :]
+                old_shape = shuffled_data.shape
+                shuffled_data = rearrange(shuffled_data, 'c o t -> o c t')
+                print(f"{old_shape} -> {shuffled_data.shape}")
+                label = "LS" if ep.endswith("LS") else "JL"
+                data_split[label].append(shuffled_data)
+                print("label = ", label, ",", len(data_split[label]))
 
-    for stim, arr in data_split.items():
-        data_np = arr.data  # shape: channels × trials × time
-        logging.debug(f"{stim}: {data_np.shape}")
-        n_trials = data_np.shape[1]
-        
-        # Add to the big array list
-        X_list.append(data_np)  # will stack along trial axis
-        y_list.extend([stim] * n_trials)
+    X_LS = np.concatenate(data_split['LS'], axis=0)
+    X_JL = np.concatenate(data_split["JL"], axis=0)
 
-    # Stack along trial axis: shape becomes (channels, total_trials, time)
-    X = np.concatenate(X_list, axis=1)  # shape: channels × total_trials × time
-    X = rearrange(X, 'c o t -> o c t') # rearrange to trials x channels x time
-    y = np.array(y_list)                # shape: total_trials
-    logging.debug(f"selected data shape: {X.shape}")
+    X = np.concatenate([X_LS, X_JL], axis=0)
+    y = np.array(["LS"] * len(X_LS) + ["JL"] * len(X_JL))
+
     return X, y
 
     
@@ -1135,59 +1134,60 @@ def main( # add more arguments if adding more to the parser
         # PCA(n_components=variance, random_state=42),
         SVC(kernel='linear', random_state=42)
     )
-    
+    X1, y1 = load_condition_data(root, train_roi, train_epoch, tmin, tmax)
+    X2, y2 = load_condition_data(root, test_roi, test_epoch, tmin, tmax)
     # load X1 and X2
-    X1, y1 = load_roi_data(root, train_roi, train_epoch, tmin, tmax, use_musc=use_musc)
-    X2, y2 = load_roi_data(root, test_roi, test_epoch, tmin, tmax, use_musc=use_musc)
+    # X1, y1 = load_roi_data(root, train_roi, train_epoch, tmin, tmax, use_musc=use_musc)
+    # X2, y2 = load_roi_data(root, test_roi, test_epoch, tmin, tmax, use_musc=use_musc)
     
-    # balance datasets
-    X1, X2, y1, y2 = _balance_datasets(X1, y1, X2, y2)
+    # # balance datasets
+    # X1, X2, y1, y2 = _balance_datasets(X1, y1, X2, y2)
     
-    cross_decoder = CrossDecoder(
-        estimator=estimator,
-        n_components=n_components,
-        random_state=42,
-    )
+    # cross_decoder = CrossDecoder(
+    #     estimator=estimator,
+    #     n_components=n_components,
+    #     random_state=42,
+    # )
     
-    msn = MinimumNaNSplit(n_splits=n_folds, n_repeats=1)
+    # msn = MinimumNaNSplit(n_splits=n_folds, n_repeats=1)
 
-    if decode_type == 'sliding_window':
-        print(f"Running Sliding Window")
-        cross_decoder = CrossDecoder(
-            estimator=estimator,
-            n_components=n_components,
-            random_state=42,
-            decode_type=decode_type
-        )
-        cross_domain_permutation_scores_sliding(
-            X1,
-            y1,
-            X2,
-            y2,
-            msn,
-            cross_decoder
-        )
+    # if decode_type == 'sliding_window':
+    #     print(f"Running Sliding Window")
+    #     cross_decoder = CrossDecoder(
+    #         estimator=estimator,
+    #         n_components=n_components,
+    #         random_state=42,
+    #         decode_type=decode_type
+    #     )
+    #     cross_domain_permutation_scores_sliding(
+    #         X1,
+    #         y1,
+    #         X2,
+    #         y2,
+    #         msn,
+    #         cross_decoder
+    #     )
 
-    else:
-        cross_decoder = CrossDecoder(
-            estimator=estimator,
-            n_components=n_components,
-            random_state=42,
-        )
+    # else:
+    #     cross_decoder = CrossDecoder(
+    #         estimator=estimator,
+    #         n_components=n_components,
+    #         random_state=42,
+    #     )
     
-        obs_scores, perm_scores, p_value = cross_domain_permutation_scores(
-            X1 = X1,
-            X2 = X2,
-            y1 = y1,
-            y2 = y2,
-            cv = msn,
-            cross_decoder = cross_decoder,
-            n_jobs=n_jobs,
-            n_permutations=n_permutations,
-        )
-        print('obs_scores:', np.mean(obs_scores))
-        print('perm_scores:', np.mean(perm_scores))
-        print('p_value:', p_value)
+    #     obs_scores, perm_scores, p_value = cross_domain_permutation_scores(
+    #         X1 = X1,
+    #         X2 = X2,
+    #         y1 = y1,
+    #         y2 = y2,
+    #         cv = msn,
+    #         cross_decoder = cross_decoder,
+    #         n_jobs=n_jobs,
+    #         n_permutations=n_permutations,
+    #     )
+    #     print('obs_scores:', np.mean(obs_scores))
+    #     print('perm_scores:', np.mean(perm_scores))
+    #     print('p_value:', p_value)
         
     # # score = cross_domain_cv_score(
     # #     X1 = X1,
@@ -1215,17 +1215,17 @@ if __name__ == "__main__":
     parser.add_argument("--root", type=str,
                         default="/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS")
     parser.add_argument("--decode_type", type=str, default='spatiotemporal')
-    parser.add_argument("--train_roi", type=str, default="sensory_text")
-    parser.add_argument("--test_roi", type=str, default="sensory_text")
-    parser.add_argument("--train_epoch", type=str, default='stim_sound_LS')
-    parser.add_argument("--test_epoch", type=str, default='stim_image_LS')
+    parser.add_argument("--train_roi", type=str, default="SM_common_AIT")
+    parser.add_argument("--test_roi", type=str, default="SM_common_AIT")
+    parser.add_argument("--train_epoch", type=str, default='stim')
+    parser.add_argument("--test_epoch", type=str, default='stim')
     parser.add_argument("--tminmax", type=tuple, default=(-0.5, 1))
     parser.add_argument("--n_components", type=int, default=10)
     parser.add_argument("--n_permutations", type=int, default=300)
     parser.add_argument("--n_jobs", type=int, default=-1)
     parser.add_argument("--n_folds", type=int, default=10)
-    parser.add_argument("--test_on", type=str, default='shared') # space to test on, by default, test on shared latent space
-    parser.add_argument("--use_musc", type=bool, default=True) # whether or not to use muscle chans
+    parser.add_argument("--test_on", type=str, default='shared') # space to test on, by default, test on shared latent space - not implemented
+    parser.add_argument("--use_musc", action='store_true', default=False) # whether or not to use muscle chans
     
     args = parser.parse_args()
     main(**vars(args))

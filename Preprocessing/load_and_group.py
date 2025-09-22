@@ -1,5 +1,12 @@
 # Pipeline for loading data in, adding channel names to h5 files, and grouping significant channels
-
+import logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    datefmt='%Y-%m-%d %H:%M:%S',
+    stream=sys.stdout,
+)
+logger = logging.getLogger(__name__)
 import sys
 import os
 
@@ -21,6 +28,8 @@ sys.path.append(analysis)
 from ieeg.arrays.label import LabeledArray
 import json
 import h5py
+
+
 
 from group import load_arr_h5, get_sig_dict, save_sig
 from plotters import get_conjunctions
