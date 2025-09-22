@@ -1,7 +1,7 @@
 
 import argparse
 from cross_decoder import (CrossDecoder, cross_domain_permutation_scores, 
-                           load_condition_data, _balance_datasets, cross_domain_cv_predict, cross_domain_cv_predict_sliding, cross_domain_cv_score_sliding,
+                           load_condition_data, _balance_datasets, cross_domain_cv_predict, cross_domain_cv_predict_sliding,cross_domain_cv_score_sliding,
                            cross_domain_permutation_scores_sliding)
 import h5py
 import numpy as np
@@ -40,6 +40,31 @@ def get_times(decode_type):
 def get_epochs(option):
     if option == 'stim':
         return 'stim', 'stim'
+    
+def get_epochs(option):
+    match option:
+        case 'stim':
+            train_epoch, test_epoch = 'stim', 'stim'
+        case '(stim)sound2sound':
+            train_epoch, test_epoch = 'stim_sound', 'stim_sound'
+        case '(stim)sound2image':
+            train_epoch, test_epoch = 'stim_sound', 'stim_image'
+        case '(stim)sound2text':
+            train_epoch, test_epoch = 'stim_sound', 'stim_text'
+        case '(stim)image2sound':
+            train_epoch, test_epoch = 'stim_image', 'stim_sound'
+        case '(stim)image2image':
+            train_epoch, test_epoch = 'stim_image', 'stim_image'
+        case '(stim)image2text':
+            train_epoch, test_epoch = 'stim_image', 'stim_text'
+        case '(stim)text2sound':
+            train_epoch, test_epoch = 'stim_text', 'stim_sound'
+        case '(stim)text2image':
+            train_epoch, test_epoch = 'stim_text', 'stim_image'
+        case '(stim)text2text':
+            train_epoch, test_epoch = 'stim_text', 'stim_text'
+
+    return train_epoch, test_epoch
 
 
 def main(
@@ -59,8 +84,8 @@ def main(
     X1_, y1_ = load_condition_data(root, train_roi, train_epoch, tmin, tmax)
     X2_, y2_ = load_condition_data(root, test_roi, test_epoch, tmin, tmax)
     X1, X2, y1, y2 = _balance_datasets(X1_.copy(), y1_.copy(), X2_.copy(), y2_.copy())
-    print('next')
-
+    logging.info(f"Data Shapes:\n\tX1:{X1.shape}\n\ty1:{len(y1)}\n\tX2:{X2.shape}\n\ty2:{len(y2)}")
+    logging.info(f"{len(np.where(y1=='JL')[0])} JL trial, {len(np.where(y1=='LS')[0])} LS trials")
     estimator = make_pipeline(
         Vectorizer(),
         StandardScaler(),
@@ -187,7 +212,7 @@ if __name__ == "__main__":
     parser.add_argument("--n_permutations", type=int, default=300)
     parser.add_argument("--n_jobs", type=int, default=-1)
     parser.add_argument("--n_folds", type=int, default=10)
-    parser.add_argument("--option", type=str, default='stim')
+    parser.add_argument("--option", type=str, default='(stim)sound2image')
     args = parser.parse_args()
     if args.decode_type == 'spatiotemporal':
         main(**vars(args))
