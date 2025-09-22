@@ -212,7 +212,11 @@ if __name__ == "__main__":
     parser.add_argument("--n_permutations", type=int, default=300)
     parser.add_argument("--n_jobs", type=int, default=-1)
     parser.add_argument("--n_folds", type=int, default=10)
-    parser.add_argument("--option", type=str, default='(stim)sound2image')
+    parser.add_argument("--option", type=str, default='stim', 
+                        choices=['(stim)sound2sound', '(stim)sound2image', '(stim)sound2text',
+                                 '(stim)image2sound', '(stim)image2image', '(stim)image2text',
+                                 '(stim)text2sound', '(stim)text2image', '(stim)text2text',
+                                 'stim'])
     args = parser.parse_args()
     if args.decode_type == 'spatiotemporal':
         main(**vars(args))
