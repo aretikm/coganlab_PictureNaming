@@ -32,10 +32,10 @@ TEST=${TEST_ROI[$IDX]}
 
 # If using single ROIs, just set TRAIN and TEST directly
 # OPTION="(stim)sound2text"
-# TRAIN=SM_common_AIT
-# TEST=SM_common_AIT
+#TRAIN=SM_common_AIT
+#TEST=SM_common_AIT
 
-DECODE_TYPES=(sliding_window)
+DECODE_TYPES=(spatiotemporal sliding_window)
 
 # VARIANCE=0.8
 N_COMPONENTS=10
