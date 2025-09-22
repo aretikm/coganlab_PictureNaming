@@ -191,9 +191,10 @@ def run_sliding_window(
     save_path = os.path.join(network_root, datatype + '.h5')
     logging.info(f"Saving to: {save_path}")
     with h5py.File(save_path, 'w') as f:
-        f.create_dataset('y_true', data=np.array(y2, dtype="S"))
-        f.create_dataset('y_pred', data=np.array(y_pred, dtype="S"))
-        f.create_dataset('train_roi', data=train_roi)
+        f.create_dataset("scores", data=all_scores)
+        f.create_dataset("baseline", data=baselines)
+        f.create_dataset("p_values", data=p_values)
+        f.create_dataset("train_roi", data=train_roi)
         f.create_dataset('test_roi', data=test_roi)
 
         f.attrs['train_on'] = train_epoch
