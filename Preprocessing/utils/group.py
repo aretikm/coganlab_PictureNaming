@@ -1084,7 +1084,7 @@ def chs2atlas(chans_all, path_dir=None):
     from ieeg.viz.mri import subject_to_info, gen_labels
     import os
 
-    subjs_s, chans = format_chans(chans_all, skip=False)
+    subjs_s, chans = format_chans(chans_all, skip=False, split_on='-')
     print(subjs_s, chans)
     ch_labels = dict()
     for sub in subjs_s:

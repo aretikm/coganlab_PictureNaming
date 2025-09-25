@@ -1,5 +1,6 @@
 # Pipeline for loading data in, adding channel names to h5 files, and grouping significant channels
 import logging
+import sys
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(levelname)s - %(message)s',
@@ -31,7 +32,7 @@ import h5py
 
 
 
-from group import load_arr_h5, get_sig_dict, save_sig
+from group import load_arr_h5, get_sig_dict, save_sig, chs2atlas, format_chans
 from plotters import get_conjunctions
 import config as config
 import numpy as np
@@ -75,6 +76,27 @@ def load_sig_idx(out_path):
         sig_idx = json.load(f)
     return sig_idx
 
+
+def get_roi_specific():
+    ch_labels_roi,ch_labels_clean = chs2atlas(mask['stim_sound_LS'].labels[0])
+    subjs_s, chans = format_chans(mask['stim_sound_LS'].labels[0], skip=False, split_on='-')
+    elecs=[]
+    name = 'heschl'
+    search_on = 'TE1'
+    for i, ch in enumerate(chans):
+        try:
+            label = ch_labels_clean[ch]
+            if search_on in label:
+                print(label)
+                elecs.append(i)
+        except KeyError as e:
+            print(ch)
+    
+    with open(os.path.join(out_path, 'sig_indices.json'), 'r') as f:
+        sig_idx = json.load(f)
+
+    sig_idx[name] = elecs
+    save_sig(sig_idx, os.path.join(out_path, 'sig_indices.json'))
 
 
 def add_chans_to_file(filename, chan_names):
@@ -214,4 +236,4 @@ combos=[
 ]
 
 mask = load_stats(out_path, 'mask')
-reload_sig_idx(out_path, mask, combos)
+# reload_sig_idx(out_path, mask, combos)
