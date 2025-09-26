@@ -1,5 +1,6 @@
 import logging  # FIGURE OUT LOGGING
 import os
+import sys
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(levelname)s - %(message)s',
@@ -20,7 +21,7 @@ import os
 import json
 import mne
 import matplotlib.pyplot as plt
-from matplotlib_venn import venn2
+# from matplotlib_venn import venn2
 debug = False
 
 # from itertools import product
@@ -85,8 +86,8 @@ total_musc = set(range(0, len(data_musc)))
 
 
 print("conjunctions done")
-group.make_venns_SM(root, sig_clean, 'clean')
-group.make_venns_SM(root, sig_musc, 'musc')
+# group.make_venns_SM(root, sig_clean, 'clean')
+# group.make_venns_SM(root, sig_musc, 'musc')
 
 ##############################################################################################
 ###################################    BRAINS   #############################################
