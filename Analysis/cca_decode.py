@@ -30,19 +30,22 @@ logger = logging.getLogger(__name__)
 def get_times(decode_type):
     match decode_type:
         case 'spatiotemporal':
-            tmin = 0
+            tmin = 0.5
             tmax = 1
+            note='late'
         case 'predict_st':
             tmin = 0
-            tmax = 1
+            tmax = 0.5
+            note='predict'
         case 'sliding_window':
             tmin = -0.5
             tmax = 2
-    return tmin, tmax
+            note='clean'
+    return tmin, tmax, note
 
 
 def get_epochs(option):
-    use_suff = 'LS'
+    use_suff = 'JL'
     match option:
         case '(stim)sound2sound':
             train_epoch, test_epoch = 'stim_sound', 'stim_sound'
@@ -88,7 +91,7 @@ def main(
     # currently using same timing for training and testing.
     # Can add tmin, tmax to get_epochs if I want to do different
     # times for training and testing
-    tmin, tmax = get_times(decode_type)
+    tmin, tmax, note = get_times(decode_type)
 
     
     X1_, y1_ = load_roi_data(root, train_roi, train_epoch, tmin=tmin, tmax=tmax, use_musc=use_musc)
@@ -147,7 +150,7 @@ def main(
     # save results as h5 file
     # don't think I can save as a BIDSPath
     decode_root = os.path.join(root, 'derivatives', 'decoding')
-    datatype=f'(CCA-SVM)-{decode_type}-{option}-{suf}-clean'
+    datatype=f'(CCA-SVM)-{decode_type}-{option}-{suf}-{note}'
 
     network_root = os.path.join(decode_root, f"net-{train_roi}")
     os.makedirs(network_root, exist_ok=True)
@@ -192,7 +195,7 @@ def run_predict_spatiotemporal(root,
     # currently using same timing for training and testing.
     # Can add tmin, tmax to get_epochs if I want to do different
     # times for training and testing
-    tmin, tmax = get_times(decode_type)
+    tmin, tmax, note = get_times(decode_type)
 
     
     X1_, y1_ = load_roi_data(root, train_roi, train_epoch, tmin=tmin, tmax=tmax, use_musc=use_musc)
@@ -242,7 +245,7 @@ def run_predict_spatiotemporal(root,
     # save results as h5 file
     # don't think I can save as a BIDSPath
     decode_root = os.path.join(root, 'derivatives', 'decoding')
-    datatype=f'(CCA-SVM)-{decode_type}-{option}-{suf}-predict'
+    datatype=f'(CCA-SVM)-{decode_type}-{option}-{suf}-{note}'
 
     network_root = os.path.join(decode_root, f"net-{train_roi}")
     os.makedirs(network_root, exist_ok=True)
@@ -281,7 +284,7 @@ def run_sliding_window(root,
     ):
 
     train_epoch, test_epoch, suf = get_epochs(option)
-    tmin, tmax = get_times(decode_type)
+    tmin, tmax, note = get_times(decode_type)
 
     # load train data
     X1_, y1_ = load_roi_data(root, train_roi, train_epoch, tmin=tmin, tmax=tmax, use_musc=use_musc)
@@ -341,7 +344,7 @@ def run_sliding_window(root,
 
     # save results
     decode_root = os.path.join(root, "derivatives", "decoding")
-    datatype = f"(CCA-SVM)-{decode_type}-{option}-{suf}-clean"
+    datatype = f"(CCA-SVM)-{decode_type}-{option}-{suf}-{note}"
     network_root = os.path.join(decode_root, f"net-{train_roi}")
     os.makedirs(network_root, exist_ok=True)
 
