@@ -41,11 +41,12 @@ def get_times(decode_type):
             tmin = -0.5
             tmax = 2
             note='clean'
+    logging.info(f"Using window: {tmin}-{tmax}s, noted as: {note}")
     return tmin, tmax, note
 
 
 def get_epochs(option):
-    use_suff = 'LS'
+    use_suff = 'JL'
     match option:
         case '(stim)sound2sound':
             train_epoch, test_epoch = 'stim_sound', 'stim_sound'
@@ -68,7 +69,7 @@ def get_epochs(option):
 
     train_epoch += f'_{use_suff}'
     test_epoch += f'_{use_suff}'
-
+    logging.info(f"Training on: {train_epoch}\nTesting on: {test_epoch}")
     return train_epoch, test_epoch, use_suff
 
 
