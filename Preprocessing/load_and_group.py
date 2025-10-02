@@ -76,7 +76,6 @@ def load_sig_idx(out_path):
         sig_idx = json.load(f)
     return sig_idx
 
-
 def get_roi_specific():
     ch_labels_roi,ch_labels_clean = chs2atlas(mask['stim_sound_LS'].labels[0])
     subjs_s, chans = format_chans(mask['stim_sound_LS'].labels[0], skip=False, split_on='-')
@@ -236,4 +235,6 @@ combos=[
 ]
 
 mask = load_stats(out_path, 'mask')
+get_roi_specific()
+
 # reload_sig_idx(out_path, mask, combos)
