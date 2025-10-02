@@ -541,6 +541,25 @@ class CrossDecoder(BaseEstimator, ClassifierMixin):
         X2_cca = rearrange(X2_cca, '(epoch time) component -> epoch component time', epoch=n_epochs)
         
         return X2_cca
+    
+    def transform_both(self, X1, X2):
+        """Transform both modalities into the fitted CCA space.
+        
+        Unlike fit_and_transform_cca, this does not refit — it uses the
+        CCA learned during .fit().
+        """
+        n_epochs, _, _ = X1.shape
+
+        X1_r = rearrange(X1, 'epoch channel time -> (epoch time) channel')
+        X2_r = rearrange(X2, 'epoch channel time -> (epoch time) channel')
+
+        X1_cca, X2_cca = self.cca.transform(X1_r, X2_r)
+
+        X1_cca = rearrange(X1_cca, '(epoch time) component -> epoch component time', epoch=n_epochs)
+        X2_cca = rearrange(X2_cca, '(epoch time) component -> epoch component time', epoch=n_epochs)
+
+        return X1_cca, X2_cca
+
 
     def _balance_datasets(self, X1, y1, X2, y2):
         """Balance datasets to ensure equal trials per class across domains.
@@ -909,6 +928,78 @@ def cross_domain_permutation_scores(
     return obs_scores, perm_scores, p_value
 
 
+
+def cross_domain_permutation_scores_flexible(
+    X1,
+    y1,
+    X2,
+    y2,
+    cv,
+    cross_decoder,
+    scoring: str = "accuracy",
+    n_permutations: int = 10,
+    n_jobs: int = -1,
+    random_state: int = 42,
+    X1_full=None, X2_full=None
+):
+    
+    scorer = get_scorer(scoring)
+    splits = list(cv.split(X1, y1))
+    if len(splits) == 0:
+        raise ValueError("CV splitter produced no splits")
+    rng_fold = np.random.RandomState(random_state)
+    # Observed
+    obs_scores = []
+    perm_scores = []
+    for tr, te in tqdm(splits, desc="Cross-validation"):
+        dec = clone(cross_decoder)
+        X1_train, X1_test, y1_train, y1_test = sample_fold(X1,y1,tr,te)
+        X2_train, X2_test, y2_train, y2_test = sample_fold(X2,y2,tr,te)
+
+        # split full-window data (if given, else fall back to restricted)
+        if X1_full is not None and X2_full is not None:
+            X1_full_train, _, _, _ = sample_fold(X1_full, y1, tr, te)
+            X2_full_train, _, _, _ = sample_fold(X2_full, y2, tr, te)
+        else:
+            X1_full_train, X2_full_train = X1_train, X2_train
+        
+        # fit CCA on full-window, classifier on restricted window
+        dec.fit(X1_full_train, y1_train, X2_full_train, y2_train)
+
+        # project restricted window into CCA space
+        X1_train_cca, X2_train_cca = dec.transform_both(X1_train, X2_train)
+        X2_test_cca = dec.transform_cca(X2_test)
+
+        # --- Observed score ---
+        est = clone(dec.estimator)
+        est.fit(X1_train_cca, y1_train)
+        observed_score = scorer(est, X2_test_cca, y2_test)
+        obs_scores.append(observed_score)
+
+        
+        seeds_fold = rng_fold.randint(0, 2**31 - 1, size=n_permutations)
+
+        def one_perm(seed):
+            r = np.random.RandomState(seed)
+            y1_train_perm = y1_train.copy()
+            r.shuffle(y1_train_perm)
+            est_p = clone(dec.estimator)
+            est_p.fit(X1_train_cca, y1_train_perm)
+            return scorer(est_p, X2_test_cca, y2_test)
+
+        perm_score = np.asarray(Parallel(n_jobs=n_jobs)(delayed(one_perm)(s) for s in tqdm(seeds_fold, desc="Permutations")))
+        
+        perm_scores.append(perm_score)
+        
+    score = np.mean(obs_scores)
+    perm_scores = np.stack(perm_scores)
+    
+    # p-value (greater is better metric)
+    p_value = (np.sum(perm_scores.mean(axis=0) >= score) + 1.0) / (n_permutations + 1.0)
+    
+    return obs_scores, perm_scores, p_value
+
+
 def cross_domain_sliding_permutation_scores(
     X1,
     y1,
@@ -1087,7 +1178,7 @@ def sample_fold(
     X,
     y,
     train_idx,
-    test_idx,
+    test_idx
 ):
     """Sample a fold of data for cross-validation."""
     X_, y_ = X.copy(), y.copy()

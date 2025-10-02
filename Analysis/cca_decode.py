@@ -10,7 +10,7 @@ from sklearn.pipeline import make_pipeline
 from mne.decoding import Vectorizer
 from sklearn.svm import SVC
 from sklearn.decomposition import PCA
-from cross_decoder import (CrossDecoder, cross_domain_permutation_scores, 
+from cross_decoder import (CrossDecoder, cross_domain_permutation_scores_flexible, 
                            load_roi_data, _balance_datasets, cross_domain_cv_score_sliding,cross_domain_cv_predict,
                            cross_domain_permutation_scores_sliding)
 from ieeg.calc.oversample import MinimumNaNSplit
@@ -45,7 +45,7 @@ def get_times(decode_type):
 
 
 def get_epochs(option):
-    use_suff = 'JL'
+    use_suff = 'LS'
     match option:
         case '(stim)sound2sound':
             train_epoch, test_epoch = 'stim_sound', 'stim_sound'
@@ -83,7 +83,8 @@ def main(
     n_folds,
     option,
     use_musc
-):
+): 
+    logging.info('CCA on full window (0-1s), training and testing on subsets of window')
     
     # load X1 and X2
     train_epoch, test_epoch, suf = get_epochs(option)
@@ -95,6 +96,7 @@ def main(
 
     
     X1_, y1_ = load_roi_data(root, train_roi, train_epoch, tmin=tmin, tmax=tmax, use_musc=use_musc)
+    X1_full_, _ = load_roi_data(root, train_roi, train_epoch, tmin=0, tmax=1, use_musc=use_musc)
     scores, baselines, p_values = [], [], []
     valid_test_rois = []
     
@@ -105,9 +107,11 @@ def main(
         pbar.set_description(f"Processing {test_roi}")
         
         X2_, y2_ = load_roi_data(root, test_roi, test_epoch, tmin=tmin, tmax=tmax, use_musc=use_musc)
+        X2_full_, _ = load_roi_data(root, test_roi, test_epoch, tmin=0, tmax=1, use_musc=use_musc)
     
         # balance datasets
         X1, X2, y1, y2 = _balance_datasets(X1_.copy(), y1_.copy(), X2_.copy(), y2_.copy())
+        X1_full, X2_full, y1, y2 = _balance_datasets(X1_full_.copy(), y1_.copy(), X2_full_.copy(), y2_.copy())
         
         estimator = make_pipeline(
             Vectorizer(),
@@ -125,7 +129,7 @@ def main(
         # msn = MinimumNaNSplit(n_splits=n_folds, n_repeats=1)
         msn = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=42)
         try:
-            obs_scores, perm_scores, p_value = cross_domain_permutation_scores(
+            obs_scores, perm_scores, p_value = cross_domain_permutation_scores_flexible(
                 X1 = X1,
                 X2 = X2,
                 y1 = y1,
@@ -134,6 +138,7 @@ def main(
                 cross_decoder = cross_decoder,
                 n_jobs=n_jobs,
                 n_permutations=n_permutations,
+                X1_full=X1_full, X2_full=X2_full        # DOING CCA ON FULL WINDOW
             )
             # print(obs_scores.shape, perm_scores.shape, p_value.shape)
             scores.append(obs_scores)
@@ -376,13 +381,13 @@ if __name__ == "__main__":
     parser.add_argument("--root", type=str,
                         default="/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS")
     parser.add_argument("--decode_type", type=str, default='spatiotemporal')
-    parser.add_argument("--train_roi", type=str, default="SM_common_AIT")
-    parser.add_argument("--test_rois", nargs='+', default=["SM_common_AIT"])
+    parser.add_argument("--train_roi", type=str, default="heschl_a2009s")
+    parser.add_argument("--test_rois", nargs='+', default=["heschl_a2009s"])
     parser.add_argument("--n_components", type=int, default=10)
     parser.add_argument("--n_permutations", type=int, default=300)
     parser.add_argument("--n_jobs", type=int, default=-1)
     parser.add_argument("--n_folds", type=int, default=10)
-    parser.add_argument("--option", type=str, default='(stim)sound2image', 
+    parser.add_argument("--option", type=str, default='(stim)image2sound', 
                         choices=['(stim)sound2sound', '(stim)sound2image', '(stim)sound2text',
                                  '(stim)image2sound', '(stim)image2image', '(stim)image2text',
                                  '(stim)text2sound', '(stim)text2image', '(stim)text2text']) #,
