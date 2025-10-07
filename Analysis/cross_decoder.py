@@ -940,7 +940,7 @@ def cross_domain_permutation_scores_flexible(
     n_permutations: int = 10,
     n_jobs: int = -1,
     random_state: int = 42,
-    X1_full=None, X2_full=None
+    t1_cut=None, t2_cut=None
 ):
     
     scorer = get_scorer(scoring)
@@ -957,18 +957,20 @@ def cross_domain_permutation_scores_flexible(
         X2_train, X2_test, y2_train, y2_test = sample_fold(X2,y2,tr,te)
 
         # split full-window data (if given, else fall back to restricted)
-        if X1_full is not None and X2_full is not None:
-            X1_full_train, _, _, _ = sample_fold(X1_full, y1, tr, te)
-            X2_full_train, _, _, _ = sample_fold(X2_full, y2, tr, te)
+        if t1_cut is not None and t2_cut is not None:
+            X1_cut_train = X1_train[:,:, t1_cut:t2_cut]
+            X2_cut_train = X2_train[:,:, t1_cut:t2_cut]
+            X2_cut_test = X2_test[:,:, t1_cut:t2_cut]
         else:
-            X1_full_train, X2_full_train = X1_train, X2_train
+            X1_cut_train, X2_cut_train = X1_train, X2_train
+            X2_cut_test = X2_test
         
         # fit CCA on full-window, classifier on restricted window
-        dec.fit(X1_full_train, y1_train, X2_full_train, y2_train)
+        dec.fit(X1_train, y1_train, X2_train, y2_train)
 
         # project restricted window into CCA space
-        X1_train_cca, X2_train_cca = dec.transform_both(X1_train, X2_train)
-        X2_test_cca = dec.transform_cca(X2_test)
+        X1_train_cca, X2_train_cca = dec.transform_both(X1_cut_train, X2_cut_train)
+        X2_test_cca = dec.transform_cca(X2_cut_test)
 
         # --- Observed score ---
         est = clone(dec.estimator)

@@ -31,8 +31,8 @@ def get_times(decode_type):
     match decode_type:
         case 'spatiotemporal':
             tmin = 0
-            tmax = 1
-            note='whole'
+            tmax = 50
+            note='early'
         case 'predict_st':
             tmin = 0
             tmax = 0.5
@@ -96,8 +96,7 @@ def main(
     tmin, tmax, note = get_times(decode_type)
 
     
-    X1_, y1_ = load_roi_data(root, train_roi, train_epoch, tmin=tmin, tmax=tmax, use_musc=use_musc)
-    X1_full_, _ = load_roi_data(root, train_roi, train_epoch, tmin=0, tmax=1, use_musc=use_musc)
+    X1_, y1_ = load_roi_data(root, train_roi, train_epoch, tmin=0, tmax=1, use_musc=use_musc)
     scores, baselines, p_values = [], [], []
     valid_test_rois = []
     
@@ -107,12 +106,10 @@ def main(
         
         pbar.set_description(f"Processing {test_roi}")
         
-        X2_, y2_ = load_roi_data(root, test_roi, test_epoch, tmin=tmin, tmax=tmax, use_musc=use_musc)
-        X2_full_, _ = load_roi_data(root, test_roi, test_epoch, tmin=0, tmax=1, use_musc=use_musc)
+        X2_, y2_ = load_roi_data(root, test_roi, test_epoch, tmin=0, tmax=1, use_musc=use_musc)
     
         # balance datasets
         X1, X2, y1, y2 = _balance_datasets(X1_.copy(), y1_.copy(), X2_.copy(), y2_.copy())
-        X1_full, X2_full, y1, y2 = _balance_datasets(X1_full_.copy(), y1_.copy(), X2_full_.copy(), y2_.copy())
         
         estimator = make_pipeline(
             Vectorizer(),
@@ -139,7 +136,7 @@ def main(
                 cross_decoder = cross_decoder,
                 n_jobs=n_jobs,
                 n_permutations=n_permutations,
-                X1_full=X1_full, X2_full=X2_full        # DOING CCA ON FULL WINDOW
+                t1_cut=tmin, t2_cut=tmax        # DOING CCA ON FULL WINDOW
             )
             # print(obs_scores.shape, perm_scores.shape, p_value.shape)
             scores.append(obs_scores)
@@ -391,12 +388,12 @@ def test(
 ):
     from cross_decoder import cross_domain_permutation_scores, cross_domain_permutation_scores_flexible
 
-    train_roi = 'heschl'
-    test_roi = 'heschl'
+    train_roi = 'stim_sound_AIT'
+    test_roi = 'stim_image_AIT'
     logging.info("Testing")
-    train_epoch, test_epoch, suf = 'stim_image_JL', 'stim_sound_JL', 'JL'
+    train_epoch, test_epoch, suf = 'stim_sound_LS', 'stim_image_LS', 'LS'
     
-    tmin, tmax = 0, 0.5
+    tmin, tmax = 0,1
     X1, y1 = load_roi_data(root, train_roi, train_epoch, tmin=tmin, tmax=tmax, use_musc=use_musc)
     X1_full, y1_full = load_roi_data(root, train_roi, train_epoch, tmin=0, tmax=1, use_musc=use_musc)
 
@@ -429,8 +426,8 @@ def test(
                                                                            msn, cross_decoder)
     obs_scores_with_full, _, _ = cross_domain_permutation_scores_flexible(X1, y1, X2, y2, 
                                                                           msn, cross_decoder,
-                                                                          X1_full=X1_full,
-                                                                          X2_full=X2_full)
+                                                                          t1_cut=0,
+                                                                          t2_cut=100)
     print(f"Using old function: {np.mean(obs_scores_og)}")
     print(f"Using new function without full: {np.mean(obs_scores_new_nofull)}")
     print(f"Using new function with full: {np.mean(obs_scores_with_full)}")
@@ -444,13 +441,13 @@ if __name__ == "__main__":
     parser.add_argument("--root", type=str,
                         default="/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS")
     parser.add_argument("--decode_type", type=str, default='spatiotemporal')
-    parser.add_argument("--train_roi", type=str, default="heschl")
-    parser.add_argument("--test_rois", nargs='+', default=["heschl"])
+    parser.add_argument("--train_roi", type=str, default="stim_sound_AIT")
+    parser.add_argument("--test_rois", nargs='+', default=["stim_image_AIT"])
     parser.add_argument("--n_components", type=int, default=10)
     parser.add_argument("--n_permutations", type=int, default=300)
     parser.add_argument("--n_jobs", type=int, default=-1)
     parser.add_argument("--n_folds", type=int, default=10)
-    parser.add_argument("--option", type=str, default='(stim)image2sound', 
+    parser.add_argument("--option", type=str, default='(stim)sound2image', 
                         choices=['(stim)sound2sound', '(stim)sound2image', '(stim)sound2text',
                                  '(stim)image2sound', '(stim)image2image', '(stim)image2text',
                                  '(stim)text2sound', '(stim)text2image', '(stim)text2text']) #,
