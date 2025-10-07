@@ -46,7 +46,7 @@ def get_times(decode_type):
 
 
 def get_epochs(option):
-    use_suff = 'JL'
+    use_suff = 'LS'
     match option:
         case '(stim)sound2sound':
             train_epoch, test_epoch = 'stim_sound', 'stim_sound'
