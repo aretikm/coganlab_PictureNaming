@@ -1075,7 +1075,7 @@ def save_wave(layout, fig, cond, directory=None):
     fig.savefig(cond_path, bbox_inches='tight')
 
 
-def chs2atlas(chans_all, path_dir=None):
+def chs2atlas(chans_all, atlas='.BN_atlas', path_dir=None):
     ''' Convert channel names to atlas names (Adapted from Baishen)
     Args:
         chans_all (list?): list of channel names
@@ -1092,56 +1092,50 @@ def chs2atlas(chans_all, path_dir=None):
             sub = 'D107B'
         info_i = subject_to_info(sub, subjects_dir=path_dir)
         try:
-            ch_labels_k = gen_labels(info_i, sub, atlas='.BN_atlas', subj_dir=path_dir) # not all my patients have this
+            ch_labels_k = gen_labels(info_i, sub, atlas=atlas, subj_dir=path_dir) # not all my patients have this
             for key, value in ch_labels_k.items():
                 ch_labels[f'{sub}-{key}'] = value
         except FileNotFoundError as e:
             print(f"File not found for subject {sub}: {e}")
             continue
-
-    df = pd.read_csv('C:\\Users\\akm87\\Documents\\github\\coganlab_PictureNaming\\Preprocessing\\utils\\atlas.csv')
-    # df = pd.read_csv('/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming/Preprocessing/utils/atlas.csv')
-    mapping_dict = {}
-    for index, row in df.iterrows():
-        key = str(row['Anatomical and modified Cyto-architectonic descriptions']).split(',')[0]
-        value = str(row['Left and Right Hemisphere']).split('_')[0]
-        mapping_dict[key] = value
-    mapping_dict['TE1.0/TE1.2'] = 'STG'
-
+    
     ch_labels_roi = dict()
     ch_labels_clean = dict()
-   
-    #.a2009s logic
-    # for i, ch in enumerate(chans): # looping through significant channels instead
-    #     ch_labels_clean[ch] = ch_labels[ch]
-    #     # for now, just make roi = clean
-    #     ch_labels_roi[i] = (ch, ch_labels[ch])
-    
-    # Baishen Logic
-    # for key, value in ch_labels.items():
-    #     if key in chans:
-    #         ch_labels_clean[key] = value
-    #         try:
-    #             ch_labels_roi[key] = mapping_dict[value.split("_")[0]]
-    #         except KeyError as e:
-    #             ch_labels_roi[key] = 'unknown'
 
-    # My Logic
-    for ch in chans:
-        try:
-            label = ch_labels[ch]
-            ch_labels_clean[ch] = label
-        except KeyError as e:
-            print(ch)
-            ch_labels_clean[ch] = 'N/A'
-        
-        try:
-            label = ch_labels[ch]
-            ch_labels_roi[ch] = mapping_dict[label.split("_")[0]]
-        except KeyError as e:
-            print(ch)
-            ch_labels_roi[ch] = 'unkown'
 
+    if 'BN' in atlas: 
+        df = pd.read_csv('C:\\Users\\akm87\\Documents\\github\\coganlab_PictureNaming\\Preprocessing\\utils\\atlas.csv')
+        # df = pd.read_csv('/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming/Preprocessing/utils/atlas.csv')
+        mapping_dict = {}
+        for index, row in df.iterrows():
+            key = str(row['Anatomical and modified Cyto-architectonic descriptions']).split(',')[0]
+            value = str(row['Left and Right Hemisphere']).split('_')[0]
+            mapping_dict[key] = value
+        mapping_dict['TE1.0/TE1.2'] = 'STG'
+        # My Logic
+        for ch in chans:
+            try:
+                label = ch_labels[ch]
+                ch_labels_clean[ch] = label
+            except KeyError as e:
+                print(ch)
+                ch_labels_clean[ch] = 'N/A'
+            
+            try:
+                label = ch_labels[ch]
+                ch_labels_roi[ch] = mapping_dict[label.split("_")[0]]
+            except KeyError as e:
+                print(ch)
+                ch_labels_roi[ch] = 'unkown'
+    if 'a2009s' in atlas:
+        for i, ch in enumerate(chans): # looping through significant channels instead
+            try:
+                ch_labels_clean[ch] = ch_labels[ch]
+                # for now, just make roi = clean
+                ch_labels_roi[i] = (ch, ch_labels[ch])
+            except KeyError as e:
+                ch_labels_clean[ch] = 'unknown'
+                ch_labels_roi[i]  = (ch, 'unknown')
 
     return ch_labels_roi,ch_labels_clean
 
