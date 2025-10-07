@@ -1433,7 +1433,7 @@ def plot_on_average_AM(sigs: Signal | str | mne.Info | list[Signal | str],
         sigs = [sigs]
         color = None
     if isinstance(sigs, Iterable):
-        sigs = {get_sub_AM(v): v for v in [sigs]}
+        sigs = {get_sub_AM(v): v for v in sigs}
 
     all_channel_name = []
     for subj, inst in sigs.items():

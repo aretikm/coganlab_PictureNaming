@@ -377,13 +377,75 @@ def run_sliding_window(root,
     return
 
 
+def test(
+    root,
+    decode_type,
+    train_roi,
+    test_rois,
+    n_components,
+    n_permutations,
+    n_jobs,
+    n_folds,
+    option,
+    use_musc
+):
+    from cross_decoder import cross_domain_permutation_scores, cross_domain_permutation_scores_flexible
+
+    train_roi = 'heschl'
+    test_roi = 'heschl'
+    logging.info("Testing")
+    train_epoch, test_epoch, suf = 'stim_image_JL', 'stim_sound_JL', 'JL'
+    
+    tmin, tmax = 0, 0.5
+    X1, y1 = load_roi_data(root, train_roi, train_epoch, tmin=tmin, tmax=tmax, use_musc=use_musc)
+    X1_full, y1_full = load_roi_data(root, train_roi, train_epoch, tmin=0, tmax=1, use_musc=use_musc)
+
+    X2, y2 = load_roi_data(root, test_roi, test_epoch, tmin=tmin, tmax=tmax, use_musc=use_musc)
+    X2_full, y2_full = load_roi_data(root, test_roi, test_epoch, tmin=0, tmax=1, use_musc=use_musc)
+
+    X1, X2, y1, y2 = _balance_datasets(X1.copy(), y1.copy(), X2.copy(), y2.copy())
+    X1_full, X2_full, _, _ = _balance_datasets(X1_full.copy(), y1_full.copy(), X2_full.copy(), y2_full.copy())
+    
+    estimator = make_pipeline(
+            Vectorizer(),
+            StandardScaler(),
+            # PCA(n_components=variance, random_state=42),
+            SVC(kernel='linear', random_state=1)
+        )
+    
+    cross_decoder = CrossDecoder(
+            estimator=estimator,
+            n_components=n_components,
+            random_state=1,
+        )
+        
+    # msn = MinimumNaNSplit(n_splits=n_folds, n_repeats=1)
+    msn = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=1)
+        
+
+    obs_scores_og, _, _ = cross_domain_permutation_scores(X1, y1, X2, y2,
+                                                          msn, cross_decoder)
+    obs_scores_new_nofull, _, _ = cross_domain_permutation_scores_flexible(X1, y1, X2, y2,
+                                                                           msn, cross_decoder)
+    obs_scores_with_full, _, _ = cross_domain_permutation_scores_flexible(X1, y1, X2, y2, 
+                                                                          msn, cross_decoder,
+                                                                          X1_full=X1_full,
+                                                                          X2_full=X2_full)
+    print(f"Using old function: {np.mean(obs_scores_og)}")
+    print(f"Using new function without full: {np.mean(obs_scores_new_nofull)}")
+    print(f"Using new function with full: {np.mean(obs_scores_with_full)}")
+
+    print(f"Waiting")
+
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=str,
                         default="/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS")
     parser.add_argument("--decode_type", type=str, default='spatiotemporal')
-    parser.add_argument("--train_roi", type=str, default="heschl_a2009s")
-    parser.add_argument("--test_rois", nargs='+', default=["heschl_a2009s"])
+    parser.add_argument("--train_roi", type=str, default="heschl")
+    parser.add_argument("--test_rois", nargs='+', default=["heschl"])
     parser.add_argument("--n_components", type=int, default=10)
     parser.add_argument("--n_permutations", type=int, default=300)
     parser.add_argument("--n_jobs", type=int, default=-1)
@@ -404,3 +466,5 @@ if __name__ == "__main__":
         run_sliding_window(**vars(args))
     elif args.decode_type == 'predict_st':
         run_predict_spatiotemporal(**vars(args))
+    elif args.decode_type == 'debug':
+        test(**vars(args))
