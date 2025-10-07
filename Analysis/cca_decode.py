@@ -30,9 +30,9 @@ logger = logging.getLogger(__name__)
 def get_times(decode_type):
     match decode_type:
         case 'spatiotemporal':
-            tmin = 0.5
+            tmin = 0
             tmax = 1
-            note='late'
+            note='whole'
         case 'predict_st':
             tmin = 0
             tmax = 0.5
