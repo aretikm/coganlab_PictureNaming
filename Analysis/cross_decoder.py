@@ -164,7 +164,7 @@ def load_roi_data(
     X = np.concatenate(X_list, axis=1)  # shape: channels × total_trials × time
     X = rearrange(X, 'c o t -> o c t') # rearrange to trials x channels x time
     y = np.array(y_list)                # shape: total_trials
-    logging.debug(f"selected data shape: {X.shape}")
+    logging.info(f"selected data shape: {X.shape}")
     return X, y
 
 
