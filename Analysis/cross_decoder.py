@@ -295,8 +295,7 @@ class CrossDecoder(BaseEstimator, ClassifierMixin):
     n_components : int, default=10
         Number of CCA components to extract. Higher values capture more variance
         but may include noise. Typically 5-20 for neural data.
-    random_state : int, default=42
-        Random seed for reproducible results.
+
         
     Attributes
     ----------
@@ -327,14 +326,12 @@ class CrossDecoder(BaseEstimator, ClassifierMixin):
         self,
         estimator: Pipeline,
         n_components: int = 10, # Number of CCA components
-        random_state: int = 42, # Random seed
         decode_type: str = 'spatiotemporal', # What kind of decoding to do
         window_size: int = 10, # only matters if decode_type == 'sliding_window
         step_size: int = 1
     ):
          
         self.n_components = n_components
-        self.random_state = random_state
         self.estimator = estimator
         self.decode_type = decode_type
         self.window_size = window_size

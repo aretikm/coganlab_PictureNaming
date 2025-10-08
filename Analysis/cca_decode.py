@@ -383,6 +383,7 @@ def test(
     n_permutations,
     n_jobs,
     n_folds,
+    n_iterations,
     option,
     use_musc
 ):
@@ -407,29 +408,29 @@ def test(
             Vectorizer(),
             StandardScaler(),
             # PCA(n_components=variance, random_state=42),
-            SVC(kernel='linear', random_state=1)
+            SVC(kernel='linear')
         )
     
     cross_decoder = CrossDecoder(
             estimator=estimator,
             n_components=n_components,
-            random_state=1,
+            
         )
         
     # msn = MinimumNaNSplit(n_splits=n_folds, n_repeats=1)
-    msn = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=1)
+    msn = StratifiedKFold(n_splits=n_folds, shuffle=True)
         
 
-    obs_scores_og, _, _ = cross_domain_permutation_scores(X1, y1, X2, y2,
-                                                          msn, cross_decoder)
-    obs_scores_new_nofull, _, _ = cross_domain_permutation_scores_flexible(X1, y1, X2, y2,
-                                                                           msn, cross_decoder)
-    obs_scores_with_full, _, _ = cross_domain_permutation_scores_flexible(X1, y1, X2, y2, 
+    # obs_scores_og, _, _ = cross_domain_permutation_scores(X1, y1, X2, y2,
+    #                                                       msn, cross_decoder)
+    # obs_scores_new_nofull, _, _ = cross_domain_permutation_scores_flexible(X1, y1, X2, y2,
+    #                                                                        msn, cross_decoder)
+    obs_scores_with_full, perm_scores, p_value = cross_domain_permutation_scores_flexible(X1, y1, X2, y2, 
                                                                           msn, cross_decoder,
                                                                           t1_cut=0,
                                                                           t2_cut=100)
-    print(f"Using old function: {np.mean(obs_scores_og)}")
-    print(f"Using new function without full: {np.mean(obs_scores_new_nofull)}")
+    # print(f"Using old function: {np.mean(obs_scores_og)}")
+    # print(f"Using new function without full: {np.mean(obs_scores_new_nofull)}")
     print(f"Using new function with full: {np.mean(obs_scores_with_full)}")
 
     print(f"Waiting")
@@ -441,12 +442,13 @@ if __name__ == "__main__":
     parser.add_argument("--root", type=str,
                         default="/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS")
     parser.add_argument("--decode_type", type=str, default='spatiotemporal')
-    parser.add_argument("--train_roi", type=str, default="stim_sound_AIT")
-    parser.add_argument("--test_rois", nargs='+', default=["stim_image_AIT"])
+    parser.add_argument("--train_roi", type=str, default="heschl_a2009s")
+    parser.add_argument("--test_rois", nargs='+', default=["heschl_a2009s"])
     parser.add_argument("--n_components", type=int, default=10)
     parser.add_argument("--n_permutations", type=int, default=300)
     parser.add_argument("--n_jobs", type=int, default=-1)
     parser.add_argument("--n_folds", type=int, default=10)
+    parser.add_argument("--n_iterations", type=int, default=10)
     parser.add_argument("--option", type=str, default='(stim)sound2image', 
                         choices=['(stim)sound2sound', '(stim)sound2image', '(stim)sound2text',
                                  '(stim)image2sound', '(stim)image2image', '(stim)image2text',
