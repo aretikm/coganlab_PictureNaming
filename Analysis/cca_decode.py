@@ -240,6 +240,7 @@ def run_predict_spatiotemporal(root,
         f.attrs['decode_type'] = decode_type
         f.attrs['n_components'] = n_components
         f.attrs['n_permutations'] = n_permutations
+        f.attrs['n_iterations'] = n_iterations
         f.attrs['n_folds'] = n_folds
         f.attrs['tmin'] = tmin
         f.attrs['tmax'] = tmax
@@ -334,12 +335,13 @@ def run_sliding_window(root,
         f.attrs["n_components"] = n_components
         f.attrs["n_folds"] = n_folds
         f.attrs["n_permutations"] = n_permutations
+        f.attrs['n_iterations'] = n_iterations
         f.attrs["window_size"] = cross_decoder.window_size
         f.attrs["step_size"] = cross_decoder.step_size
         f.attrs["tmin"] = tmin
         f.attrs["tmax"] = tmax
 
-
+    return
 
 
 def test(

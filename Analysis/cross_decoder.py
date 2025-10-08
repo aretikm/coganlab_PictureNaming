@@ -137,7 +137,7 @@ def load_roi_data(
 
 
     # data = data[... , tmin:tmax]
-
+    logging.info(f"Selecting data for {roi}")
     chans = [c for c in data.labels[2][list(sig_idx[roi])]] # find the electrodes to use
     data_split = {}
     for stim in data.labels[1]: # iterating through stimuli (apple, duck, umbrella, star) and adding sig chans data to a dict with keys that are stim
