@@ -425,8 +425,8 @@ if __name__ == "__main__":
     parser.add_argument("--root", type=str,
                         default="/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS")
     parser.add_argument("--decode_type", type=str, default='spatiotemporal')
-    parser.add_argument("--train_roi", type=str, default="heschl_a2009s")
-    parser.add_argument("--test_roi", nargs='+', default="heschl_a2009s")
+    parser.add_argument("--train_roi", type=str, default="stim_sound_AIT")
+    parser.add_argument("--test_roi", nargs='+', default="stim_image_AIT")
     parser.add_argument("--n_components", type=int, default=10)
     parser.add_argument("--n_permutations", type=int, default=300)
     parser.add_argument("--n_jobs", type=int, default=-1)
