@@ -263,6 +263,7 @@ def load_condition_data(
 
     X = np.concatenate([X_LS, X_JL], axis=0)
     y = np.array(["LS"] * len(X_LS) + ["JL"] * len(X_JL))
+    logging.info(f"X shape: {X.shape}")
 
     return X, y
 

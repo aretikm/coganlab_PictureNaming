@@ -31,8 +31,8 @@ def get_times(decode_type):
     match decode_type:
         case 'spatiotemporal':
             tmin = 0
-            tmax = 100
-            note='whole'
+            tmax = 50
+            note='early'
         case 'predict_st':
             tmin = 0
             tmax = 0.5
