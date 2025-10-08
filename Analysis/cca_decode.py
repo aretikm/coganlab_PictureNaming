@@ -72,184 +72,158 @@ def get_epochs(option):
     logging.info(f"Training on: {train_epoch}\nTesting on: {test_epoch}")
     return train_epoch, test_epoch, use_suff
 
-
-def main(
-    root,
-    decode_type,
-    train_roi,
-    test_rois,
-    n_components,
-    n_permutations,
-    n_jobs,
-    n_folds,
-    option,
-    use_musc
-): 
-    logging.info('CCA on full window (0-1s), training and testing on subsets of window')
+def main(root,
+        decode_type,
+        train_roi,
+        test_roi,
+        n_components,
+        n_permutations,
+        n_jobs,
+        n_folds,
+        n_iterations,
+        option,
+        use_musc):
     
-    # load X1 and X2
+    logging.info('CCA on full window (0-1s), training and testing on single ROI')
+    
+    # Load epochs and timing
     train_epoch, test_epoch, suf = get_epochs(option)
-
-    # currently using same timing for training and testing.
-    # Can add tmin, tmax to get_epochs if I want to do different
-    # times for training and testing
     tmin, tmax, note = get_times(decode_type)
 
-    
-    X1_, y1_ = load_roi_data(root, train_roi, train_epoch, tmin=0, tmax=1, use_musc=use_musc)
-    scores, baselines, p_values = [], [], []
-    valid_test_rois = []
-    
-    pbar = tqdm(test_rois, desc='ROI processing')
-    
-    for test_roi in pbar:
-        
-        pbar.set_description(f"Processing {test_roi}")
-        
-        X2_, y2_ = load_roi_data(root, test_roi, test_epoch, tmin=0, tmax=1, use_musc=use_musc)
-    
-        # balance datasets
-        X1, X2, y1, y2 = _balance_datasets(X1_.copy(), y1_.copy(), X2_.copy(), y2_.copy())
-        
-        estimator = make_pipeline(
-            Vectorizer(),
-            StandardScaler(),
-            # PCA(n_components=variance, random_state=42),
-            SVC(kernel='linear', random_state=42)
-        )
-        
+    # Load train/test data
+    X1, y1 = load_roi_data(root, train_roi, train_epoch, tmin=0, tmax=1, use_musc=use_musc)
+    X2, y2 = load_roi_data(root, test_roi, test_epoch, tmin=0, tmax=1, use_musc=use_musc)
+
+    # Balance datasets
+    X1, X2, y1, y2 = _balance_datasets(X1.copy(), y1.copy(), X2.copy(), y2.copy())
+
+    # Build estimator
+    estimator = make_pipeline(
+        Vectorizer(),
+        StandardScaler(),
+        SVC(kernel='linear')
+    )
+
+    all_scores = []
+    all_baselines = []
+    all_p_values = []
+
+    for i in range(n_iterations):
+        logging.info(f'Iteration {i+1}/{n_iterations}')
+
         cross_decoder = CrossDecoder(
             estimator=estimator,
             n_components=n_components,
-            random_state=42,
         )
-        
-        # msn = MinimumNaNSplit(n_splits=n_folds, n_repeats=1)
-        msn = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=42)
+
+        msn = StratifiedKFold(n_splits=n_folds, shuffle=True)
+
         try:
             obs_scores, perm_scores, p_value = cross_domain_permutation_scores_flexible(
-                X1 = X1,
-                X2 = X2,
-                y1 = y1,
-                y2 = y2,
-                cv = msn,
-                cross_decoder = cross_decoder,
+                X1=X1,
+                X2=X2,
+                y1=y1,
+                y2=y2,
+                cv=msn,
+                cross_decoder=cross_decoder,
                 n_jobs=n_jobs,
                 n_permutations=n_permutations,
-                t1_cut=tmin, t2_cut=tmax        # DOING CCA ON FULL WINDOW
+                t1_cut=tmin,
+                t2_cut=tmax
             )
-            # print(obs_scores.shape, perm_scores.shape, p_value.shape)
-            scores.append(obs_scores)
-            baselines.append(perm_scores)
-            p_values.append(p_value)
-            valid_test_rois.append(test_roi)
-        except Exception as e:
-            logger.warning(f'Failed to process test roi: {test_roi}, {e}')
-        
-    scores = np.stack(scores)
-    baselines = np.stack(baselines)
-    p_values = np.stack(p_values)
-    
-    # save results as h5 file
-    # don't think I can save as a BIDSPath
-    decode_root = os.path.join(root, 'derivatives', 'decoding')
-    datatype=f'(CCA-SVM)-{decode_type}-{option}-{suf}-{note}'
+            all_scores.append(obs_scores)
+            all_baselines.append(perm_scores)
+            all_p_values.append(p_value)
 
+        except Exception as e:
+            logger.warning(f'Iteration {i+1} failed for ROI {test_roi}: {e}')
+
+    # Stack across iterations
+    all_scores = np.stack(all_scores)       # shape: (n_iterations, n_folds)
+    all_baselines = np.stack(all_baselines) # shape: (n_iterations, n_folds, n_permutations)
+    all_p_values = np.array(all_p_values)   # shape: (n_iterations,)
+
+    # Save results to HDF5
+    decode_root = os.path.join(root, 'derivatives', 'decoding')
+    datatype = f'(CCA-SVM)-{decode_type}-{option}-{suf}-{note}'
     network_root = os.path.join(decode_root, f"net-{train_roi}")
     os.makedirs(network_root, exist_ok=True)
 
     save_path = os.path.join(network_root, datatype + '.h5')
-
     with h5py.File(save_path, 'w') as f:
-        f.create_dataset('scores', data=scores)
-        f.create_dataset('baseline', data=baselines)
-        f.create_dataset('p_values', data=p_values)
+        f.create_dataset('scores', data=all_scores)
+        f.create_dataset('baseline', data=all_baselines)
+        f.create_dataset('p_values', data=all_p_values)
         f.create_dataset('train_roi', data=train_roi)
-        f.create_dataset('test_rois', data=valid_test_rois)
-        
+        f.create_dataset('test_roi', data=test_roi)
+
         f.attrs['train_on'] = train_epoch
         f.attrs['test_on'] = test_epoch
         f.attrs['decode_type'] = decode_type
-        # f.attrs['variance'] = variance
         f.attrs['n_components'] = n_components
         f.attrs['n_permutations'] = n_permutations
         f.attrs['n_folds'] = n_folds
         f.attrs['tmin'] = tmin
         f.attrs['tmax'] = tmax
-    
+
     return
 
 
 def run_predict_spatiotemporal(root,
-    decode_type,
-    train_roi,
-    test_rois,
-    n_components,
-    n_permutations,
-    n_jobs,
-    n_folds,
-    option,
-    use_musc
-):
+                                decode_type,
+                                train_roi,
+                                test_roi,
+                                n_components,
+                                n_permutations,
+                                n_jobs,
+                                n_folds,
+                                n_iterations,
+                                option,
+                                use_musc):
     
-    # load X1 and X2
+    # Load epochs and timing
     train_epoch, test_epoch, suf = get_epochs(option)
-
-    # currently using same timing for training and testing.
-    # Can add tmin, tmax to get_epochs if I want to do different
-    # times for training and testing
     tmin, tmax, note = get_times(decode_type)
 
-    
-    X1_, y1_ = load_roi_data(root, train_roi, train_epoch, tmin=tmin, tmax=tmax, use_musc=use_musc)
-    scores, baselines, p_values = [], [], []
-    valid_test_rois = []
-    
-    pbar = tqdm(test_rois, desc='ROI processing')
-    
-    for test_roi in pbar:
-        
-        pbar.set_description(f"Processing {test_roi}")
-        
-        X2_, y2_ = load_roi_data(root, test_roi, test_epoch, tmin=tmin, tmax=tmax, use_musc=use_musc)
-    
-        # balance datasets
-        X1, X2, y1, y2 = _balance_datasets(X1_.copy(), y1_.copy(), X2_.copy(), y2_.copy())
-        
-        estimator = make_pipeline(
-            Vectorizer(),
-            StandardScaler(),
-            # PCA(n_components=variance, random_state=42),
-            SVC(kernel='linear', random_state=42)
-        )
-        
-        cross_decoder = CrossDecoder(
-            estimator=estimator,
-            n_components=n_components,
-            random_state=42,
-        )
-        
-        # msn = MinimumNaNSplit(n_splits=n_folds, n_repeats=1)
-        msn = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=42)
-        try:
-            y_pred = cross_domain_cv_predict(
-                X1 = X1,
-                X2 = X2,
-                y1 = y1,
-                y2 = y2,
-                cv = msn,
-                cross_decoder = cross_decoder,
-                n_jobs=n_jobs
-            )
-            
-        except Exception as e:
-            logger.warning(f'Failed to process test roi: {test_roi}, {e}')
-    
-    # save results as h5 file
-    # don't think I can save as a BIDSPath
-    decode_root = os.path.join(root, 'derivatives', 'decoding')
-    datatype=f'(CCA-SVM)-{decode_type}-{option}-{suf}-{note}'
+    # Load train/test data
+    X1, y1 = load_roi_data(root, train_roi, train_epoch, tmin=tmin, tmax=tmax, use_musc=use_musc)
+    X2, y2 = load_roi_data(root, test_roi, test_epoch, tmin=tmin, tmax=tmax, use_musc=use_musc)
 
+    # Balance datasets
+    X1, X2, y1, y2 = _balance_datasets(X1.copy(), y1.copy(), X2.copy(), y2.copy())
+
+    # Build estimator
+    estimator = make_pipeline(
+        Vectorizer(),
+        StandardScaler(),
+        SVC(kernel='linear')
+    )
+
+    cross_decoder = CrossDecoder(
+        estimator=estimator,
+        n_components=n_components
+    )
+
+    msn = StratifiedKFold(n_splits=n_folds, shuffle=True)
+
+    # Run cross-domain prediction
+    try:
+        y_pred = cross_domain_cv_predict(
+            X1=X1,
+            X2=X2,
+            y1=y1,
+            y2=y2,
+            cv=msn,
+            cross_decoder=cross_decoder,
+            n_jobs=n_jobs
+        )
+    except Exception as e:
+        logger.warning(f'Failed to process test ROI {test_roi}: {e}')
+        return
+
+    # Save results to HDF5
+    decode_root = os.path.join(root, 'derivatives', 'decoding')
+    datatype = f'(CCA-SVM)-{decode_type}-{option}-{suf}-{note}'
     network_root = os.path.join(decode_root, f"net-{train_roi}")
     os.makedirs(network_root, exist_ok=True)
 
@@ -264,88 +238,83 @@ def run_predict_spatiotemporal(root,
         f.attrs['train_on'] = train_epoch
         f.attrs['test_on'] = test_epoch
         f.attrs['decode_type'] = decode_type
-        # f.attrs['variance'] = variance
         f.attrs['n_components'] = n_components
         f.attrs['n_permutations'] = n_permutations
         f.attrs['n_folds'] = n_folds
         f.attrs['tmin'] = tmin
         f.attrs['tmax'] = tmax
+
     
     return
 
-
 def run_sliding_window(root,
-    decode_type,
-    train_roi,
-    test_rois,
-    n_components,
-    n_permutations,
-    n_jobs,
-    n_folds,
-    option,
-    use_musc
-    ):
+                        decode_type,
+                        train_roi,
+                        test_roi,
+                        n_components,
+                        n_permutations,
+                        n_jobs,
+                        n_folds,
+                        n_iterations,
+                        option,
+                        use_musc):
 
     train_epoch, test_epoch, suf = get_epochs(option)
     tmin, tmax, note = get_times(decode_type)
 
-    # load train data
-    X1_, y1_ = load_roi_data(root, train_roi, train_epoch, tmin=tmin, tmax=tmax, use_musc=use_musc)
+    # load train/test data
+    X1, y1 = load_roi_data(root, train_roi, train_epoch, tmin=tmin, tmax=tmax, use_musc=use_musc)
+    X2, y2 = load_roi_data(root, test_roi, test_epoch, tmin=tmin, tmax=tmax, use_musc=use_musc)
 
-    all_scores, baselines, p_values = [], [], []
-    valid_test_rois = []
+    # balance datasets
+    X1, X2, y1, y2 = _balance_datasets(X1.copy(), y1.copy(), X2.copy(), y2.copy())
 
-    pbar = tqdm(test_rois, desc='ROI processing')
-    for test_roi in pbar:
-        pbar.set_description(f"Processing {test_roi}")
+    # build estimator
+    estimator = make_pipeline(
+        Vectorizer(),
+        StandardScaler(),
+        SVC(kernel='linear')
+    )
+    
+    # prepare storage for iterations
+    all_scores = []
+    all_baselines = []
+    all_p_values = []
 
-        # load test data
-        X2_, y2_ = load_roi_data(root, test_roi, test_epoch, tmin=tmin, tmax=tmax, use_musc=use_musc)
-
-        # balance datasets
-        X1, X2, y1, y2 = _balance_datasets(X1_.copy(), y1_.copy(), X2_.copy(), y2_.copy())
-        
-        estimator = make_pipeline(
-            Vectorizer(),
-            StandardScaler(),
-            # PCA(n_components=variance, random_state=42),
-            SVC(kernel='linear', random_state=42)
-        )
+    for i in range(n_iterations):
+        logging.info(f"Sliding window iteration {i+1}/{n_iterations}")
 
         cross_decoder = CrossDecoder(
             estimator=estimator,
             n_components=n_components,
-            random_state=42,
             decode_type='sliding_window'
         )
 
-        #msn = MinimumNaNSplit(n_splits=n_folds, n_repeats=1)
-        msn = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=42)
+        msn = StratifiedKFold(n_splits=n_folds, shuffle=True)
 
         try:
             obs_scores, perm_scores, p_value = cross_domain_permutation_scores_sliding(
-                X1 = X1,
-                y1 = y1,
-                X2 = X2,
-                y2 = y2,
-                cv = msn,
-                cross_decoder = cross_decoder
+                X1=X1,
+                y1=y1,
+                X2=X2,
+                y2=y2,
+                cv=msn,
+                cross_decoder=cross_decoder
             )
 
             all_scores.append(obs_scores)
-            baselines.append(perm_scores)
-            p_values.append(p_value)
-            valid_test_rois.append(test_roi)
+            all_baselines.append(perm_scores)
+            all_p_values.append(p_value)
+
         except Exception as e:
-            logger.warning(f"Failed to process test roi: {test_roi}, {e}")
+            logger.warning(f"Iteration {i+1} failed for ROI {test_roi}: {e}")
 
-    # stack across ROIs (shape: n_rois × n_windows × n_epochs)
-    all_scores = np.stack(all_scores)
-    baselines = np.stack(baselines)
-    p_values = np.stack(p_values)
-    
+    # stack iterations
+    all_scores = np.stack(all_scores)       # shape: (n_iterations, n_windows, n_epochs)
+    all_baselines = np.stack(all_baselines) # shape: (n_iterations, n_windows, n_permutations, n_epochs)
+    all_p_values = np.array(all_p_values)   # shape: (n_iterations, n_windows, n_epochs)
 
-    # save results
+    # save results to HDF5
     decode_root = os.path.join(root, "derivatives", "decoding")
     datatype = f"(CCA-SVM)-{decode_type}-{option}-{suf}-{note}"
     network_root = os.path.join(decode_root, f"net-{train_roi}")
@@ -354,10 +323,10 @@ def run_sliding_window(root,
     save_path = os.path.join(network_root, datatype + ".h5")
     with h5py.File(save_path, "w") as f:
         f.create_dataset("scores", data=all_scores)
-        f.create_dataset("baseline", data=baselines)
-        f.create_dataset("p_values", data=p_values)
+        f.create_dataset("baseline", data=all_baselines)
+        f.create_dataset("p_values", data=all_p_values)
         f.create_dataset("train_roi", data=train_roi)
-        f.create_dataset("test_rois", data=valid_test_rois)
+        f.create_dataset("test_roi", data=test_roi)
 
         f.attrs["train_on"] = train_epoch
         f.attrs["test_on"] = test_epoch
@@ -365,13 +334,12 @@ def run_sliding_window(root,
         f.attrs["n_components"] = n_components
         f.attrs["n_folds"] = n_folds
         f.attrs["n_permutations"] = n_permutations
-        f.attrs["n_folds"] = n_folds
         f.attrs["window_size"] = cross_decoder.window_size
         f.attrs["step_size"] = cross_decoder.step_size
         f.attrs["tmin"] = tmin
         f.attrs["tmax"] = tmax
 
-    return
+
 
 
 def test(
@@ -416,22 +384,35 @@ def test(
             n_components=n_components,
             
         )
-        
-    # msn = MinimumNaNSplit(n_splits=n_folds, n_repeats=1)
-    msn = StratifiedKFold(n_splits=n_folds, shuffle=True)
-        
+    
+    all_obs_scores, all_perm_scores, all_p_values = [], [], []
+    for i in range(n_iterations):
+        logging.info(f"Running iteration: {i}")
+        # msn = MinimumNaNSplit(n_splits=n_folds, n_repeats=1)
+        msn = StratifiedKFold(n_splits=n_folds, shuffle=True)
+            
 
-    # obs_scores_og, _, _ = cross_domain_permutation_scores(X1, y1, X2, y2,
-    #                                                       msn, cross_decoder)
-    # obs_scores_new_nofull, _, _ = cross_domain_permutation_scores_flexible(X1, y1, X2, y2,
-    #                                                                        msn, cross_decoder)
-    obs_scores_with_full, perm_scores, p_value = cross_domain_permutation_scores_flexible(X1, y1, X2, y2, 
-                                                                          msn, cross_decoder,
-                                                                          t1_cut=0,
-                                                                          t2_cut=100)
+        # obs_scores_og, _, _ = cross_domain_permutation_scores(X1, y1, X2, y2,
+        #                                                       msn, cross_decoder)
+        # obs_scores_new_nofull, _, _ = cross_domain_permutation_scores_flexible(X1, y1, X2, y2,
+        #                                                                        msn, cross_decoder)
+        obs_scores, perm_scores, p_value = cross_domain_permutation_scores_flexible(
+            X1, y1, X2, y2, msn, cross_decoder,
+            t1_cut=0, t2_cut=100
+        )
+        
+        all_obs_scores.append(obs_scores)           # shape (n_folds,)
+        all_perm_scores.append(perm_scores)        # shape (n_folds, n_permutations)
+        all_p_values.append(p_value)               # scalar
+
+    # Convert lists to arrays for saving
+    all_obs_scores = np.stack(all_obs_scores)      # shape (n_iterations, n_folds)
+    all_perm_scores = np.stack(all_perm_scores)    # shape (n_iterations, n_folds, n_permutations)
+    all_p_values = np.array(all_p_values)          # shape (n_iterations,)
+
     # print(f"Using old function: {np.mean(obs_scores_og)}")
     # print(f"Using new function without full: {np.mean(obs_scores_new_nofull)}")
-    print(f"Using new function with full: {np.mean(obs_scores_with_full)}")
+    print(f"Using new function with full: {np.mean()}")
 
     print(f"Waiting")
 
@@ -443,12 +424,12 @@ if __name__ == "__main__":
                         default="/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS")
     parser.add_argument("--decode_type", type=str, default='spatiotemporal')
     parser.add_argument("--train_roi", type=str, default="heschl_a2009s")
-    parser.add_argument("--test_rois", nargs='+', default=["heschl_a2009s"])
+    parser.add_argument("--test_roi", nargs='+', default="heschl_a2009s")
     parser.add_argument("--n_components", type=int, default=10)
     parser.add_argument("--n_permutations", type=int, default=300)
     parser.add_argument("--n_jobs", type=int, default=-1)
     parser.add_argument("--n_folds", type=int, default=10)
-    parser.add_argument("--n_iterations", type=int, default=10)
+    parser.add_argument("--n_iterations", type=int, default=2)
     parser.add_argument("--option", type=str, default='(stim)sound2image', 
                         choices=['(stim)sound2sound', '(stim)sound2image', '(stim)sound2text',
                                  '(stim)image2sound', '(stim)image2image', '(stim)image2text',
