@@ -18,6 +18,7 @@ import logging
 import sys
 from tqdm import tqdm
 import os
+from joblib import Parallel, delayed
 
 logging.basicConfig(
     level=logging.INFO,
@@ -104,13 +105,8 @@ def main(root,
         SVC(kernel='linear')
     )
 
-    all_scores = []
-    all_baselines = []
-    all_p_values = []
-
-    for i in range(n_iterations):
-        logging.info(f'Iteration {i+1}/{n_iterations}')
-
+    def run_iteration(i, X1, X2, y1, y2, estimator, n_components, n_folds, n_permutations, tmin, tmax, test_roi):
+        logging.info(f'Iteration {i+1}')
         cross_decoder = CrossDecoder(
             estimator=estimator,
             n_components=n_components,
@@ -126,22 +122,32 @@ def main(root,
                 y2=y2,
                 cv=msn,
                 cross_decoder=cross_decoder,
-                n_jobs=n_jobs,
+                n_jobs=1,  # inner parallelization handled separately if needed
                 n_permutations=n_permutations,
                 t1_cut=tmin,
                 t2_cut=tmax
             )
-            all_scores.append(obs_scores)
-            all_baselines.append(perm_scores)
-            all_p_values.append(p_value)
-
+            return obs_scores, perm_scores, p_value
         except Exception as e:
-            logger.warning(f'Iteration {i+1} failed for ROI {test_roi}: {e}')
+            logging.warning(f'Iteration {i+1} failed for ROI {test_roi}: {e}')
+            return None  # handle failed iterations
 
-    # Stack across iterations
-    all_scores = np.stack(all_scores)       # shape: (n_iterations, n_folds)
-    all_baselines = np.stack(all_baselines) # shape: (n_iterations, n_folds, n_permutations)
-    all_p_values = np.array(all_p_values)   # shape: (n_iterations,)
+    # --- Run in parallel ---
+    results = Parallel(n_jobs=-1, backend="loky")(  # use -1 for all cores
+        delayed(run_iteration)(
+            i, X1, X2, y1, y2, estimator, n_components, n_folds, n_permutations, tmin, tmax, test_roi
+        )
+        for i in range(n_iterations)
+    )
+
+    # --- Filter out failed iterations ---
+    results = [r for r in results if r is not None]
+
+    # --- Stack results ---
+    all_scores, all_baselines, all_p_values = zip(*results)
+    all_scores = np.stack(all_scores)
+    all_baselines = np.stack(all_baselines)
+    all_p_values = np.array(all_p_values)
 
     # Save results to HDF5
     decode_root = os.path.join(root, 'derivatives', 'decoding')
@@ -426,9 +432,9 @@ if __name__ == "__main__":
                         default="/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS")
     parser.add_argument("--decode_type", type=str, default='spatiotemporal')
     parser.add_argument("--train_roi", type=str, default="stim_sound_AIT")
-    parser.add_argument("--test_roi", nargs='+', default="stim_image_AIT")
+    parser.add_argument("--test_roi", type=str, default="stim_image_AIT")
     parser.add_argument("--n_components", type=int, default=10)
-    parser.add_argument("--n_permutations", type=int, default=300)
+    parser.add_argument("--n_permutations", type=int, default=1)
     parser.add_argument("--n_jobs", type=int, default=-1)
     parser.add_argument("--n_folds", type=int, default=10)
     parser.add_argument("--n_iterations", type=int, default=2)
