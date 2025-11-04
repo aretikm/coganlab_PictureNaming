@@ -48,7 +48,8 @@ from sklearn.pipeline import make_pipeline, Pipeline
 from sklearn.metrics import get_scorer
 from sklearn.base import clone
 from mne.decoding import Vectorizer
-from sklearn.cross_decomposition import CCA
+# from sklearn.cross_decomposition import CCA
+from AlignCCA import AlignCCA
 from einops import rearrange
 from joblib import Parallel, delayed
 import logging
@@ -1193,6 +1194,8 @@ def sample_fold(
         mixup(x_cls, obs_axis=0, rng=42)
         X_train[idx] = x_cls
     
+    # mixup2(X_train, y_train)
+
     is_nan_test = np.isnan(X_test)
     if is_nan_test.any():
         X_test[is_nan_test] = np.random.normal(0, 1, int(np.sum(is_nan_test)))

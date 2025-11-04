@@ -609,7 +609,7 @@ if __name__ == "__main__":
     import config as config
     layout = get_data("PictureNaming", root=config.LAB_root)
     sub='D0077'
-    ep = ('Stimulus/text/ListenSpeak', 'Stimulus/image/ListenSpeak', 'Stimulus/sound/ListenSpeak')
+    ep = ('Stimulus')
     epochs, t, names = zip(*(zip_epochs(ep)))
     good = load_data_wrapper(layout, sub, deriv="cleanWMusc", car=True, mark_chans=False)
     extract_gamma(layout, good, ep, sub)
