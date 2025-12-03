@@ -880,7 +880,7 @@ def format_chans(labels, skip=True, split_on=''):
     return subs, chan_names
 
 
-def plot_brain(data, idx_set, cond_col, fig=None, label_each=None, axis=0, size=0.25):
+def plot_brain(data, idx_set, cond_col, fig=None, label_each=None, axis=0, size=0.25, alpha=0.3):
     '''Plots electrodes on brains
     Args:
         data (LabeledArray): ALL channels, not just significant ones. This is what idx_set indexes into
@@ -897,17 +897,17 @@ def plot_brain(data, idx_set, cond_col, fig=None, label_each=None, axis=0, size=
     from ieeg.viz.mri import plot_on_average
     idx_list = list(idx_set)
     labels = data.labels[axis][idx_list]
-    subs, chans = format_chans(labels, skip=True, split_on='-')
+    subs, chans = format_chans(labels, skip=True, split_on=' ')
 
     logging.info(f"Subs: {subs}\n\nChans: {chans}")
     
     if fig is not None: # can pass in a figure to plot electrodes on top of
-        plot_on_average_AM(subs, picks=chans, fig=fig, hemi='both', color=cond_col, size=size, transparency=0.3, label_every=label_each)
+        plot_on_average_AM(subs, picks=chans, fig=fig, hemi='both', color=cond_col, size=size, transparency=alpha, label_every=label_each)
     else:
         try:
-            fig = plot_on_average_AM(subs, picks=chans, hemi='both', color=cond_col, size=size, transparency=0.3, label_every=label_each)
+            fig = plot_on_average_AM(subs, picks=chans, hemi='both', color=cond_col, size=size, transparency=alpha, label_every=label_each)
         except TypeError:
-            fig = plot_on_average_AM(subs, picks=chans, hemi='rh', color=cond_col, size=size, transparency=0.3, label_every=label_each)
+            fig = plot_on_average_AM(subs, picks=chans, hemi='rh', color=cond_col, size=size, transparency=alpha, label_every=label_each)
     return fig
 
 
@@ -1075,7 +1075,7 @@ def save_wave(layout, fig, cond, directory=None):
     fig.savefig(cond_path, bbox_inches='tight')
 
 
-def chs2atlas(chans_all, atlas='.BN_atlas', path_dir=None):
+def chs2atlas(chans_all, atlas='.BN_atlas', path_dir=None, spl='-'):
     ''' Convert channel names to atlas names (Adapted from Baishen)
     Args:
         chans_all (list?): list of channel names
@@ -1084,7 +1084,7 @@ def chs2atlas(chans_all, atlas='.BN_atlas', path_dir=None):
     from ieeg.viz.mri import subject_to_info, gen_labels
     import os
 
-    subjs_s, chans = format_chans(chans_all, skip=False, split_on='-')
+    subjs_s, chans = format_chans(chans_all, skip=False, split_on=spl)
     print(subjs_s, chans)
     ch_labels = dict()
     for sub in subjs_s:

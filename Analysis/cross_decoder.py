@@ -56,7 +56,7 @@ import logging
 import sys
 from ieeg.calc.fast import mixup
 from sklearn.base import BaseEstimator, ClassifierMixin
-from ieeg.calc.oversample import MinimumNaNSplit
+from ieeg.calc.oversample import MinimumNaNSplit, mixup2
 from tqdm import tqdm
 from ieeg.arrays.label import LabeledArray
 import json
@@ -1186,15 +1186,15 @@ def sample_fold(
     X_train, X_test = X_[train_idx], X_[test_idx]
     y_train, y_test = y_[train_idx], y_[test_idx]
     
-    unique_classes = np.unique(y_train)
-    for cls in unique_classes:
-        idx = (y_train == cls)
-        # observer axis is the epoch axis
-        x_cls = X_train[idx]
-        mixup(x_cls, obs_axis=0, rng=42)
-        X_train[idx] = x_cls
+    # unique_classes = np.unique(y_train)
+    # for cls in unique_classes:
+    #     idx = (y_train == cls)
+    #     # observer axis is the epoch axis
+    #     x_cls = X_train[idx]
+    #     mixup(x_cls, obs_axis=0, rng=42)
+    #     X_train[idx] = x_cls
     
-    # mixup2(X_train, y_train)
+    mixup2(X_train, y_train,0)
 
     is_nan_test = np.isnan(X_test)
     if is_nan_test.any():

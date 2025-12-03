@@ -156,7 +156,7 @@ def subselect_elecs(data, sig_idx, cond, elecs):
 
     for stim, arr in data_split.items():
         data_np = arr.data  # shape: channels × trials × time
-        logging.debug(f"{stim}: {data_np.shape}")
+        # logging.debug(f"{stim}: {data_np.shape}")
         n_trials = data_np.shape[1]
         
         # Add to the big array list
@@ -166,7 +166,7 @@ def subselect_elecs(data, sig_idx, cond, elecs):
     # Stack along trial axis: shape becomes (channels, total_trials, time)
     X = np.concatenate(X_list, axis=1)  # shape: channels × total_trials × time
     y = np.array(y_list)                # shape: total_trials
-    logging.debug(f"selected data shape: {X.shape}")
+    # logging.debug(f"selected data shape: {X.shape}")
     return X, y
 
 
