@@ -14,6 +14,9 @@ import h5py
 from sklearn.pipeline import make_pipeline, Pipeline
 from einops import rearrange
 from sklearn.base import clone
+from joblib import Parallel, delayed
+from tqdm import tqdm
+import json
 
 class BaseDecoder:
     def __init__(self,
@@ -26,7 +29,8 @@ class BaseDecoder:
         self.window = window
         self.step = step
         self.save_path = save_path
-        self.metadata = {}
+        mode='sliding_window' if window is not None else 'spatiotemporal'
+        self.metadata = {'mode': mode}
 
     def fit(self, X, y):
         '''
@@ -71,7 +75,6 @@ class BaseDecoder:
             raise ValueError(f"Input data X must be a 3D array of shape (observations (trials), channels/components, time).\nGot X.ndim={X.ndim}, shape: {X.shape}")
 
         if self.window is not None: # Sliding Window decoding
-            mode = 'sliding_window'
             self.step = 1 if self.step is None else self.step
             X_windows, window_slices = self._window_data(X, self.window, self.step)
             self.estimators_ = []
@@ -83,14 +86,12 @@ class BaseDecoder:
 
 
         else: # Windowed (spatiotemporal) decoding
-            mode = 'spatiotemporal'
             X_windows = None
             window_slices = None
             X = rearrange(X, 'o c t -> o (c t)')
             self.estimator.fit(X, y)
 
         self.metadata.update({
-            "mode": mode,
             "window": self.window,
             "step": self.step,
             "n_windows": len(X_windows) if X_windows is not None else 1,
@@ -189,7 +190,6 @@ class BaseDecoder:
             return np.array([accuracy_score(y, preds[i]) 
                             for i in range(preds.shape[0])])
 
-
     def _window_data(self, X, window_size, step_size):
         '''Slice a 3D neural dataset into overlapping or non-overlapping temporal windows.
 
@@ -235,14 +235,153 @@ class BaseDecoder:
             slices.append((start, end))
         return X_windowed, slices
     
+    def save_hdf5(self, filename=None):
+        if filename is None:
+            filename = self.save_path
+        if filename is None:
+            raise ValueError("No save path specified.")
+        
+        self.metadata['filename'] = os.path.basename(filename)
+        
+        os.makedirs(os.path.dirname(filename), exist_ok=True)
+
+        with h5py.File(filename, 'w') as f:
+            f.attrs['metadata'] = json.dumps(self.metadata)
+            
+            for attr in ['preds_', 'y_true_', 'fold_accs_', 'accs_iterations_', 'accs_all', 'accuracy']:
+                val = getattr(self, attr, None)
+                if val is not None:
+                    # If it's a 1D array of strings
+                    if isinstance(val, np.ndarray) and val.dtype.kind in {'U','S'}:
+                        f.create_dataset(attr, data=np.array(val, dtype='S'))  # fixed-length bytes
+                    # If it's a scalar string
+                    elif isinstance(val, str):
+                        dt = h5py.string_dtype(encoding='utf-8')
+                        f.create_dataset(attr, data=val, dtype=dt)
+                    # If numeric array
+                    else:
+                        f.create_dataset(attr, data=val)
+
+            
+            
+        if hasattr(self, 'estimators_'):
+            # save a placeholder info, actual pipeline objects can't be stored directly
+            f.attrs['n_estimators'] = len(self.estimators_)
+        print(f"Saved to {filename} (HDF5)")
+
+
+class WithinModalityDecoder(BaseDecoder):
+    '''Decoder for within-modality neural data.
+    Handles single-window or sliding window and cross validation'''
+
+    def __init__(self,
+                 estimator: Pipeline,
+                 window=None,
+                 step=None,
+                 n_splits=10,
+                 n_repeats=50,
+                 n_jobs=-1,
+                 save_path=None,
+                 **kwargs):
+        super().__init__(estimator, window, step, save_path, **kwargs)
+        self.n_splits = n_splits
+        self.n_jobs = n_jobs
+        self.n_repeats = n_repeats
+        self.metadata.update({
+            "n_splits": self.n_splits,
+            "n_repeats": self.n_repeats
+        })
+
+    def one_fold(self, tr, te):
+        from sklearn.metrics import accuracy_score
+        from decode_utils import sample_fold
+        X_tr, X_te, y_tr, y_te = sample_fold(X, y, tr, te)
+        # est = clone(self.estimator)
+
+        super().fit(X_tr, y_tr)
+        pred = super().predict(X_te)
+        
+        if self.metadata.get("mode") == "sliding_window":
+            score = np.array([accuracy_score(y_te, pred[i]) 
+                            for i in range(pred.shape[0])])
+        else:
+            score = accuracy_score(y_te, pred)
+
+        return pred, y_te, score
+
+    def run_cv(self, X, y):
+        '''Fit the decoder using cross-validation.
+
+        Parameters
+        ----------
+        X : ndarray, shape (n_trials, n_channels, n_time)
+            Neural input data for training.
+
+        y : ndarray, shape (n_trials,)
+            Labels for each trial.
+
+        Returns
+        -------
+        scores : list of float
+            List of accuracy scores for each fold.
+        '''
+        
+        from ieeg.calc.oversample import MinimumNaNSplit
+        
+        X = np.asarray(X)
+        y = np.asarray(y)
+
+        cv = MinimumNaNSplit(n_splits=self.n_splits, n_repeats=1)
+        splits = list(cv.split(X, y))
+        preds = []
+        y_trues = []
+        fold_accs = []
+        
+        # Run cross-validation with progress bar
+        results = Parallel(n_jobs=self.n_jobs)(
+            delayed(self.one_fold)(tr, te) for tr, te in tqdm(splits, desc="CV folds")
+        )
+        # results = [self.one_fold(tr, te) for tr, te in tqdm(splits, desc="CV folds")]
+
+        for pred, y_te, acc in results:
+            preds.append(pred)
+            y_trues.append(y_te)
+            fold_accs.append(acc)
+
+        self.preds_ = np.array(preds)
+        self.y_true_ = np.array(y_trues)
+        self.fold_accs_ = np.array(fold_accs)
+
+        if self.metadata.get("mode") == "sliding_window":
+            self.accuracy = np.mean(fold_accs, axis=0)  # mean accuracy per window
+        else:
+            self.accuracy = np.mean(fold_accs)
+
+        return self.accuracy
+    
+    def run_iterations(self, X, y):
+        accs_all = []
+        for i in range(self.n_repeats):
+            self.estimator = clone(self.estimator)
+            acc = self.run_cv(X, y)
+            accs_all.append(acc)
+        
+        self.accs_iterations_ = np.array(accs_all)
+        self.accs_all = np.mean(self.accs_iterations_, axis=0)
+        return self.accs_all
+        
+            
+
 
 if __name__ == "__main__":
     from sklearn.svm import SVC
     from decode_utils import load_roi_data, sample_fold, plot_data, plot_sw, plot_cm
     from ieeg.calc.oversample import MinimumNaNSplit
     root = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
-    X, y = load_roi_data(root, 'sound_SM_AV', 'stim_sound_LS', tmin=0, tmax=1, use_musc=False)
+    X, y = load_roi_data(root, 'sensory_sound', 'stim_sound_LS', tmin=0, tmax=1, use_musc=False)
     
+    # BaseDecoder usage and testing
+    '''
     cv = MinimumNaNSplit(n_splits=10, n_repeats=1)
     splits = list(cv.split(X, y))
     tr, te = splits[0]
@@ -262,3 +401,21 @@ if __name__ == "__main__":
 
     # plot_sw(preds, y_te, decoder.metadata['window_slices'])
     # plot_cm(preds, y_te)
+    '''
+
+    # WithinModalityDecoder usage and testing
+    svm = make_pipeline(SVC(kernel='linear'))
+    decoder = WithinModalityDecoder(estimator=svm, n_repeats=5, window=10, step=1)
+    acc = decoder.run_iterations(X, y)
+    print("Iterations accuracy:", acc)
+    decoder.save_hdf5(os.path.join(root, 'derivatives', 'decoding', 'test.h5'))
+    
+    # Iterating to get distribution of accuracies
+    # accs_all = []
+    # for i in range(50):
+    #     svm = make_pipeline(SVC(kernel='linear'))
+    #     decoder = WithinModalityDecoder(estimator=svm)
+    #     acc = decoder.cv_fit(X, y)
+    #     accs_all.append(acc)
+    #     print(f"Iteration {i+1}: {acc:.3f}")
+    # print(f"Mean accuracy: {np.mean(accs_all):.3f} ± {np.std(accs_all):.3f}")
