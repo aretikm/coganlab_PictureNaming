@@ -149,7 +149,34 @@ def sample_fold(
     return X_train, X_test, y_train, y_test
 
 
+def stratified_half_split(X_train, y_train):
+    """
+    Splits training data in half for alignment/training, keeping class balance.
+    """
+    unique_classes = np.unique(y_train)
+    align_idx = []
+    train_idx = []
 
+    for cls in unique_classes:
+        cls_idx = np.where(y_train == cls)[0]
+        n = len(cls_idx)
+        half = n // 2
+        # first half for alignment, second half for training
+        align_idx.extend(cls_idx[:half])
+        train_idx.extend(cls_idx[half:])
+
+    # convert to np.array for indexing
+    align_idx = np.array(align_idx)
+    train_idx = np.array(train_idx)
+
+    assert not (set(align_idx) & set(train_idx))
+    
+    X_align = X_train[align_idx]
+    y_align = y_train[align_idx]
+    X_train_new = X_train[train_idx]
+    y_train_new = y_train[train_idx]
+
+    return X_align, y_align, X_train_new, y_train_new
 
 #####################################################################################
 #####################################################################################

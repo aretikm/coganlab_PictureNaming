@@ -96,7 +96,7 @@ class BaseDecoder:
             "step": self.step,
             "n_windows": len(X_windows) if X_windows is not None else 1,
             "window_slices": window_slices,
-            "estimator": self.estimator.steps
+            "estimator": [(name, est.__class__.__name__) for name, est in self.estimator.steps]
         })
 
         return self
@@ -262,11 +262,6 @@ class BaseDecoder:
                     else:
                         f.create_dataset(attr, data=val)
 
-            
-            
-        if hasattr(self, 'estimators_'):
-            # save a placeholder info, actual pipeline objects can't be stored directly
-            f.attrs['n_estimators'] = len(self.estimators_)
         print(f"Saved to {filename} (HDF5)")
 
 
@@ -287,12 +282,13 @@ class WithinModalityDecoder(BaseDecoder):
         self.n_splits = n_splits
         self.n_jobs = n_jobs
         self.n_repeats = n_repeats
+
         self.metadata.update({
             "n_splits": self.n_splits,
             "n_repeats": self.n_repeats
         })
 
-    def one_fold(self, tr, te):
+    def one_fold(self, X, y, tr, te):
         from sklearn.metrics import accuracy_score
         from decode_utils import sample_fold
         X_tr, X_te, y_tr, y_te = sample_fold(X, y, tr, te)
@@ -327,6 +323,8 @@ class WithinModalityDecoder(BaseDecoder):
         '''
         
         from ieeg.calc.oversample import MinimumNaNSplit
+        from sklearn.metrics import accuracy_score
+        from decode_utils import sample_fold
         
         X = np.asarray(X)
         y = np.asarray(y)
@@ -336,12 +334,28 @@ class WithinModalityDecoder(BaseDecoder):
         preds = []
         y_trues = []
         fold_accs = []
+
+        def one_fold(tr, te):
+            
+            X_tr, X_te, y_tr, y_te = sample_fold(X, y, tr, te)
+            # est = clone(self.estimator)
+
+            BaseDecoder.fit(self, X_tr, y_tr)
+            pred = BaseDecoder.predict(self, X_te)
+            
+            if self.metadata.get("mode") == "sliding_window":
+                score = np.array([accuracy_score(y_te, pred[i]) 
+                                for i in range(pred.shape[0])])
+            else:
+                score = accuracy_score(y_te, pred)
+
+            return pred, y_te, score
         
         # Run cross-validation with progress bar
-        results = Parallel(n_jobs=self.n_jobs)(
-            delayed(self.one_fold)(tr, te) for tr, te in tqdm(splits, desc="CV folds")
-        )
-        # results = [self.one_fold(tr, te) for tr, te in tqdm(splits, desc="CV folds")]
+        # results = Parallel(n_jobs=self.n_jobs)(
+        #     delayed(one_fold)(tr, te) for tr, te in tqdm(splits, desc="CV folds")
+        # )
+        results = [one_fold(tr, te) for tr, te in tqdm(splits, desc="CV folds")]
 
         for pred, y_te, acc in results:
             preds.append(pred)
@@ -371,14 +385,200 @@ class WithinModalityDecoder(BaseDecoder):
         return self.accs_all
         
             
+class CrossModalityDecoder(BaseDecoder):
+    '''Decoder for cross-modality neural data.
+    Handles single-window or sliding window and cross validation'''
+    
+    def __init__(self,
+                 estimator: Pipeline,
+                 aligner=None, # CCA object - Zac's or sklearn's
+                 window=None,
+                 step=None,
+                 n_splits=10,
+                 n_repeats=50,
+                 n_component=None,
+                 n_jobs=-1,
+                 save_path=None,
+                 **kwargs):
+        super().__init__(estimator, window, step, save_path, **kwargs)
+
+        self.aligner_name = aligner.__class__.__name__ if aligner is not None else None ## COME BACK HERE AND ADD EXCEPTION FOR ZAC'S
+        self.aligner = aligner
+        self.n_splits = n_splits
+        self.n_jobs = n_jobs
+        self.n_repeats = n_repeats
+        self.n_component = n_component
+        
+        self.metadata.update({
+            "aligner": self.aligner_name,
+            "n_splits": self.n_splits,
+            "n_repeats": self.n_repeats,
+            "n_component": self.n_component
+        })
+
+    def align(self, X1, y1, X2, y2):
+        '''Align training and testing data using CCA or other aligner.
+        
+        X1 and X2 should hold all the data to be aligned (in CV, should be the alignment indices)
+        y1 and y2 are the corresponding labels. They are not used directly in the alignment but y1 and y2
+        must have the same labels for proper alignment.
+
+        Both X1 and X2 should be of shape (n_trials, n_channels, n_time)
+        '''
+        if X1.ndim != 3:
+            raise ValueError(f"Input data X1 must be a 3D array of shape (observations (trials), channels/components, time).\nGot X1.ndim={X1.ndim}, shape: {X1.shape}")
+        if X2.ndim != 3:
+            raise ValueError(f"Input data X2 must be a 3D array of shape (observations (trials), channels/components, time).\nGot X2.ndim={X2.ndim}, shape: {X2.shape}")
+        if not np.array_equal(y1, y2):
+            raise ValueError("Labels y1 and y2 must be the same for alignment.")
+        
+        if self.aligner is None:
+            return X1, X2  # No alignment needed
+
+        o1, c1, t1 = X1.shape
+        o2, c2, t2 = X2.shape
+
+        # reshape to 2D for CCA (samples, features) where samples = observations * time
+        X1_r = rearrange(X1, 'o c t -> (o t) c')
+        X2_r = rearrange(X2, 'o c t -> (o t) c')
+
+        # if number of components is given, use that. If not, use min rank
+        if self.n_component is None: # only need to check if it is None
+            rank1 =np.linalg.matrix_rank(X1_r)
+            rank2 = np.linalg.matrix_rank(X2_r)
+            self.n_component = min(rank1, rank2)
+        
+        # Propagate back to self.metadata
+        self.metadata['n_component'] = self.n_component
+        
+        # Configure Aligner
+        self.aligner.n_components = self.n_component
+
+        # Fit aligner
+        self.aligner.fit(X1_r, X2_r)
+        
+        return X1, X2 # these are not transformed at all, just fitted
+    
+    def transform(self, X1, X2):
+        '''Transform data using the fitted aligner.
+        
+        Both X1 and X2 should be of shape (n_trials, n_channels, n_time)
+
+        Requires both X1 and X2 to get the order correct
+        '''
+        if self.aligner is None:
+            return X1, X2  # No alignment needed
+
+        o1, c1, t1 = X1.shape
+        o2, c2, t2 = X2.shape
+
+        # reshape to 2D for CCA (samples, features) where samples = observations * time
+        X1_r = rearrange(X1, 'o c t -> (o t) c')
+        X2_r = rearrange(X2, 'o c t -> (o t) c')
+
+        # Transform data
+        X1_aligned, X2_aligned = self.aligner.transform(X1_r, X2_r)
+
+        # Reshape back to original 3D shape
+        X1_aligned = rearrange(X1_aligned, '(o t) c -> o c t', o=o1, t=t1)
+        X2_aligned = rearrange(X2_aligned, '(o t) c -> o c t', o=o2, t=t2)
+
+        return X1_aligned, X2_aligned # these are now Aligned
+
+    def fit_and_transform(self, X1, y1, X2, y2):
+        '''Align and transform datasets
+        '''
+        self.align(X1, y1, X2, y2)
+        X1_cca, X2_cca = self.transform(X1, X2)
+        return X1_cca, X2_cca
+
+    def run_cv(self, X1, y1, X2, y2):
+        '''Fit the decoder using cross-validation.
+
+        Parameters
+        ----------
+        X1, X2 : ndarray, shape (n_trials, n_channels, n_time)
+            Neural input data for training.
+
+        y1, y2 : ndarray, shape (n_trials,)
+            Labels for each trial.
+
+        Returns
+        -------
+        scores : list of float
+            List of accuracy scores for each fold.
+        '''
+        from ieeg.calc.oversample import MinimumNaNSplit
+        from sklearn.metrics import accuracy_score
+        from decode_utils import sample_fold, stratified_half_split
+
+        cv = MinimumNaNSplit(n_splits=self.n_splits, n_repeats=1)
+        splits = list(cv.split(X1, y1))
+        preds = []
+        y_trues = []
+        fold_accs = []
+
+        def one_fold(tr, te):
+            # split into training and testing
+            X1_tr, X1_te, y1_tr, y1_te = sample_fold(X1, y1, tr, te)
+            X2_tr, X2_te, y2_tr, y2_te = sample_fold(X2, y2, tr, te)
+
+            # split training into align and train
+            X1_align, y1_align, X1_tr_split, y1_tr_split = stratified_half_split(X1_tr, y1_tr)
+            X2_align, y2_align, X2_tr_split, y2_tr_split = stratified_half_split(X2_tr, y2_tr)
+
+            # Align with CCA
+            self.aligner = clone(self.aligner) if self.aligner is not None else None # reset alignment
+            self.align(X1_align, y1_align, X2_align, y2_align)
+
+            # Transform training and testing splits
+            X1_tr_cca, _ = self.transform(X1_tr_split, X2_tr_split)
+            _, X2_te_cca = self.transform(X1_te, X2_te)
+
+            # Use BaseDecoder's fit and predict to handle sliding window
+            BaseDecoder.fit(self, X1_tr_cca, y1_tr_split)
+            pred = BaseDecoder.predict(self, X2_te_cca)
+
+            # get scores
+            if self.metadata.get("mode") == "sliding_window":
+                score = np.array([accuracy_score(y2_te, pred[i]) 
+                                for i in range(pred.shape[0])])
+            else:
+                score = accuracy_score(y2_te, pred)
+            
+            return pred, y2_te, score
+
+        # Run cross-validation with progress bar
+        results = Parallel(n_jobs=self.n_jobs)(
+            delayed(one_fold)(tr, te) for tr, te in tqdm(splits, desc="CV folds")
+        )
+        # results = [one_fold(tr, te) for tr, te in tqdm(splits, desc="CV folds")]
+
+        for pred, y_te, acc in results:
+            preds.append(pred)
+            y_trues.append(y_te)
+            fold_accs.append(acc)
+
+        self.preds_ = np.array(preds)
+        self.y_true_ = np.array(y_trues)
+        self.fold_accs_ = np.array(fold_accs)
+
+        if self.metadata.get("mode") == "sliding_window":
+            self.accuracy = np.mean(fold_accs, axis=0)  # mean accuracy per window
+        else:
+            self.accuracy = np.mean(fold_accs)
+
+        return self.accuracy
+
 
 
 if __name__ == "__main__":
     from sklearn.svm import SVC
     from decode_utils import load_roi_data, sample_fold, plot_data, plot_sw, plot_cm
     from ieeg.calc.oversample import MinimumNaNSplit
+    from sklearn.cross_decomposition import CCA
     root = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
-    X, y = load_roi_data(root, 'sensory_sound', 'stim_sound_LS', tmin=0, tmax=1, use_musc=False)
+    # X, y = load_roi_data(root, 'sensory_sound', 'stim_sound_LS', tmin=0, tmax=1, use_musc=False)
     
     # BaseDecoder usage and testing
     '''
@@ -404,6 +604,7 @@ if __name__ == "__main__":
     '''
 
     # WithinModalityDecoder usage and testing
+    '''
     svm = make_pipeline(SVC(kernel='linear'))
     decoder = WithinModalityDecoder(estimator=svm, n_repeats=5, window=10, step=1)
     acc = decoder.run_iterations(X, y)
@@ -419,3 +620,14 @@ if __name__ == "__main__":
     #     accs_all.append(acc)
     #     print(f"Iteration {i+1}: {acc:.3f}")
     # print(f"Mean accuracy: {np.mean(accs_all):.3f} ± {np.std(accs_all):.3f}")
+    '''
+
+    # CrossModalityDecoder usage and testing
+
+    X1, y1 = load_roi_data(root, 'sensory_sound', 'stim_sound_LS', tmin=0, tmax=1, use_musc=False)
+    X2, y2 = load_roi_data(root, 'sensory_image', 'stim_image_LS', tmin=0, tmax=1, use_musc=False)
+    svm = make_pipeline(SVC(kernel='linear'))
+    cca = CCA()
+    decoder = CrossModalityDecoder(estimator=svm, aligner=cca, n_repeats=5, window=10, step=1)
+    acc = decoder.run_cv(X1, y1, X2, y2)
+    print(acc)
