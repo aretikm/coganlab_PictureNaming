@@ -95,3 +95,5 @@ if __name__ == '__main__':
     parser.add_argument("--window", type=int, default=None)
     parser.add_argument("--step", type=int, default=None)
     args = parser.parse_args()
+
+    run_cross(**vars(args))
