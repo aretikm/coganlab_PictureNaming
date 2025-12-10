@@ -4,6 +4,9 @@ import logging
 import json
 from einops import rearrange
 from ieeg.arrays.label import LabeledArray
+import logging
+logger = logging.getLogger(__name__)
+
 
 
 #####################################################################################
@@ -177,6 +180,47 @@ def stratified_half_split(X_train, y_train):
     y_train_new = y_train[train_idx]
 
     return X_align, y_align, X_train_new, y_train_new
+
+
+def get_epochs(option, use_suff):
+    """Map decoding option to train/test epochs."""
+    mapping = {
+        "(stim)sound2sound": ("stim_sound", "stim_sound"),
+        "(stim)sound2image": ("stim_sound", "stim_image"),
+        "(stim)sound2text": ("stim_sound", "stim_text"),
+        "(stim)image2sound": ("stim_image", "stim_sound"),
+        "(stim)image2image": ("stim_image", "stim_image"),
+        "(stim)image2text": ("stim_image", "stim_text"),
+        "(stim)text2sound": ("stim_text", "stim_sound"),
+        "(stim)text2image": ("stim_text", "stim_image"),
+        "(stim)text2text": ("stim_text", "stim_text"),
+    }
+    train_epoch, test_epoch = mapping[option]
+    train_epoch += f"_{use_suff}"
+    test_epoch += f"_{use_suff}"
+    logger.info(f"Training on: {train_epoch}, Testing on: {test_epoch}")
+    return train_epoch, test_epoch, use_suff
+
+
+def get_times(decode_type, window='whole'):
+    """Set time window parameters for decoding."""
+    if decode_type == "ST":
+        note = window
+        match note:
+            case 'early':
+                tmin, tmax = 0, 0.5
+            case 'late':
+                tmin, tmax = 0.5, 1
+            case 'whole':
+                tmin, tmax = 0, 1
+    elif decode_type == "SW":
+        tmin, tmax, note = -0.5, 2, "sw"
+    else:
+        raise ValueError(f"Unknown decode_type: {decode_type}")
+    logger.info(f"Using time window: {tmin}-{tmax}s ({note})")
+    return tmin, tmax, note
+
+
 
 #####################################################################################
 #####################################################################################

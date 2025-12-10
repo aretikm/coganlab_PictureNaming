@@ -17,6 +17,8 @@ from sklearn.base import clone
 from joblib import Parallel, delayed
 from tqdm import tqdm
 import json
+from sklearn.cross_decomposition import CCA
+from sklearn.decomposition import PCA
 
 class BaseDecoder:
     def __init__(self,
@@ -452,7 +454,6 @@ class WithinModalityDecoder(BaseDecoder):
 class CrossModalityDecoder(BaseDecoder):
     '''Decoder for cross-modality neural data.
     Handles single-window or sliding window and cross validation'''
-    from sklearn.cross_decomposition import CCA
     def __init__(self,
                  estimator: Pipeline,
                  cca=CCA(max_iter=1000),
