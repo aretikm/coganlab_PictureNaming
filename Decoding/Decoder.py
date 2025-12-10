@@ -246,21 +246,58 @@ class BaseDecoder:
         os.makedirs(os.path.dirname(filename), exist_ok=True)
 
         with h5py.File(filename, 'w') as f:
-            f.attrs['metadata'] = json.dumps(self.metadata)
+            meta_grp = f.create_group('metadata')
+
+            # Save each metadata item
+            for key, val in self.metadata.items():
+                if isinstance(val, (np.integer, np.int64, np.int32)):
+                    meta_grp.attrs[key] = int(val)
+                elif isinstance(val, (np.floating, np.float64, np.float32)):
+                    meta_grp.attrs[key] = float(val)
+                elif isinstance(val, (np.bool_, bool)):
+                    meta_grp.attrs[key] = bool(val)
+                elif isinstance(val, str):
+                    meta_grp.attrs[key] = val
+                else:
+                    try:
+                        meta_grp.create_dataset(key, data=np.array(val))
+                    except:
+                        print(f"Skipping metadata key {key}, unsupported type {type(val)}")
             
-            for attr in ['preds_', 'y_true_', 'fold_accs_', 'accs_iterations_', 'accs_all', 'accuracy']:
-                val = getattr(self, attr, None)
-                if val is not None:
-                    # If it's a 1D array of strings
-                    if isinstance(val, np.ndarray) and val.dtype.kind in {'U','S'}:
-                        f.create_dataset(attr, data=np.array(val, dtype='S'))  # fixed-length bytes
-                    # If it's a scalar string
-                    elif isinstance(val, str):
-                        dt = h5py.string_dtype(encoding='utf-8')
+            for attr, val in self.__dict__.items():
+                if attr == 'metadata':
+                    continue
+                try:
+                    # --- STRING HANDLING ---
+                    if isinstance(val, str):
+                        dt = h5py.string_dtype('utf-8')
                         f.create_dataset(attr, data=val, dtype=dt)
-                    # If numeric array
-                    else:
+
+                    # --- NUMERIC / ND ARRAY HANDLING ---
+                    elif isinstance(val, np.ndarray):
+                        # Encode string arrays properly
+                        if val.dtype.kind in {"U", "S"}:
+                            f.create_dataset(attr, data=val.astype("S"))
+                        else:
+                            f.create_dataset(attr, data=val)
+
+                    # --- PYTHON LISTS ---
+                    elif isinstance(val, list):
+                        val = np.array(val)
                         f.create_dataset(attr, data=val)
+
+                    # --- PYTHON SCALARS (float, int, bool) ---
+                    elif isinstance(val, (float, int, np.integer, np.floating, bool)):
+                        f.create_dataset(attr, data=val)
+                    elif isinstance(val, (np.bool_, np.integer, np.floating)):
+                        val = val.item()
+                        f.attrs[attr] = json.dumps(val)
+                    # --- FALLBACK: JSON-encode dictionaries, objects, etc ---
+                    else:
+                        f.attrs[attr] = json.dumps(val)
+
+                except Exception as e:
+                    print(f"[WARNING] Could not save attribute '{attr}': {e}")
 
         print(f"Saved to {filename} (HDF5)")
 
@@ -305,7 +342,7 @@ class WithinModalityDecoder(BaseDecoder):
 
         return pred, y_te, score
 
-    def run_cv(self, X, y):
+    def run_cv(self, X, y, shuf=False):
         '''Fit the decoder using cross-validation.
 
         Parameters
@@ -340,6 +377,9 @@ class WithinModalityDecoder(BaseDecoder):
             X_tr, X_te, y_tr, y_te = sample_fold(X, y, tr, te)
             # est = clone(self.estimator)
 
+            if shuf:
+                y_tr = np.random.permutation(y_tr)
+
             BaseDecoder.fit(self, X_tr, y_tr)
             pred = BaseDecoder.predict(self, X_te)
             
@@ -349,15 +389,15 @@ class WithinModalityDecoder(BaseDecoder):
             else:
                 score = accuracy_score(y_te, pred)
 
-            return pred, y_te, score
+            return pred, y_te, score, self.metadata
         
         # Run cross-validation with progress bar
-        # results = Parallel(n_jobs=self.n_jobs)(
-        #     delayed(one_fold)(tr, te) for tr, te in tqdm(splits, desc="CV folds")
-        # )
-        results = [one_fold(tr, te) for tr, te in tqdm(splits, desc="CV folds")]
+        results = Parallel(n_jobs=self.n_jobs)(
+            delayed(one_fold)(tr, te) for tr, te in tqdm(splits, desc="CV folds")
+        )
+        # results = [one_fold(tr, te) for tr, te in tqdm(splits, desc="CV folds")]
 
-        for pred, y_te, acc in results:
+        for pred, y_te, acc, metadata in results:
             preds.append(pred)
             y_trues.append(y_te)
             fold_accs.append(acc)
@@ -365,6 +405,7 @@ class WithinModalityDecoder(BaseDecoder):
         self.preds_ = np.array(preds)
         self.y_true_ = np.array(y_trues)
         self.fold_accs_ = np.array(fold_accs)
+        self.metadata = metadata
 
         if self.metadata.get("mode") == "sliding_window":
             self.accuracy = np.mean(fold_accs, axis=0)  # mean accuracy per window
@@ -373,25 +414,48 @@ class WithinModalityDecoder(BaseDecoder):
 
         return self.accuracy
     
-    def run_iterations(self, X, y):
+    def run_iterations(self, X, y, store_key=None, **kwargs):
+        preds_all = []
+        ytrues_all = []
+        fold_accs_all = []
         accs_all = []
+        
         for i in range(self.n_repeats):
             self.estimator = clone(self.estimator)
-            acc = self.run_cv(X, y)
+            acc = self.run_cv(X, y, **kwargs)
+
+            preds_all.append(self.preds_)
+            ytrues_all.append(self.y_true_)
+            fold_accs_all.append(self.fold_accs_)
             accs_all.append(acc)
         
-        self.accs_iterations_ = np.array(accs_all)
-        self.accs_all = np.mean(self.accs_iterations_, axis=0)
-        return self.accs_all
+        # store under dynamic keys
+        if store_key is None:
+            self.preds_iterations_ = np.array(preds_all)
+            self.y_true_iterations_ = np.array(ytrues_all)
+            self.fold_accs_iterations_ = np.array(fold_accs_all)
+            self.accs_iterations_ = np.array(accs_all)
+        else:
+            setattr(self, f'preds_iterations_{store_key}', np.array(preds_all))
+            setattr(self, f'y_true_iterations_{store_key}', np.array(ytrues_all))
+            setattr(self, f'fold_accs_iterations_{store_key}', np.array(fold_accs_all))
+            setattr(self, f'accs_iterations_{store_key}', np.array(accs_all))
+
+        return np.mean(accs_all, axis=0)
+    
+    def run_sig(self, X, y):
+        accs_real = self.run_iterations(X, y, store_key='real')
+        accs_baseline = self.run_iterations(X, y, shuf=True, store_key='baseline')
+        return accs_real, accs_baseline
         
             
 class CrossModalityDecoder(BaseDecoder):
     '''Decoder for cross-modality neural data.
     Handles single-window or sliding window and cross validation'''
-    
+    from sklearn.cross_decomposition import CCA
     def __init__(self,
                  estimator: Pipeline,
-                 aligner=None, # CCA object - Zac's or sklearn's
+                 cca=CCA(max_iter=1000),
                  window=None,
                  step=None,
                  n_splits=10,
@@ -402,8 +466,8 @@ class CrossModalityDecoder(BaseDecoder):
                  **kwargs):
         super().__init__(estimator, window, step, save_path, **kwargs)
 
-        self.aligner_name = aligner.__class__.__name__ if aligner is not None else None ## COME BACK HERE AND ADD EXCEPTION FOR ZAC'S
-        self.aligner = aligner
+        self.aligner_name = cca.__class__.__name__ if cca is not None else None ## COME BACK HERE AND ADD EXCEPTION FOR ZAC'S
+        self.cca = cca
         self.n_splits = n_splits
         self.n_jobs = n_jobs
         self.n_repeats = n_repeats
@@ -432,32 +496,38 @@ class CrossModalityDecoder(BaseDecoder):
         if not np.array_equal(y1, y2):
             raise ValueError("Labels y1 and y2 must be the same for alignment.")
         
-        if self.aligner is None:
+        if self.cca is None:
             return X1, X2  # No alignment needed
 
         o1, c1, t1 = X1.shape
         o2, c2, t2 = X2.shape
 
-        # reshape to 2D for CCA (samples, features) where samples = observations * time
+        # reshape to 2D for PCA - CCA (samples, features) where samples = observations * time
         X1_r = rearrange(X1, 'o c t -> (o t) c')
         X2_r = rearrange(X2, 'o c t -> (o t) c')
 
+        # fit PCA separately on X1 and X2
+        self.pca1 = PCA(n_components=0.8)
+        self.pca2 = PCA(n_components=0.8)
+        X1_pca = self.pca1.fit_transform(X1_r)
+        X2_pca = self.pca2.fit_transform(X2_r)
+
         # if number of components is given, use that. If not, use min rank
         if self.n_component is None: # only need to check if it is None
-            rank1 =np.linalg.matrix_rank(X1_r)
-            rank2 = np.linalg.matrix_rank(X2_r)
+            rank1 =np.linalg.matrix_rank(X1_pca)
+            rank2 = np.linalg.matrix_rank(X2_pca)
             self.n_component = min(rank1, rank2)
         
         # Propagate back to self.metadata
         self.metadata['n_component'] = self.n_component
         
         # Configure Aligner
-        self.aligner.n_components = self.n_component
+        self.cca.n_components = self.n_component
 
         # Fit aligner
-        self.aligner.fit(X1_r, X2_r)
+        self.cca.fit(X1_pca, X2_pca)
         
-        return X1, X2 # these are not transformed at all, just fitted
+        return X1_pca, X2_pca # these are in the pca space that we aligned with CCA
     
     def transform(self, X1, X2):
         '''Transform data using the fitted aligner.
@@ -466,18 +536,21 @@ class CrossModalityDecoder(BaseDecoder):
 
         Requires both X1 and X2 to get the order correct
         '''
-        if self.aligner is None:
+        if self.cca is None:
             return X1, X2  # No alignment needed
 
         o1, c1, t1 = X1.shape
         o2, c2, t2 = X2.shape
 
-        # reshape to 2D for CCA (samples, features) where samples = observations * time
+        # reshape to 2D for PCA - CCA (samples, features) where samples = observations * time
         X1_r = rearrange(X1, 'o c t -> (o t) c')
         X2_r = rearrange(X2, 'o c t -> (o t) c')
 
+        X1_pca = self.pca1.transform(X1_r)
+        X2_pca = self.pca2.transform(X2_r)
+
         # Transform data
-        X1_aligned, X2_aligned = self.aligner.transform(X1_r, X2_r)
+        X1_aligned, X2_aligned = self.cca.transform(X1_pca, X2_pca)
 
         # Reshape back to original 3D shape
         X1_aligned = rearrange(X1_aligned, '(o t) c -> o c t', o=o1, t=t1)
@@ -492,7 +565,7 @@ class CrossModalityDecoder(BaseDecoder):
         X1_cca, X2_cca = self.transform(X1, X2)
         return X1_cca, X2_cca
 
-    def run_cv(self, X1, y1, X2, y2):
+    def run_cv(self, X1, y1, X2, y2, shuf=False):
         '''Fit the decoder using cross-validation.
 
         Parameters
@@ -528,12 +601,16 @@ class CrossModalityDecoder(BaseDecoder):
             X2_align, y2_align, X2_tr_split, y2_tr_split = stratified_half_split(X2_tr, y2_tr)
 
             # Align with CCA
-            self.aligner = clone(self.aligner) if self.aligner is not None else None # reset alignment
-            self.align(X1_align, y1_align, X2_align, y2_align)
+            self.cca = clone(self.cca) if self.cca is not None else None # reset alignment
+            X1_pca, X2_pca = self.align(X1_align, y1_align, X2_align, y2_align)
 
             # Transform training and testing splits
             X1_tr_cca, _ = self.transform(X1_tr_split, X2_tr_split)
             _, X2_te_cca = self.transform(X1_te, X2_te)
+
+            # if getting empirical baseline by shuffling labels:
+            if shuf:
+                y1_tr_split = np.random.permutation(y1_tr_split)
 
             # Use BaseDecoder's fit and predict to handle sliding window
             BaseDecoder.fit(self, X1_tr_cca, y1_tr_split)
@@ -546,7 +623,7 @@ class CrossModalityDecoder(BaseDecoder):
             else:
                 score = accuracy_score(y2_te, pred)
             
-            return pred, y2_te, score
+            return pred, y2_te, score, self.metadata
 
         # Run cross-validation with progress bar
         results = Parallel(n_jobs=self.n_jobs)(
@@ -554,7 +631,7 @@ class CrossModalityDecoder(BaseDecoder):
         )
         # results = [one_fold(tr, te) for tr, te in tqdm(splits, desc="CV folds")]
 
-        for pred, y_te, acc in results:
+        for pred, y_te, acc, metadata in results:
             preds.append(pred)
             y_trues.append(y_te)
             fold_accs.append(acc)
@@ -562,6 +639,7 @@ class CrossModalityDecoder(BaseDecoder):
         self.preds_ = np.array(preds)
         self.y_true_ = np.array(y_trues)
         self.fold_accs_ = np.array(fold_accs)
+        self.metadata = metadata
 
         if self.metadata.get("mode") == "sliding_window":
             self.accuracy = np.mean(fold_accs, axis=0)  # mean accuracy per window
@@ -569,16 +647,65 @@ class CrossModalityDecoder(BaseDecoder):
             self.accuracy = np.mean(fold_accs)
 
         return self.accuracy
+    
+    def run_iterations(self, X1, y1, X2, y2, store_key=None, **kwargs):
+        preds_all = []
+        ytrues_all = []
+        fold_accs_all = []
+        accs_all = []        
+        
+        for i in range(self.n_repeats):
+            acc = self.run_cv(X1, y1, X2, y2, **kwargs)
+
+            preds_all.append(self.preds_)
+            ytrues_all.append(self.y_true_)
+            fold_accs_all.append(self.fold_accs_)
+            accs_all.append(acc)
+            # print(f"Iteration {i + 1}: {acc:.3f}")
+        
+        # store under dynamic keys
+        if store_key is None:
+            self.preds_iterations_ = np.array(preds_all)
+            self.y_true_iterations_ = np.array(ytrues_all)
+            self.fold_accs_iterations_ = np.array(fold_accs_all)
+            self.accs_iterations_ = np.array(accs_all)
+        else:
+            setattr(self, f'preds_iterations_{store_key}', np.array(preds_all))
+            setattr(self, f'y_true_iterations_{store_key}', np.array(ytrues_all))
+            setattr(self, f'fold_accs_iterations_{store_key}', np.array(fold_accs_all))
+            setattr(self, f'accs_iterations_{store_key}', np.array(accs_all))
+
+        return np.mean(accs_all, axis=0)
+    
+    def run_sig(self, X1, y1, X2, y2):
+        from decode_utils import time_perm_cluster_sig, gaussian_null_p
+        accs_real = self.run_iterations(X1, y1, X2, y2, store_key='real')
+        accs_baseline = self.run_iterations(X1, y1, X2, y2, shuf=True, store_key='baseline')
+
+        if self.metadata.get("mode") == "sliding_window":
+            get_sig = time_perm_cluster_sig
+        else:
+            get_sig = gaussian_null_p
+
+        mask, p = get_sig(accs_real, self.accs_iterations_baseline)
+        self.mask = mask
+        self.p = p
+        self.accs_real = accs_real
+
+        return accs_real, mask, p
+
 
 
 
 if __name__ == "__main__":
     from sklearn.svm import SVC
-    from decode_utils import load_roi_data, sample_fold, plot_data, plot_sw, plot_cm
+    from decode_utils import load_roi_data, sample_fold, plot_data, plot_sw, plot_cm, plot_sw_acc_baseline
     from ieeg.calc.oversample import MinimumNaNSplit
     from sklearn.cross_decomposition import CCA
+    from sklearn.decomposition import PCA
+
     root = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
-    # X, y = load_roi_data(root, 'sensory_sound', 'stim_sound_LS', tmin=0, tmax=1, use_musc=False)
+    X, y = load_roi_data(root, 'sensory_sound', 'stim_sound_LS', tmin=0, tmax=1, use_musc=False)
     
     # BaseDecoder usage and testing
     '''
@@ -606,10 +733,11 @@ if __name__ == "__main__":
     # WithinModalityDecoder usage and testing
     '''
     svm = make_pipeline(SVC(kernel='linear'))
-    decoder = WithinModalityDecoder(estimator=svm, n_repeats=5, window=10, step=1)
-    acc = decoder.run_iterations(X, y)
-    print("Iterations accuracy:", acc)
-    decoder.save_hdf5(os.path.join(root, 'derivatives', 'decoding', 'test.h5'))
+    decoder = WithinModalityDecoder(estimator=svm, n_repeats=3, window=10, step=1)
+    accs_real, accs_baseline = decoder.run_sig(X, y)
+    plot_sw_acc_baseline(decoder.accs_iterations_real, decoder.accs_iterations_baseline, decoder.metadata['window_slices'])
+    # print("Iterations accuracy:", acc)
+    # decoder.save_hdf5(os.path.join(root, 'derivatives', 'decoding', 'test.h5'))
     
     # Iterating to get distribution of accuracies
     # accs_all = []
@@ -623,11 +751,23 @@ if __name__ == "__main__":
     '''
 
     # CrossModalityDecoder usage and testing
+    X1, y1 = load_roi_data(root, 'heschl_a2009s', 'stim_image_LS', tmin=0, tmax=1, use_musc=False)
+    X1 = np.random.rand(*X1.shape)
+    X2, y2 = load_roi_data(root, 'heschl_a2009s', 'stim_sound_LS', tmin=0, tmax=1, use_musc=False)
+    svm = make_pipeline(
+        # PCA(n_components=0.8),
+        SVC(kernel='linear')
+        )
+    decoder = CrossModalityDecoder(estimator=svm, n_repeats=20)#, window=10, step=1)
+    # acc = decoder.run_cv(X1, y1, X2, y2)
+    # acc = decoder.run_iterations(X1, y1, X2, y2)
+    accs_real, mask, p = decoder.run_sig(X1, y1, X2, y2)
+    decoder.save_hdf5(os.path.join(root, 'derivatives', 'decoding', 'test.h5'))
+    # print(acc)
 
-    X1, y1 = load_roi_data(root, 'sensory_sound', 'stim_sound_LS', tmin=0, tmax=1, use_musc=False)
-    X2, y2 = load_roi_data(root, 'sensory_image', 'stim_image_LS', tmin=0, tmax=1, use_musc=False)
-    svm = make_pipeline(SVC(kernel='linear'))
-    cca = CCA()
-    decoder = CrossModalityDecoder(estimator=svm, aligner=cca, n_repeats=5, window=10, step=1)
-    acc = decoder.run_cv(X1, y1, X2, y2)
-    print(acc)
+    # Significance testing
+    # accs_real, mask, p = decoder.run_sig(X1, y1, X2, y2)
+    # print(accs_real)
+    # print(accs_baseline)
+    # plot_sw_acc_baseline(decoder.accs_iterations_real, decoder.accs_iterations_baseline, decoder.metadata['window_slices'])
+    print('Start Testing')

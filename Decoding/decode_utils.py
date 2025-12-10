@@ -180,6 +180,69 @@ def stratified_half_split(X_train, y_train):
 
 #####################################################################################
 #####################################################################################
+################################### SIG TESTING #####################################
+#####################################################################################
+#####################################################################################
+def time_perm_cluster_sig(scores, perm_scores, p_thresh=0.05, perms=1000, tails=1):
+    '''
+    scores: (n_time, ) Decoding score at each time point for observed data
+    perm_scores: (n_perm, n_time) Decoding scores at each time point for each permutation
+    '''
+    import numpy as np
+    from scipy.stats import permutation_test
+    from ieeg.calc.stats import time_cluster, proportion, tail_compare
+    pvals = np.zeros(scores.shape)
+    n_perm = perm_scores.shape[0]
+
+    if n_perm < perms:
+        idx = np.random.choice(n_perm, size=perms, replace=True) # bootstrap permutations
+        perm_scores_bumped = perm_scores[idx]
+    else:
+        perm_scores_bumped = perm_scores[:perms]
+
+    diff = perm_scores_bumped - scores[None, :]  # shape (n_perm, n_time) # differences relative to real scores
+
+    p_act = (np.sum(diff >= 0, axis=0) + 1) / (diff.shape[0] + 1) # compute p-values
+    # Calculate the p value of the permutation distribution
+    p_perm = proportion(diff, tail=tails, axis=0) # permutation based p-values for clustering
+
+    # Create binary clusters using the p value threshold
+    b_act = tail_compare(1. - p_act, 1. - p_thresh, tails)
+    b_perm = tail_compare(p_perm, 1. - p_thresh, tails)
+    mask = time_cluster(b_act, b_perm, 1 - p_thresh, tails)
+    # print(f"Significant clusters: {np.where(mask)[0]}")
+    return mask, p_act
+
+
+def gaussian_null_p(score, perm_scores, p_thresh=0.05):
+    '''
+    score: float, accuracy of decoder (single value)
+    perm_scores: ndarray, (n_perms,) (accuracies of decoding with shuffled labels (length of iterations/permutations))
+
+    Run decoding with permutations but it takes quite some time. With a small number of permutations, the p-value is
+    pretty coarse. With fewer permutations, we get bad approximations of p-value; test is underpowered. For example,
+    for 20 permutations, you can never get p < 0.05 even if real accuracy is 100%
+
+    With the Gaussian fit method, we assume that the permutation accuracies come from a normal distribution. Then,
+    we convert the real score to a z-score and compute the tail probability. 
+    '''
+    from scipy.stats import norm
+    mu = np.mean(perm_scores)
+    sigma = np.std(perm_scores, ddof=1) # why ddof=1
+
+    # z-score of real accuracy under the null
+    z = (score - mu) / sigma
+
+    # one-sided p-value (real > null)
+    p = 1 - norm.cdf(z)
+
+    mask = p < p_thresh # significance mask
+
+    return mask, p
+
+
+#####################################################################################
+#####################################################################################
 ##################################### PLOTTING ######################################
 #####################################################################################
 #####################################################################################
@@ -234,3 +297,44 @@ def plot_cm(preds, y_true):
     cm = confusion_matrix(yt, pre, labels=np.unique(yt), normalize='true')
     disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=np.unique(yt))
     disp.plot()
+
+
+def plot_sw_acc_baseline(acc_iterations, base_iterations, window_slices):
+    '''
+    acc: accs_real (n_perms, n_time)
+    base: decoder.accs_iterations_baseline (n_perms, n_time)
+    window_slices: decoder.metadata['window_slices']
+    '''
+    import matplotlib.pyplot as plt
+    plt.ion()
+    time = np.array([(s + e) / 2 for (s, e) in window_slices]) / 100  # sample centers in ms
+
+    # Compute mean and SEM
+    acc_mean = np.mean(acc_iterations, axis=0)
+    acc_sem = np.std(acc_iterations, axis=0, ddof=1) / np.sqrt(acc_iterations.shape[0])
+    
+    base_mean = np.mean(base_iterations, axis=0)
+    base_sem = np.std(base_iterations, axis=0, ddof=1) / np.sqrt(base_iterations.shape[0])
+    
+    # Compute significant clusters using mean over iterations
+    mask, p_val = time_perm_cluster_sig(acc_mean, base_iterations, 0.05, 1000, 1)
+    print(mask)
+    # Plot real data with SEM
+    plt.plot(time, acc_mean, color='blue', label='Real')
+    plt.fill_between(time, acc_mean - acc_sem, acc_mean + acc_sem, color='blue', alpha=0.3)
+    
+    # Plot baseline with SEM
+    plt.plot(time, base_mean, color='gray', linestyle='--', linewidth=0.5, label='Baseline')
+    plt.fill_between(time, base_mean - base_sem, base_mean + base_sem, color='gray', alpha=0.2)
+    
+    # Overlay significant clusters
+    plt.fill_between(time, 0, 1, where=mask, color='red', alpha=0.3,
+                     transform=plt.gca().get_xaxis_transform(), label='Significant cluster')
+    
+    plt.ylim(0.2, 1)
+    plt.xlabel('Time (ms)')
+    plt.ylabel('Accuracy')
+    # plt.legend()
+
+
+
