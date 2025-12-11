@@ -649,7 +649,7 @@ class CrossModalityDecoder(BaseDecoder):
 
         # Run cross-validation with progress bar
         results = Parallel(n_jobs=self.n_jobs)(
-            delayed(one_fold)(tr, te) for tr, te in tqdm(splits, desc="CV folds")
+            delayed(one_fold)(tr, te) for tr, te in splits
         )
         # results = [one_fold(tr, te) for tr, te in tqdm(splits, desc="CV folds")]
 
@@ -681,7 +681,7 @@ class CrossModalityDecoder(BaseDecoder):
         fold_accs_all = []
         accs_all = []        
         
-        for i in range(self.n_repeats):
+        for i in tqdm(range(self.n_repeats), desc='Iterations'):
             acc = self.run_cv(X1, y1, X2, y2, **kwargs)
 
             preds_all.append(self.preds_)
@@ -778,19 +778,19 @@ if __name__ == "__main__":
     '''
 
     # CrossModalityDecoder usage and testing
-    X1, y1 = load_roi_data(root, 'heschl_a2009s', 'stim_image_LS', tmin=0, tmax=1, use_musc=False)
-    X1 = np.random.rand(*X1.shape)
-    X2, y2 = load_roi_data(root, 'heschl_a2009s', 'stim_sound_LS', tmin=0, tmax=1, use_musc=False)
+    X1, y1 = load_roi_data(root, 'stim_sound_AIT', 'stim_sound_LS', tmin=0, tmax=1, use_musc=False)
+    X2, y2 = load_roi_data(root, 'stim_image_AIT', 'stim_image_LS', tmin=0, tmax=1, use_musc=False)
+    
     svm = make_pipeline(
         # PCA(n_components=0.8),
         SVC(kernel='linear')
         )
-    decoder = CrossModalityDecoder(estimator=svm, n_repeats=20)#, window=10, step=1)
+    decoder = CrossModalityDecoder(estimator=svm, n_repeats=50)#, window=10, step=1)
     # acc = decoder.run_cv(X1, y1, X2, y2)
     # acc = decoder.run_iterations(X1, y1, X2, y2)
-    accs_real, mask, p = decoder.run_sig(X1, y1, X2, y2)
-    decoder.save_hdf5(os.path.join(root, 'derivatives', 'decoding', 'test.h5'))
-    # print(acc)
+    accs_real = decoder.run_iterations(X1, y1, X2, y2)
+    # decoder.save_hdf5(os.path.join(root, 'derivatives', 'decoding', 'test.h5'))
+    print(accs_real)
 
     # Significance testing
     # accs_real, mask, p = decoder.run_sig(X1, y1, X2, y2)

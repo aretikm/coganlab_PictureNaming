@@ -163,7 +163,7 @@ def stratified_half_split(X_train, y_train):
     for cls in unique_classes:
         cls_idx = np.where(y_train == cls)[0]
         n = len(cls_idx)
-        half = n // 2
+        half = n // 3
         # first half for alignment, second half for training
         align_idx.extend(cls_idx[:half])
         train_idx.extend(cls_idx[half:])
