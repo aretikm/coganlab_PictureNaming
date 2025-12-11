@@ -446,9 +446,19 @@ class WithinModalityDecoder(BaseDecoder):
         return np.mean(accs_all, axis=0)
     
     def run_sig(self, X, y):
+        from decode_utils import time_perm_cluster_sig, gaussian_null_p
         accs_real = self.run_iterations(X, y, store_key='real')
         accs_baseline = self.run_iterations(X, y, shuf=True, store_key='baseline')
-        return accs_real, accs_baseline
+        if self.metadata.get("mode") == "sliding_window":
+            get_sig = time_perm_cluster_sig
+        else:
+            get_sig = gaussian_null_p
+
+        mask, p = get_sig(accs_real, self.accs_iterations_baseline)
+        self.mask = mask
+        self.p = p
+        self.accs_real = accs_real
+        return accs_real, mask, p
         
             
 class CrossModalityDecoder(BaseDecoder):
@@ -603,7 +613,18 @@ class CrossModalityDecoder(BaseDecoder):
 
             # Align with CCA
             self.cca = clone(self.cca) if self.cca is not None else None # reset alignment
-            X1_pca, X2_pca = self.align(X1_align, y1_align, X2_align, y2_align)
+            max_retries = 5
+            for attempt in range(max_retries):
+                try:
+                    X1_pca, X2_pca = self.align(X1_align, y1_align, X2_align, y2_align)
+                    break  # success!
+                except np.linalg.LinAlgError:
+                    if attempt < max_retries - 1:
+                        print(f"SVD failed, retrying {attempt+1}/{max_retries}")
+                    else:
+                        print(f"SVD failed after {max_retries} attempts, skipping fold")
+                        return None
+            # X1_pca, X2_pca = self.align(X1_align, y1_align, X2_align, y2_align)
 
             # Transform training and testing splits
             X1_tr_cca, _ = self.transform(X1_tr_split, X2_tr_split)
@@ -632,10 +653,15 @@ class CrossModalityDecoder(BaseDecoder):
         )
         # results = [one_fold(tr, te) for tr, te in tqdm(splits, desc="CV folds")]
 
+        results = [r for r in results if r is not None]
+
         for pred, y_te, acc, metadata in results:
             preds.append(pred)
             y_trues.append(y_te)
             fold_accs.append(acc)
+        
+        if not results:
+            raise RuntimeError("All CV folds failed.")
 
         self.preds_ = np.array(preds)
         self.y_true_ = np.array(y_trues)
