@@ -9,7 +9,7 @@ import h5py
 
 
 
-from Decoder import BaseDecoder, CrossModalityDecoder
+from Decoder import CrossModalityDecoder, WithinModalityDecoder
 from decode_utils import load_roi_data, get_epochs, get_times
 
 logging.basicConfig(
@@ -30,42 +30,60 @@ def build_estimator():
     return pipeline
 
 
-def run_cross(
-        root,
-        train_roi,
-        test_roi,
-        option,
-        n_components,
-        n_iterations, n_folds,
-        n_jobs,
-        window, step
-):
-    decode_type='SW' if window is not None else 'ST'
+def run_cross(args):
+    decode_type='SW' if args.window is not None else 'ST'
     logging.info(f'Decoding: {decode_type}')
-    train_epoch, test_epoch, suf = get_epochs(option, 'LS')
+    train_epoch, test_epoch, suf = get_epochs(args.option, 'LS')
     tmin, tmax, note = get_times(decode_type)
 
-    X1, y1 = load_roi_data(root, train_roi, train_epoch, tmin=tmin, tmax=tmax, use_musc=False)
-    X2, y2 = load_roi_data(root, test_roi, test_epoch, tmin=tmin, tmax=tmax, use_musc=False)
+    X1, y1 = load_roi_data(args.root, args.train_roi, train_epoch, tmin=tmin, tmax=tmax, use_musc=False)
+    X2, y2 = load_roi_data(args.root, args.test_roi, test_epoch, tmin=tmin, tmax=tmax, use_musc=False)
 
     
     decoder = CrossModalityDecoder(
         estimator = build_estimator(),
-        n_repeats = n_iterations,
-        window = window,
-        step = step,
-        n_component = n_components,
-        n_splits = n_folds,
-        n_jobs = n_jobs
+        n_repeats = args.n_iterations,
+        window = args.window,
+        step = args.step,
+        n_component = args.n_components,
+        n_splits = args.n_folds,
+        n_jobs = args.n_jobs
     )
 
     logging.info('Starting Decoding...')
     acc, mask, p = decoder.run_sig(X1, y1, X2, y2)
     logging.info(f"Mean decoding accuracy: {acc}\nSignificant? {mask}, p={p}")
 
-    fname = f'(PCA_CCA)(SVM)({decode_type})-{option}-(roi){train_roi}-{test_roi}-{note}.h5'
+    fname = f'(PCA_CCA)(SVM)({decode_type})-{args.option}-(roi){args.train_roi}-{args.test_roi}-{note}.h5'
 
-    save_path = os.path.join(root, 'derivatives', 'decoding', decode_type, fname)
+    save_path = os.path.join(args.root, 'derivatives', 'decoding', decode_type, fname)
+    os.makedirs(os.path.dirname(save_path), exist_ok=True)
+    decoder.save_hdf5(save_path)
+
+
+def run_within(args):
+    decode_type='SW' if args.window is not None else 'ST'
+    logging.info(f'Decoding: {decode_type}')
+    epoch = args.option
+    tmin, tmax, note = get_times(decode_type)
+
+    X, y = load_roi_data(args.root, args.train_roi, epoch, tmin=tmin, tmax=tmax, use_musc=False)
+
+    decoder = WithinModalityDecoder(
+        estimator= build_estimator(),
+        window = args.window,
+        step = args.step,
+        n_repeats = args.n_iterations,
+        n_splits = args.n_folds,
+        n_jobs = args.n_jobs
+    )
+
+    logging.info('Starting Decoding...')
+    acc, mask, p = decoder.run_sig(X, y)
+    logging.info(f"Mean decoding accuracy: {acc}\nSignificant? {mask}, p={p}")
+
+    fname = f'(SVM)({decode_type})-{epoch}-(roi){args.train_roi}-{note}.h5'
+    save_path = os.path.join(args.root, 'derivatives', 'decoding', decode_type, fname)
     os.makedirs(os.path.dirname(save_path), exist_ok=True)
     decoder.save_hdf5(save_path)
 
@@ -96,4 +114,9 @@ if __name__ == '__main__':
     parser.add_argument("--step", type=int, default=None)
     args = parser.parse_args()
 
-    run_cross(**vars(args))
+    if '2' in args.option:
+        run_cross(args)
+
+    else:
+        args.test_roi = None
+        run_within(args)
