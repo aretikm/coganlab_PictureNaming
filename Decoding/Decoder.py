@@ -98,7 +98,7 @@ class BaseDecoder:
             "step": self.step,
             "n_windows": len(X_windows) if X_windows is not None else 1,
             "window_slices": window_slices,
-            "estimator": [(name, est.__class__.__name__) for name, est in self.estimator.steps]
+            # "estimator": [(name, est.__class__.__name__) for name, est in self.estimator.steps]
         })
 
         return self
@@ -395,7 +395,7 @@ class WithinModalityDecoder(BaseDecoder):
         
         # Run cross-validation with progress bar
         results = Parallel(n_jobs=self.n_jobs)(
-            delayed(one_fold)(tr, te) for tr, te in tqdm(splits, desc="CV folds")
+            delayed(one_fold)(tr, te) for tr, te in splits
         )
         # results = [one_fold(tr, te) for tr, te in tqdm(splits, desc="CV folds")]
 
@@ -422,7 +422,7 @@ class WithinModalityDecoder(BaseDecoder):
         fold_accs_all = []
         accs_all = []
         
-        for i in range(self.n_repeats):
+        for i in tqdm(range(self.n_repeats), desc='Iterations'):
             self.estimator = clone(self.estimator)
             acc = self.run_cv(X, y, **kwargs)
 
@@ -682,6 +682,8 @@ class CrossModalityDecoder(BaseDecoder):
         accs_all = []        
         
         for i in tqdm(range(self.n_repeats), desc='Iterations'):
+            self.estimator = clone(self.estimator)
+            self.cca = clone(self.cca) if self.cca is not None else None
             acc = self.run_cv(X1, y1, X2, y2, **kwargs)
 
             preds_all.append(self.preds_)
@@ -730,6 +732,8 @@ if __name__ == "__main__":
     from ieeg.calc.oversample import MinimumNaNSplit
     from sklearn.cross_decomposition import CCA
     from sklearn.decomposition import PCA
+    from sklearn.preprocessing import StandardScaler
+
 
     root = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
     X, y = load_roi_data(root, 'sensory_sound', 'stim_sound_LS', tmin=0, tmax=1, use_musc=False)
@@ -778,10 +782,11 @@ if __name__ == "__main__":
     '''
 
     # CrossModalityDecoder usage and testing
-    X1, y1 = load_roi_data(root, 'stim_sound_AIT', 'stim_sound_LS', tmin=0, tmax=1, use_musc=False)
-    X2, y2 = load_roi_data(root, 'stim_image_AIT', 'stim_image_LS', tmin=0, tmax=1, use_musc=False)
+    X1, y1 = load_roi_data(root, 'SM_common_AIT', 'stim_sound_LS', tmin=0, tmax=1, use_musc=False)
+    X2, y2 = load_roi_data(root, 'SM_common_AIT', 'stim_image_LS', tmin=0, tmax=1, use_musc=False)
     
     svm = make_pipeline(
+        # StandardScaler(),
         # PCA(n_components=0.8),
         SVC(kernel='linear')
         )
