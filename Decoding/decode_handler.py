@@ -32,7 +32,7 @@ def build_estimator():
 
 def run_cross(args):
     decode_type='SW' if args.window is not None else 'ST'
-    logging.info(f'Decoding: {decode_type}')
+    logging.info(f'Decoding: {decode_type}, cross-modality')
     train_epoch, test_epoch, suf = get_epochs(args.option, 'LS')
     tmin, tmax, note = get_times(decode_type)
 
@@ -55,7 +55,7 @@ def run_cross(args):
     logging.info(f"Mean decoding accuracy: {acc}\nSignificant? {mask}, p={p}")
 
     fname = f'(PCA_CCA)(SVM)({decode_type})-{args.option}-(roi){args.train_roi}-{args.test_roi}-{note}.h5'
-
+    logging.info(f"Saving to {fname}")
     save_path = os.path.join(args.root, 'derivatives', 'decoding', decode_type, fname)
     os.makedirs(os.path.dirname(save_path), exist_ok=True)
     decoder.save_hdf5(save_path)
@@ -63,7 +63,7 @@ def run_cross(args):
 
 def run_within(args):
     decode_type='SW' if args.window is not None else 'ST'
-    logging.info(f'Decoding: {decode_type}')
+    logging.info(f'Decoding: {decode_type}, within modality')
     epoch = args.option
     tmin, tmax, note = get_times(decode_type)
 
@@ -83,6 +83,7 @@ def run_within(args):
     logging.info(f"Mean decoding accuracy: {acc}\nSignificant? {mask}, p={p}")
 
     fname = f'(SVM)({decode_type})-{epoch}-(roi){args.train_roi}-{note}.h5'
+    logging.info(f"Saving to {fname}")
     save_path = os.path.join(args.root, 'derivatives', 'decoding', decode_type, fname)
     os.makedirs(os.path.dirname(save_path), exist_ok=True)
     decoder.save_hdf5(save_path)
