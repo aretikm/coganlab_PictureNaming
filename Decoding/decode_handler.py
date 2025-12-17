@@ -115,8 +115,10 @@ if __name__ == '__main__':
     args = parser.parse_args()
 
     if '2' in args.option:
+        logging.info('Cross-Modality Decoding Selected')
         run_cross(args)
 
     else:
+        logging.info('Within-Modality Decoding Selected')
         args.test_roi = None
         run_within(args)
