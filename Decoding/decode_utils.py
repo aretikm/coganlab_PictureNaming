@@ -5,6 +5,7 @@ import json
 from einops import rearrange
 from ieeg.arrays.label import LabeledArray
 import logging
+import matplotlib.pyplot as plt
 logger = logging.getLogger(__name__)
 
 
@@ -380,5 +381,487 @@ def plot_sw_acc_baseline(acc_iterations, base_iterations, window_slices):
     plt.ylabel('Accuracy')
     # plt.legend()
 
+
+#####################################################################################
+#####################################################################################
+################################### CCA PLOTTING ####################################
+#####################################################################################
+#####################################################################################
+
+def get_channel_names(roi):
+    """
+    Load channel names for a given ROI and datatype.
+
+    Parameters
+    ----------
+    root : str
+        Root directory containing your HDF5 files.
+    train_roi : str
+        Name of the ROI / training region.
+    datatype : str
+        Data type, e.g., 'stim_sound_LS', 'stim_image_JL', etc.
+
+    Returns
+    -------
+    ch_names : list of str
+        List of channel names in string format.
+    """
+    path = os.path.join(root, 'derivatives', 'stats', 'group')
+
+    data = LabeledArray.fromfile(os.path.join(path, 'mask'))
+    with open(os.path.join(path, 'sig_indices.json'), 'r') as f:
+        sig_idx = json.load(f)
+    roi_idx = sig_idx[roi]
+    ch_names = data.labels[1][roi_idx]
+
+    return ch_names, data
+
+
+import mne
+import numpy as np
+from ieeg import PathLike, Signal
+from mne.viz import Brain
+from ieeg.viz import parula
+from collections.abc import Iterable
+import matplotlib 
+
+
+def get_sub_AM(inst: Signal | mne.Info | str) -> str:
+    if inst in {"107", "107B", "D107", "D107B"}:
+        return "D107B"
+
+    # Remove leading 'D' zeros if present
+    if inst.startswith("D"):
+        return "D" + str(int(inst[1:]))
+    
+    return inst
+
+
+def plot_on_average_AM(sigs: Signal | str | mne.Info | list[Signal | str],
+                    subj_dir: PathLike = None, rm_wm: bool = False,
+                    picks: list[int | str] = None, surface: str = 'pial',
+                    hemi: str = 'split', color: matplotlib.colors = (1, 1, 1),
+                    size: float = 0.35, fig: Brain = None,
+                    label_every: int = None, background: str = 'white',
+                    units: str = 'm', transparency: float = 0.6,
+                    average: str = 'fsaverage', show: bool = True) -> Brain:
+    """Plots the signal on the average brain
+
+    Takes a signal instance or list of signal instances and plots them on the
+    fsaverage brain.
+
+    Parameters
+    ----------
+    sigs : Union[Signal, list[Signal]]
+        The signal(s) to plot. If a list, all electrodes will be the same
+        color. If a single signal, each electrode will be a different color.
+    subj_dir : PathLike, optional
+        The subjects directory, by default LAB_root / 'ECoG_Recon'
+    rm_wm : bool, optional
+        Whether to remove white matter electrodes, by default True
+    picks : list[int | str], optional
+        The channels to plot, by default None
+    surface : str, optional
+        The surface to plot on, by default 'pial'
+    hemi : str, optional
+        The hemisphere to plot, by default 'split'
+    color : matplotlib.colors, optional
+        The color to plot, by default (1, 1, 1). If None, each electrode group
+        will be a different color.
+    size : float, optional
+        The size of the markers, by default 0.35
+    fig : Brain, optional
+        The figure to plot on, by default None
+    label_every : int, optional
+        How often to label the channels, by default None
+    background: str, optional
+        Background color
+    units: str, optional
+        Units of the electrodes
+    transparency: float, optional
+        Transparency of the brain
+    average: str, optional
+        The average brain to plot on, by default 'fsaverage'
+    show: bool, optional
+        Whether to show the figure, by default True
+
+    Returns
+    -------
+    Brain
+        The figure brain object
+    """
+    from ieeg.viz.mri import get_sub_dir, plot_subj, subject_to_info, pick_no_wm, gen_labels, _group_channels
+    
+    subj_dir = get_sub_dir(subj_dir)
+    if fig is None:
+        fig = Brain(average, subjects_dir=subj_dir, cortex='low_contrast',
+                    alpha=transparency, background=background, surf=surface,
+                    hemi=hemi, units=units, show=show)
+
+    if isinstance(sigs, (Signal, mne.Info)):
+        sigs = [sigs]
+        color = None
+    elif isinstance(sigs, str):
+        sigs = {get_sub_AM(sigs): sigs}
+    elif isinstance(sigs, Iterable):
+        sigs = {get_sub_AM(v): v for v in sigs}
+    # print(sigs)
+    all_channel_name = []
+    for subj, inst in sigs.items():
+        if isinstance(inst, mne.Info):
+            new = inst.copy()
+        elif isinstance(inst, Signal):
+            new = inst.info.copy()
+        elif isinstance(inst, str):
+            new = subject_to_info(subj)
+            new['subject_info'] = dict(his_id=f"sub-{inst}")
+        else:
+            raise TypeError(type(inst))
+        sigs[subj] = new
+        for ch in new.ch_names:
+            all_channel_name.append(f"{subj}-{ch}")
+
+    if picks is None:
+        picks = all_channel_name
+    elif isinstance(picks[0], int):
+        picks = [all_channel_name[p] for p in picks]
+    elif isinstance(picks[0], str):
+        if len(sigs) == 1 and not picks[0].startswith(list(sigs.keys())[0]):
+            picks = [subj + '-' + p for p in picks]
+        picks_in = [p in all_channel_name for p in picks]
+        assert all(picks_in), (f"Channel not found: "
+                               f"{picks[picks_in.index(False)]}")
+    else:
+        raise TypeError(f"picks must be list of str or int, not "
+                        f"{type(picks[0])}")
+
+    default_c = parula.mat_colors.copy()
+    for subj, new in sigs.items():
+
+        to_fsaverage = mne.read_talxfm(subj, subj_dir)
+        if average == 'fsaverage':
+            trans = mne.transforms.Transform(fro='head', to='mri',
+                                             trans=to_fsaverage['trans'])
+        else:
+            from_average = mne.read_talxfm(average, subj_dir)
+            to_average = np.dot(np.linalg.inv(from_average['trans']),
+                                to_fsaverage['trans'])
+            trans = mne.transforms.Transform(fro='head', to='mri',
+                                             trans=to_average)
+
+        pick_gen = (p.split('-') for p in picks)
+        these_picks = [p[1] for p in pick_gen if p[0] == subj]
+
+        if rm_wm:
+            these_picks = pick_no_wm(these_picks, gen_labels(
+                new, subj, subj_dir, picks=new.ch_names))
+
+        if len(these_picks) == 0:
+            continue
+
+        # select colors
+        if color is None and len(sigs) > 1:
+            this_color = []
+            p_int = [new.ch_names.index(p) for p in these_picks]
+            groups = _group_channels(mne.pick_info(new, p_int))
+            n_groups = len(set(groups.values()))
+            while len(this_color) < n_groups:
+                this_color += [default_c.pop(0)]
+        elif np.isscalar(color) or color is None:
+            this_color = color
+        elif len(color) == len(picks):
+            this_color = [color[picks.index(subj + '-' + p)]
+                          for p in these_picks]
+        else:
+            this_color = color
+
+        if not np.isscalar(size):
+            size = list(size)
+            this_size = [size.pop(0) for p in these_picks]
+        else:
+            this_size = [size] * len(these_picks)
+
+        # plot the data
+        plot_subj(new, subj_dir, these_picks, False, fig=fig,
+                  trans=trans, color=this_color, size=this_size,
+                  labels_every=label_every, hemi=hemi, background=background,
+                  show=show)
+
+    return fig
+
+def plot_brain_from_weights(weights_df, train_roi=None, test_roi=None,
+                                component=1, scale=2.0, hemi='both', surface='pial'):
+    """
+    Plot CCA weights for Train and Test datasets on an average brain using a DataFrame.
+
+    Adapted to work with weights_df that has columns: 
+    'Channel', 'Component' (int), 'Weight', 'data' ('train'/'test'), 'roi'
+
+    Parameters
+    ----------
+    weights_df : pd.DataFrame
+        DataFrame containing electrode weights and metadata.
+    train_roi : str
+        ROI filter for Train dataset.
+    test_roi : str
+        ROI filter for Test dataset.
+    component : int, default 1
+        The CCA component to plot.
+    scale : float, default 2.0
+        Multiplicative factor to scale marker sizes.
+    hemi : str, default 'both'
+        Hemisphere to plot ('both', 'lh', or 'rh').
+    surface : str, default 'pial'
+        Cortical surface to plot ('pial', 'inflated', etc.).
+
+    Returns
+    -------
+    fig : Brain
+        MNE Brain object with Train and Test electrodes overlaid.
+    """
+    import re
+    import seaborn as sns
+    palette = sns.color_palette("tab10", 2)  # 2 colors: Train, Test
+    train_color, test_color = palette
+
+    dataset_colors = {"train": train_color, "test": test_color}
+    fig = None
+
+    for dataset, color in dataset_colors.items():
+        df_subset = weights_df.query(f"data == '{dataset}' & Component == {component}")
+        
+        # Apply ROI filters
+        if dataset == "train" and train_roi is not None:
+            df_subset = df_subset.query(f"roi == '{train_roi}'")
+        elif dataset == "test" and test_roi is not None:
+            df_subset = df_subset.query(f"roi == '{test_roi}'")
+        
+        if df_subset.empty:
+            continue
+        
+        # Group by subject prefix (everything before '-')
+        for subj, df_subj in df_subset.groupby(df_subset['Channel'].str.split('-').str[0]):
+            picks = df_subj['Channel'].str.split('-').str[1].tolist()  # drop subject prefix
+            sizes = np.abs(df_subj.Weight.values) * scale
+            subj = re.sub(r"^D0*", "D", subj)
+            
+            fig = plot_on_average_AM(
+                sigs=subj,
+                picks=picks,
+                size=sizes,
+                color=[color] * len(picks),
+                hemi=hemi,
+                surface=surface,
+                fig=fig,
+                show=True,
+                transparency=0.35
+            )
+
+    return fig
+
+def tile_brain_plots(base_dir, components=10, save_path=None):
+    """
+    Load brain plot PNGs from multiple components and tile them in a figure.
+
+    Parameters
+    ----------
+    base_dir : str
+        Base directory containing component subfolders (e.g., 'Component 1', 'Component 2', ...).
+    components : int, default 10
+        Number of components to include.
+    save_path : str, optional
+        If provided, save the tiled figure to this path.
+
+    Returns
+    -------
+    fig : matplotlib.figure.Figure
+        The tiled figure object.
+    """
+    import matplotlib.image as mpimg
+    fig, axes = plt.subplots(components, 3, figsize=(12, 4*components))  # 3 views: lh, rh, dorsal
+
+    if components == 1:
+        axes = axes[np.newaxis, :]
+    
+    for i in range(components):
+        comp_dir = os.path.join(base_dir, f"component_{i+1}")
+        # Load images (assuming you saved them as 'lh.png', 'rh.png', 'dorsal.png')
+        views = ['lh', 'rh', 'dorsal']
+        for j, view in enumerate(views):
+            img_path = os.path.join(comp_dir, f"component_{i+1}_{view}.png")
+            if os.path.exists(img_path):
+                img = mpimg.imread(img_path)
+                axes[i, j].imshow(img)
+                axes[i, j].axis('off')
+                if j == 1:
+                    axes[i, j].set_title(f"component_{i+1}", fontsize=14)
+            else:
+                axes[i, j].text(0.5, 0.5, 'Missing', ha='center', va='center')
+                axes[i, j].axis('off')
+
+    plt.tight_layout()
+    if save_path is not None:
+        plt.savefig(save_path, dpi=200)
+    plt.show()
+    return fig
+
+def get_ep(roi):
+    if 'image' in roi:
+        return 'image'
+    elif 'sound' in roi:
+        return 'sound'
+    elif 'text' in roi:
+        return 'text'
+    else:
+        raise ValueError(f"Cannot determine epoch for ROI: {roi}")
+
+def plot_combo(
+    df_long,
+    base_dir,
+    components=5,
+    norm=False,
+    views=('lh', 'rh', 'dorsal'),
+    col_widths=(1, 1, 1.2, 2),
+    save=True
+):
+    """
+    Tile pre-rendered brain plots next to CCA component time traces.
+
+    Parameters
+    ----------
+    df_long : pd.DataFrame
+        Columns: ['Time', 'Amplitude', 'Component', 'data', 'train', 'test']
+    base_dir : str
+        Directory containing Component_* subfolders with brain PNGs
+    components : int
+        Number of components to plot
+    norm : bool
+        Whether to normalize y-axis across components
+    views : tuple
+        Brain views to show
+    col_widths : tuple
+        Width ratios for brain views + time trace
+    """
+    import seaborn as sns
+    import matplotlib.image as mpimg
+    n_views = len(views)
+
+    fig, axes = plt.subplots(
+        components,
+        n_views + 1,
+        figsize=(sum(col_widths) * 2.0, 3.2 * components),
+        gridspec_kw={'width_ratios': col_widths}
+    )
+
+    if components == 1:
+        axes = axes[np.newaxis, :]
+
+    # Global y-limits if requested
+    if norm:
+        amp_min = df_long['Amplitude'].min()
+        amp_max = df_long['Amplitude'].max()
+    else:
+        amp_min = amp_max = None
+
+    for i in range(components):
+        comp = i + 1
+        comp_df = df_long[df_long['Component'] == comp]
+
+        # =========================
+        # Brain images
+        # =========================
+        for j, view in enumerate(views):
+            ax = axes[i, j]
+            ax.axis('off')
+
+            comp_dir = os.path.join(base_dir, f"component_{comp}")
+            img_path = os.path.join(
+                comp_dir,
+                f"component_{comp}_{view}.png"
+            )
+
+            if os.path.exists(img_path):
+                img = mpimg.imread(img_path)
+                # ax.imshow(img)
+                # ax.imshow(img, aspect='equal')
+                # ax.set_xlim(0, img.shape[1])
+                # ax.set_ylim(img.shape[0], 0)
+                
+                h, w = img.shape[:2]
+
+                ax.imshow(img)
+                ax.set_xlim(0, w)
+                ax.set_ylim(h, 0)   # invert y-axis to match image coords
+                ax.set_aspect('equal')
+                ax.set_box_aspect(h / w) 
+                ax.set_anchor('W') 
+                ax.axis('off')
+
+                if j == len(views) // 2:
+                    ax.set_title(f"component {comp}", fontsize=13)
+            else:
+                ax.text(0.5, 0.5, "Missing", ha='center', va='center')
+
+        # =========================
+        # Time traces
+        # =========================
+
+        hue_map = {
+            'train': f"Train: {get_ep(df_long['train'].iloc[0])}",
+            'test':  f"Test: {get_ep(df_long['test'].iloc[0])}"
+        }
+
+        comp_df = comp_df.copy()
+        comp_df['epoch&roi'] = comp_df['data'].map(hue_map)
+        ax_t = axes[i, -1]
+        sns.lineplot(
+            data=comp_df,
+            x='Time',
+            y='Amplitude',
+            hue='epoch&roi',
+            estimator='mean',
+            errorbar='se',
+            ax=ax_t
+        )
+
+
+        ax_t.axvline(0, color='gray', linestyle='--', linewidth=0.8)
+        ax_t.set_xlabel("Time (s)")
+        ax_t.set_ylabel("CCA amplitude")
+
+        if norm:
+            ax_t.set_ylim(amp_min, amp_max)
+
+        if i > 0:
+            ax_t.get_legend().remove()
+        
+        if i == 0:  # only do for the first row to keep one legend
+            legend = ax_t.get_legend()
+            for legline in legend.get_lines():
+                legline.set_linewidth(5)  # or whatever thickness you like
+
+
+    # =========================
+    # Title
+    # =========================
+    train_roi = df_long['train'].iloc[0]
+    test_roi  = df_long['test'].iloc[0]
+    fig.suptitle(f"{get_ep(train_roi).capitalize()} → {get_ep(test_roi).capitalize()}", fontsize=16, y=1.01, fontweight='bold')
+
+    # plt.tight_layout()
+    plt.subplots_adjust(
+        left=0.02,
+        right=0.99,
+        top=0.95,
+        bottom=0.02,
+        wspace=0.02,
+        hspace=0.15
+    )
+
+    if save:
+        note = 'norm' if norm is True else 'no_norm'
+        plt.savefig(os.path.join(base_dir, f'brain_and_trace-{note}'), dpi=200)
+    # plt.show()
+    return fig
 
 
