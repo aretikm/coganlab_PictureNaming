@@ -234,7 +234,8 @@ combos=[
     ('resp_visual_LS', (-0.5, 0.5), 'resp_visual_LS')
 ]
 
-mask = load_stats(out_path, 'mask')
-get_roi_specific()
+if __name__ == '__main__':
+	mask = load_stats(out_path, 'mask')
+	get_roi_specific()
 
 # reload_sig_idx(out_path, mask, combos)
