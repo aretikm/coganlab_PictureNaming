@@ -8,6 +8,19 @@ import logging
 import matplotlib.pyplot as plt
 logger = logging.getLogger(__name__)
 
+import os
+from sys import platform
+import sys
+if platform == 'linux':
+    directory ='/hpc/home/akm87/scripts/coganlab_PictureNaming'
+elif platform == 'darwin':
+    directory = '/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming'
+else:
+    directory ='C:\\Users\\akm87\\Documents\\github\\coganlab_PictureNaming'
+
+utils = os.path.join(directory, 'Preprocessing', 'utils')
+
+sys.path.append(utils)
 
 
 #####################################################################################
@@ -22,7 +35,7 @@ def load_roi_data(
     epoch_name,
     tmin,
     tmax,
-    use_musc
+    use_musc=False
 ):
     """Load and preprocess neural data from a specific brain region (ROI).
     
@@ -388,7 +401,7 @@ def plot_sw_acc_baseline(acc_iterations, base_iterations, window_slices):
 #####################################################################################
 #####################################################################################
 
-def get_channel_names(roi):
+def get_channel_names(root, roi):
     """
     Load channel names for a given ROI and datatype.
 
@@ -589,6 +602,18 @@ def plot_on_average_AM(sigs: Signal | str | mne.Info | list[Signal | str],
 
     return fig
 
+def get_ep(roi):
+    from group import get_color
+    if 'image' in roi:
+        return 'image', get_color('image')
+    elif 'sound' in roi:
+        return 'sound', get_color('sound')
+    elif 'text' in roi:
+        return 'text', get_color('text')
+    else:
+        raise ValueError(f"Cannot determine epoch for ROI: {roi}")
+    
+
 def plot_brain_from_weights(weights_df, train_roi=None, test_roi=None,
                                 component=1, scale=2.0, hemi='both', surface='pial'):
     """
@@ -622,7 +647,8 @@ def plot_brain_from_weights(weights_df, train_roi=None, test_roi=None,
     import re
     import seaborn as sns
     palette = sns.color_palette("tab10", 2)  # 2 colors: Train, Test
-    train_color, test_color = palette
+    _, train_color = get_ep(train_roi) if train_roi else ('', palette[0])
+    _, test_color = get_ep(test_roi) if test_roi else ('', palette[1])
 
     dataset_colors = {"train": train_color, "test": test_color}
     fig = None
@@ -705,15 +731,6 @@ def tile_brain_plots(base_dir, components=10, save_path=None):
     plt.show()
     return fig
 
-def get_ep(roi):
-    if 'image' in roi:
-        return 'image'
-    elif 'sound' in roi:
-        return 'sound'
-    elif 'text' in roi:
-        return 'text'
-    else:
-        raise ValueError(f"Cannot determine epoch for ROI: {roi}")
 
 def plot_combo(
     df_long,
@@ -805,10 +822,16 @@ def plot_combo(
         # =========================
         # Time traces
         # =========================
+        train_ep, train_col = get_ep(df_long['train'].iloc[0])
+        test_ep, test_col = get_ep(df_long['test'].iloc[0])
+        palette = {
+            f"Train: {train_ep}": train_col,
+            f"Test: {test_ep}": test_col
+        }
 
         hue_map = {
-            'train': f"Train: {get_ep(df_long['train'].iloc[0])}",
-            'test':  f"Test: {get_ep(df_long['test'].iloc[0])}"
+            'train': f"Train: {train_ep}",
+            'test':  f"Test: {test_ep}"
         }
 
         comp_df = comp_df.copy()
@@ -819,6 +842,7 @@ def plot_combo(
             x='Time',
             y='Amplitude',
             hue='epoch&roi',
+            palette=palette,
             estimator='mean',
             errorbar='se',
             ax=ax_t
@@ -846,7 +870,7 @@ def plot_combo(
     # =========================
     train_roi = df_long['train'].iloc[0]
     test_roi  = df_long['test'].iloc[0]
-    fig.suptitle(f"{get_ep(train_roi).capitalize()} → {get_ep(test_roi).capitalize()}", fontsize=16, y=1.01, fontweight='bold')
+    fig.suptitle(f"{get_ep(train_roi)[0].capitalize()} → {get_ep(test_roi)[0].capitalize()}", fontsize=16, y=1.01, fontweight='bold')
 
     # plt.tight_layout()
     plt.subplots_adjust(

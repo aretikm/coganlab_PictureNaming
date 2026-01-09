@@ -48,7 +48,7 @@ from sklearn.pipeline import make_pipeline, Pipeline
 from sklearn.metrics import get_scorer
 from sklearn.base import clone
 from mne.decoding import Vectorizer
-# from sklearn.cross_decomposition import CCA
+from sklearn.cross_decomposition import CCA
 from AlignCCA import AlignCCA
 from einops import rearrange
 from joblib import Parallel, delayed

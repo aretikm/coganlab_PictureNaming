@@ -493,8 +493,8 @@ def run_gamma_perm_parallel(layout, sub, base_epoch: str = 'start', base_time: t
         )
 
         # Rescale measures
-        power = rescale_array(sig1, base, mode='mean')   # assumes helper for arrays
-        zscore = rescale_array(sig1, base, mode='zscore')
+        power = rescale_array(sig1, base, mode='mean')   # assumes helper for arrays 
+        zscore = rescale_array(sig1, base, mode='zscore') # SHOULD BE USING THIS TO CHECK FOR SIGNIFICANT CHANNELS?
         percent = rescale_array(sig1, base, mode='percent')
 
         return {
