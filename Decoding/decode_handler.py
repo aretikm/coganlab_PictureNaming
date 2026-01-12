@@ -36,8 +36,8 @@ def run_cross(args):
     train_epoch, test_epoch, suf = get_epochs(args.option, 'LS')
     tmin, tmax, note = get_times(decode_type)
 
-    X1, y1 = load_roi_data(args.root, args.train_roi, train_epoch, tmin=tmin, tmax=tmax, use_musc=False)
-    X2, y2 = load_roi_data(args.root, args.test_roi, test_epoch, tmin=tmin, tmax=tmax, use_musc=False)
+    X1, y1 = load_roi_data(args.root, args.train_roi, train_epoch, tmin=tmin, tmax=tmax)
+    X2, y2 = load_roi_data(args.root, args.test_roi, test_epoch, tmin=tmin, tmax=tmax)
 
     
     decoder = CrossModalityDecoder(
@@ -67,7 +67,7 @@ def run_within(args):
     epoch = args.option
     tmin, tmax, note = get_times(decode_type)
 
-    X, y = load_roi_data(args.root, args.train_roi, epoch, tmin=tmin, tmax=tmax, use_musc=False)
+    X, y = load_roi_data(args.root, args.train_roi, epoch, tmin=tmin, tmax=tmax)
 
     decoder = WithinModalityDecoder(
         estimator= build_estimator(),
