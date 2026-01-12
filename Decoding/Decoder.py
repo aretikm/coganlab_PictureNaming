@@ -613,17 +613,11 @@ class CrossModalityDecoder(BaseDecoder):
 
             # Align with CCA
             self.cca = clone(self.cca) if self.cca is not None else None # reset alignment
-            max_retries = 5
-            for attempt in range(max_retries):
-                try:
-                    X1_pca, X2_pca = self.align(X1_align, y1_align, X2_align, y2_align)
-                    break  # success!
-                except np.linalg.LinAlgError:
-                    if attempt < max_retries - 1:
-                        print(f"SVD failed, retrying {attempt+1}/{max_retries}")
-                    else:
-                        print(f"SVD failed after {max_retries} attempts, skipping fold")
-                        return None
+            try:
+                X1_pca, X2_pca = self.align(X1_align, y1_align, X2_align, y2_align)
+            except np.linalg.LinAlgError:
+                print(f"SVD failed, skipping fold")
+                return None
             # X1_pca, X2_pca = self.align(X1_align, y1_align, X2_align, y2_align)
 
             # Transform training and testing splits
