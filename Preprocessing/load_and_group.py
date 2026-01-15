@@ -38,14 +38,14 @@ import config as config
 import numpy as np
 
 
-def reload_data(root, subjects, conds, out_path):
+def reload_data(root, subjects, conds, out_path, time):
     print(f"Re loading zscore and mask data to {out_path}")
-    zscore = load_arr_h5(root, subjects, conds, 'zscore', timing=(-1, 4), n_jobs=-1, avg=False)
+    zscore = load_arr_h5(root, subjects, conds, 'zscore', timing=time, n_jobs=-1, avg=False)
     out_f = os.path.join(out_path, 'zscore')
     zscore.tofile(out_f)
     print(f"Conditions Loaded: {zscore.labels[0]}\nData Shape: {zscore.shape}\nTime Range: {zscore.labels[-1][0]} to {zscore.labels[-1][-1]} s")
 
-    mask = load_arr_h5(root, subjects, conds, 'mask', timing=(-1, 4), n_jobs=-1)
+    mask = load_arr_h5(root, subjects, conds, 'mask', timing=time, n_jobs=-1)
     out_f = os.path.join(out_path, 'mask')
     mask.tofile(out_f)
     print(f"Conditions Loaded: {mask.labels[0]}\nData Shape: {mask.shape}\nTime Range: {mask.labels[2][0]} to {mask.labels[2][-1]} s")
@@ -204,7 +204,9 @@ subjects =['D0077', 'D0079', 'D0081', 'D0084', 'D0085', 'D0086', 'D0088', 'D0090
 conds = ['stim_sound_LS', 'stim_image_LS','stim_text_LS', 'stim_visual_LS',
         'stim_sound_JL', 'stim_image_JL','stim_text_JL', 'stim_visual_JL',
         'resp_sound_LS', 'resp_image_LS','resp_text_LS', 'resp_visual_LS',
-        'resp', 'go']
+        'resp', 'go',
+        'go_sound_LS', 'go_image_LS', 'go_text_LS', 'go_visual_LS']
+
 
 
 combos=[
