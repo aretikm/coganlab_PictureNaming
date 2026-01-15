@@ -893,3 +893,38 @@ def plot_combo(
     return fig
 
 
+def plot_tokens(data, y, elecs_used, tmin, tmax, title='', ax=None, figsize=(10,5)):
+    """Plot trial-averaged traces by token into a provided Axes or a new figure."""
+    time = np.linspace(tmin, tmax, data.shape[-1])
+    # If caller doesn't provide an Axes, create a new figure+axes
+    created_fig = False
+    if ax is None:
+        fig, ax = plt.subplots(figsize=figsize)
+        created_fig = True
+    else:
+        fig = None
+    # ensure we know the tokens in this call
+    unique_y = np.unique(y)
+    # overall mean across epochs and electrodes
+    mean_trace = np.nanmean(data, axis=(0,1))
+    sem_trace = np.nanstd(data, axis=(0,1)) / np.sqrt(data.shape[0] * data.shape[1])
+    ax.plot(time, mean_trace, label=f'All {elecs_used} electrodes', color='k')
+    ax.fill_between(time, mean_trace - sem_trace, mean_trace + sem_trace, alpha=0.3)
+    ax.set_title(title)
+    for token in unique_y:
+        idx = (y == token)
+        dat_avg = np.nanmean(data[idx], axis=0)  # epochs x timepoints x electrodes?
+        # average across electrodes then compute mean/sem across epochs
+        mean_trace_t = dat_avg.mean(axis=0)
+        if dat_avg.shape[0] > 0:
+            sem_trace_t = dat_avg.std(axis=0) / np.sqrt(dat_avg.shape[0])
+        else:
+            sem_trace_t = np.zeros_like(mean_trace_t)
+        ax.plot(time, mean_trace_t, label=f'Token {token}', alpha=0.6)
+        ax.fill_between(time, mean_trace_t - sem_trace_t, mean_trace_t + sem_trace_t, alpha=0.1)
+    ax.set_xlabel('Time (s) Aligned to Stimulus Onset')
+    ax.set_ylabel('HG (zscore)')
+    ax.axhline(0, color='gray', linestyle='--', linewidth=0.5)
+    ax.axvline(0, color='gray', linestyle='--', linewidth=0.5)
+    ax.legend(fontsize=8)
+    return fig, ax

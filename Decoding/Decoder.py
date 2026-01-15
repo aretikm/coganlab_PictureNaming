@@ -617,7 +617,19 @@ class CrossModalityDecoder(BaseDecoder):
                 X1_pca, X2_pca = self.align(X1_align, y1_align, X2_align, y2_align)
             except np.linalg.LinAlgError:
                 print(f"SVD failed, skipping fold")
-                return None
+                # return NaNs for this fold
+                n_test = len(te)
+                if self.metadata.get("mode") == "sliding_window":
+                    nan_pred = np.full((self.metadata["n_windows"], n_test), np.nan)
+                    nan_acc = np.full(self.metadata["n_windows"], np.nan)
+                else:
+                    nan_pred = np.full(n_test, np.nan)
+                    nan_acc = np.nan
+
+                nan_y = np.full(n_test, np.nan)
+
+                return nan_pred, nan_y, nan_acc, self.metadata
+
             # X1_pca, X2_pca = self.align(X1_align, y1_align, X2_align, y2_align)
 
             # Transform training and testing splits
