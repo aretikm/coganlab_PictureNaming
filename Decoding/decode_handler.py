@@ -150,7 +150,7 @@ if __name__ == '__main__':
     parser.add_argument("--option", type=str, default="(stim)sound2image")
     parser.add_argument("--window", type=int, default=None)
     parser.add_argument("--step", type=int, default=None)
-    parser.add_argument("align", type=bool, default=True)
+    parser.add_argument("--align", type=int, default=1)
     args = parser.parse_args()
 
     if '2' in args.option:
@@ -158,7 +158,7 @@ if __name__ == '__main__':
         if args.align:
             run_cross(args)
         else:
-            pass
+            run_cross_noalign(args)
 
     else:
         logging.info('Within-Modality Decoding Selected')

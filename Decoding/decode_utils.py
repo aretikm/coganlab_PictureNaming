@@ -244,7 +244,7 @@ def get_times(decode_type, window='whole'):
             case 'pre_resp':
                 tmin, tmax = -1, 0
     elif decode_type == "SW":
-        tmin, tmax, note = -0.5, 2, "sw"
+        tmin, tmax, note = -1, 1, "sw"
     else:
         raise ValueError(f"Unknown decode_type: {decode_type}")
     logger.info(f"Using time window: {tmin}-{tmax}s ({note})")
