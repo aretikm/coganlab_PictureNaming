@@ -212,7 +212,7 @@ def get_epochs(option, use_suff):
         "(stim)text2sound": ("stim_text", "stim_sound"),
         "(stim)text2image": ("stim_text", "stim_image"),
         "(stim)text2text": ("stim_text", "stim_text"),
-        
+
         "(resp)sound2sound": ("resp_sound", "resp_sound"),
         "(resp)sound2image": ("resp_sound", "resp_image"),
         "(resp)sound2text": ("resp_sound", "resp_text"),
@@ -241,6 +241,8 @@ def get_times(decode_type, window='whole'):
                 tmin, tmax = 0.5, 1
             case 'whole':
                 tmin, tmax = 0, 1
+            case 'pre_resp':
+                tmin, tmax = -1, 0
     elif decode_type == "SW":
         tmin, tmax, note = -0.5, 2, "sw"
     else:

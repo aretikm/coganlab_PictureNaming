@@ -65,7 +65,7 @@ def run_cross_noalign(args):
     decode_type='SW' if args.window is not None else 'ST'
     logging.info(f'Decoding: {decode_type}, cross-modality, no alignment')
     train_epoch, test_epoch, suf = get_epochs(args.option, 'LS')
-    tmin, tmax, note = get_times(decode_type)
+    tmin, tmax, note = get_times(decode_type, 'pre_resp')
 
     X1, y1 = load_roi_data(args.root, args.train_roi, train_epoch, tmin=tmin, tmax=tmax)
     X2, y2 = load_roi_data(args.root, args.test_roi, test_epoch, tmin=tmin, tmax=tmax)
