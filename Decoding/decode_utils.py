@@ -618,6 +618,7 @@ def plot_on_average_AM(sigs: Signal | str | mne.Info | list[Signal | str],
 
     return fig
 
+
 def get_ep(roi):
     from group import get_color
     if 'image' in roi:
@@ -700,6 +701,7 @@ def plot_brain_from_weights(weights_df, train_roi=None, test_roi=None,
             )
 
     return fig
+
 
 def tile_brain_plots(base_dir, components=10, save_path=None):
     """
@@ -940,3 +942,175 @@ def plot_tokens(data, y, elecs_used, tmin, tmax, title='', ax=None, figsize=(10,
     ax.axvline(0, color='gray', linestyle='--', linewidth=0.5)
     ax.legend(fontsize=8)
     return fig, ax
+
+
+#####################################################################################
+#####################################################################################
+################################ DECODING PLOTTING ##################################
+#####################################################################################
+#####################################################################################
+
+
+# Loading 1 dataset in. Loads in ALL data
+def load_decoder(filename):
+    """
+    Load a decoder HDF5 file into a dictionary.
+    
+    Returns:
+        data: dict containing 'metadata' and all other saved attributes.
+    """
+    import h5py
+    data = {}
+
+    with h5py.File(filename, 'r') as f:
+        # --- Load metadata ---
+        if 'metadata' in f:
+            meta_grp = f['metadata']
+            metadata = {}
+            # Load attrs
+            for key, val in meta_grp.attrs.items():
+                metadata[key] = val
+            # Load datasets in metadata (arrays)
+            for key in meta_grp.keys():
+                metadata[key] = np.array(meta_grp[key])
+            data['metadata'] = metadata
+
+        # --- Load all other datasets ---
+        for key in f.keys():
+            if key == 'metadata':
+                continue
+            data[key] = np.array(f[key])
+
+        # --- Load JSON-encoded attributes stored in root attrs ---
+        for key, val in f.attrs.items():
+            try:
+                data[key] = json.loads(val)
+            except Exception:
+                data[key] = val
+
+    return data
+
+
+# Load all ST files into a dataframe
+def load_hdf5_decoder(path):
+    """
+    Load accuracy, mask, and metadata from a decoder HDF5 file.
+    Returns a dictionary suitable for a pandas row.
+    """
+    import h5py
+    out = {
+        "accuracy": None,
+        "significant": None,
+        "epoch": None,
+        "train_ep": None,
+        "test_ep": None,
+        "train_ch": None,
+        "test_ch": None
+    }
+    print()
+    out['epoch'] = os.path.basename(path).split('-')[1].split(')')[0][1:] # stim or resp
+    temp = os.path.basename(path).split('-')[1].split(')')[1] # something like image2sound
+    out['train_ep'] = temp.split('2')[0] # training epoch
+    out['test_ep'] = temp.split('2')[1] # testing epoch
+
+    out['train_ch'] = os.path.basename(path).split('-')[2].split(')')[1] # training channels
+    out['test_ch'] = os.path.basename(path).split('-')[3] # testing channels
+    out['window'] = os.path.basename(path).split('-')[-1].split('.')[0] # window used - whole, early late
+    # print(f"Epoch: {epoch} | train_ep: {train_ep} | test_ep: {test_ep} | train_ch: {train_ch} | test_ch: {test_ch} | window: {window}")
+
+    with h5py.File(path, "r") as f:
+        # ---- 1. Load accuracy ----
+        out["accuracy"] = float(f["accs_real"][()])
+
+        # ---- 2. Load significance mask ----
+        out["significant"] = f.attrs["mask"]
+        # ---- 3. Load metadata ----
+        if "metadata" in f:
+            meta = {}
+            for key, val in f["metadata"].attrs.items():
+                meta[key] = val
+            for key in f["metadata"].keys():
+                try:
+                    meta[key] = f["metadata"][key][()]
+                except Exception:
+                    pass
+            # flatten into row
+            for k, v in meta.items():
+                if 'filename' in k:
+                    continue
+                out[f"{k}"] = v
+
+    return out
+
+
+def load_all_ST(root, sub_d):
+    """
+    Walk the ST folder and return a pandas DataFrame.
+    """
+    import pandas as pd
+    target = os.path.join(root, "derivatives", "decoding", sub_d, "ST")
+    rows = []
+    count = 0
+    for dirpath, _, filenames in os.walk(target):
+        for fname in filenames:
+            if fname.endswith(".h5"):
+                full = os.path.join(dirpath, fname)
+                count += 1
+                try:
+                    row = load_hdf5_decoder(full)
+                    rows.append(row)
+                except Exception as e:
+                    print(f"Failed to load {fname}: {e}")
+    return pd.DataFrame(rows)
+
+
+def load_hdf5_sliding_window(path):
+    """
+    Load sliding window decoder HDF5 file.
+    Returns a dict with arrays for accuracy and significance.
+    """
+    import h5py
+    out = {
+        "epoch": None,
+        "train_ep": None,
+        "test_ep": None,
+        "train_ch": None,
+        "test_ch": None,
+        "accuracy": None,
+        "significant": None,
+    }
+    
+    fname = os.path.basename(path)
+    out['epoch'] = fname.split('-')[1].split(')')[0][1:]
+    temp = fname.split('-')[1].split(')')[1]
+    out['train_ep'] = temp.split('2')[0]
+    out['test_ep'] = temp.split('2')[1]
+    out['train_ch'] = fname.split('-')[2].split(')')[1]
+    out['test_ch'] = fname.split('-')[3]
+
+    with h5py.File(path, 'r') as f:
+        out['accuracy'] = f['accs_real'][()]          # array shape: (time,)
+        out['significant'] = f['mask'][()]         # array shape: (time,)
+
+    return out
+
+
+def load_all_SW(root, sub_d):
+    """
+    Walk the ST folder and return a pandas DataFrame.
+    """
+    import pandas as pd
+    target = os.path.join(root, "derivatives", "decoding", sub_d, "SW")
+    rows = []
+    count = 0
+    for dirpath, _, filenames in os.walk(target):
+        for fname in filenames:
+            if fname.endswith(".h5"):
+                full = os.path.join(dirpath, fname)
+                count += 1
+                try:
+                    row = load_hdf5_sliding_window(full)
+                    rows.append(row)
+                except Exception as e:
+                    print(f"Failed to load {fname}: {e}")
+    return pd.DataFrame(rows)
