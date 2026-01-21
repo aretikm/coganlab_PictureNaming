@@ -9,7 +9,7 @@ import h5py
 
 
 
-from Decoder import CrossModalityDecoder, WithinModalityDecoder
+from Decoder import CrossModalityDecoder, WithinModalityDecoder, CrossModalityNoAlignment
 from decode_utils import load_roi_data, get_epochs, get_times
 
 logging.basicConfig(
@@ -55,6 +55,36 @@ def run_cross(args):
     logging.info(f"Mean decoding accuracy: {acc}\nSignificant? {mask}, p={p}")
 
     fname = f'(PCA_CCA)(SVM)({decode_type})-{args.option}-(roi){args.train_roi}-{args.test_roi}-{note}.h5'
+    logging.info(f"Saving to {fname}")
+    save_path = os.path.join(args.root, 'derivatives', 'decoding', decode_type, fname)
+    os.makedirs(os.path.dirname(save_path), exist_ok=True)
+    decoder.save_hdf5(save_path)
+
+
+def run_cross_noalign(args):
+    decode_type='SW' if args.window is not None else 'ST'
+    logging.info(f'Decoding: {decode_type}, cross-modality, no alignment')
+    train_epoch, test_epoch, suf = get_epochs(args.option, 'LS')
+    tmin, tmax, note = get_times(decode_type)
+
+    X1, y1 = load_roi_data(args.root, args.train_roi, train_epoch, tmin=tmin, tmax=tmax)
+    X2, y2 = load_roi_data(args.root, args.test_roi, test_epoch, tmin=tmin, tmax=tmax)
+
+    
+    decoder = CrossModalityNoAlignment(
+        estimator = build_estimator(),
+        n_repeats = args.n_iterations,
+        window = args.window,
+        step = args.step,
+        n_splits = args.n_folds,
+        n_jobs = args.n_jobs
+    )
+
+    logging.info('Starting Decoding...')
+    acc, mask, p = decoder.run_sig(X1, y1, X2, y2)
+    logging.info(f"Mean decoding accuracy: {acc}\nSignificant? {mask}, p={p}")
+
+    fname = f'(SVM)({decode_type})-{args.option}-(roi){args.train_roi}-{args.test_roi}-{note}.h5'
     logging.info(f"Saving to {fname}")
     save_path = os.path.join(args.root, 'derivatives', 'decoding', decode_type, fname)
     os.makedirs(os.path.dirname(save_path), exist_ok=True)
@@ -113,11 +143,15 @@ if __name__ == '__main__':
     parser.add_argument("--option", type=str, default="(stim)sound2image")
     parser.add_argument("--window", type=int, default=None)
     parser.add_argument("--step", type=int, default=None)
+    parser.add_argument("align", type=bool, default=True)
     args = parser.parse_args()
 
     if '2' in args.option:
         logging.info('Cross-Modality Decoding Selected')
-        run_cross(args)
+        if args.align:
+            run_cross(args)
+        else:
+            pass
 
     else:
         logging.info('Within-Modality Decoding Selected')

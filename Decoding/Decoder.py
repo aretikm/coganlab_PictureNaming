@@ -730,6 +730,128 @@ class CrossModalityDecoder(BaseDecoder):
         return accs_real, mask, p
 
 
+class CrossModalityNoAlignment(BaseDecoder):
+    '''Decoder for cross-modality neural data without alignment.
+    Handles single-window or sliding window and cross validation'''
+    def __init__(self,
+                 estimator: Pipeline,
+                 window=None,
+                 step=None,
+                 n_splits=10,
+                 n_repeats=50,
+                 n_jobs=-1,
+                 save_path=None,
+                 **kwargs):
+        super().__init__(estimator, window, step, save_path, **kwargs)
+
+        self.n_splits = n_splits
+        self.n_jobs = n_jobs
+        self.n_repeats = n_repeats
+        
+        self.metadata.update({
+            "n_splits": self.n_splits,
+            "n_repeats": self.n_repeats
+        })
+
+    def run_cv(self, X1, y1, X2, y2, shuf=False):
+        '''Fit the decoder using cross-validation.'''
+        from ieeg.calc.oversample import MinimumNaNSplit
+        from sklearn.metrics import accuracy_score
+        from decode_utils import sample_fold
+
+        cv = MinimumNaNSplit(n_splits=self.n_splits, n_repeats=1)
+        splits = list(cv.split(X1, y1))
+        preds = []
+        y_trues = []
+        fold_accs = []
+
+        def one_fold(tr, te):
+            # split into training and testing
+            X1_tr, X1_te, y1_tr, y1_te = sample_fold(X1, y1, tr, te)
+            X2_tr, X2_te, y2_tr, y2_te = sample_fold(X2, y2, tr, te)
+
+            # if getting empirical baseline by shuffling labels:
+            if shuf:
+                y1_tr = np.random.permutation(y1_tr)
+
+            # Use BaseDecoder's fit and predict to handle sliding window
+            BaseDecoder.fit(self, X1_tr, y1_tr)
+            pred = BaseDecoder.predict(self, X2_te)
+
+            # get scores
+            if self.metadata.get("mode") == "sliding_window":
+                score = np.array([accuracy_score(y2_te, pred[i]) 
+                                for i in range(pred.shape[0])])
+            else:
+                score = accuracy_score(y2_te, pred)
+
+            return pred, y2_te, score, self.metadata
+        
+        # Run cross-validation with progress bar
+        results = Parallel(n_jobs=self.n_jobs)(
+            delayed(one_fold)(tr, te) for tr, te in splits )
+        
+        for pred, y_te, acc, metadata in results:
+            preds.append(pred)
+            y_trues.append(y_te)
+            fold_accs.append(acc)
+        
+        self.preds_ = np.array(preds)
+        self.y_true_ = np.array(y_trues)
+        self.fold_accs_ = np.array(fold_accs)
+        self.metadata = metadata
+
+        if self.metadata.get("mode") == "sliding_window":
+            self.accuracy = np.mean(fold_accs, axis=0)  # mean accuracy per window
+        else:
+            self.accuracy = np.mean(fold_accs)
+        return self.accuracy
+    
+    def run_iterations(self, X1, y1, X2, y2, store_key=None, **kwargs):
+        preds_all = []
+        ytrues_all = []
+        fold_accs_all = []
+        accs_all = []        
+        
+        for i in tqdm(range(self.n_repeats), desc='Iterations'):
+            self.estimator = clone(self.estimator)
+            acc = self.run_cv(X1, y1, X2, y2, **kwargs)
+
+            preds_all.append(self.preds_)
+            ytrues_all.append(self.y_true_)
+            fold_accs_all.append(self.fold_accs_)
+            accs_all.append(acc)
+            
+        # store under dynamic keys
+        if store_key is None:
+            self.preds_iterations_ = np.array(preds_all)
+            self.y_true_iterations_ = np.array(ytrues_all)
+            self.fold_accs_iterations_ = np.array(fold_accs_all)
+            self.accs_iterations_ = np.array(accs_all)
+        else:
+            setattr(self, f'preds_iterations_{store_key}', np.array(preds_all))
+            setattr(self, f'y_true_iterations_{store_key}', np.array(ytrues_all))
+            setattr(self, f'fold_accs_iterations_{store_key}', np.array(fold_accs_all))
+            setattr(self, f'accs_iterations_{store_key}', np.array(accs_all))
+
+        return np.mean(accs_all, axis=0)
+    
+    def run_sig(self, X1, y1, X2, y2):
+        from decode_utils import time_perm_cluster_sig, gaussian_null_p
+        accs_real = self.run_iterations(X1, y1, X2, y2, store_key='real')
+        accs_baseline = self.run_iterations(X1, y1, X2, y2, shuf=True, store_key='baseline')
+
+        if self.metadata.get("mode") == "sliding_window":
+            get_sig = time_perm_cluster_sig
+        else:
+            get_sig = gaussian_null_p
+
+        mask, p = get_sig(accs_real, self.accs_iterations_baseline)
+        self.mask = mask
+        self.p = p
+        self.accs_real = accs_real
+
+        return accs_real, mask, p
 
 
 if __name__ == "__main__":

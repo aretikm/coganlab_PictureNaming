@@ -212,6 +212,16 @@ def get_epochs(option, use_suff):
         "(stim)text2sound": ("stim_text", "stim_sound"),
         "(stim)text2image": ("stim_text", "stim_image"),
         "(stim)text2text": ("stim_text", "stim_text"),
+        
+        "(resp)sound2sound": ("resp_sound", "resp_sound"),
+        "(resp)sound2image": ("resp_sound", "resp_image"),
+        "(resp)sound2text": ("resp_sound", "resp_text"),
+        "(resp)image2sound": ("resp_image", "resp_sound"),
+        "(resp)image2image": ("resp_image", "resp_image"),
+        "(resp)image2text": ("resp_image", "resp_text"),
+        "(resp)text2sound": ("resp_text", "resp_sound"),
+        "(resp)text2image": ("resp_text", "resp_image"),
+        "(resp)text2text": ("resp_text", "resp_text"),
     }
     train_epoch, test_epoch = mapping[option]
     train_epoch += f"_{use_suff}"
@@ -893,7 +903,7 @@ def plot_combo(
     return fig
 
 
-def plot_tokens(data, y, elecs_used, tmin, tmax, title='', ax=None, figsize=(10,5)):
+def plot_tokens(data, y, elecs_used, tmin, tmax, title='', ax=None, figsize=(10,5), alignment='Stimulus'):
     """Plot trial-averaged traces by token into a provided Axes or a new figure."""
     time = np.linspace(tmin, tmax, data.shape[-1])
     # If caller doesn't provide an Axes, create a new figure+axes
@@ -922,7 +932,7 @@ def plot_tokens(data, y, elecs_used, tmin, tmax, title='', ax=None, figsize=(10,
             sem_trace_t = np.zeros_like(mean_trace_t)
         ax.plot(time, mean_trace_t, label=f'Token {token}', alpha=0.6)
         ax.fill_between(time, mean_trace_t - sem_trace_t, mean_trace_t + sem_trace_t, alpha=0.1)
-    ax.set_xlabel('Time (s) Aligned to Stimulus Onset')
+    ax.set_xlabel(f'Time (s) Aligned to {alignment} Onset')
     ax.set_ylabel('HG (zscore)')
     ax.axhline(0, color='gray', linestyle='--', linewidth=0.5)
     ax.axvline(0, color='gray', linestyle='--', linewidth=0.5)
