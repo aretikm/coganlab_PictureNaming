@@ -19,6 +19,7 @@ from tqdm import tqdm
 import json
 from sklearn.cross_decomposition import CCA
 from sklearn.decomposition import PCA
+from sklearn.preprocessing import StandardScaler
 
 class BaseDecoder:
     def __init__(self,
@@ -601,6 +602,18 @@ class CrossModalityDecoder(BaseDecoder):
         preds = []
         y_trues = []
         fold_accs = []
+
+        # Standard Scaling on each dataset
+        scaler1 = StandardScaler()
+        scaler2 = StandardScaler()
+        
+        X1_scaled = rearrange(X1, 'o c t -> o (c t)')
+        X1_s = scaler1.fit_transform(X1_scaled)
+        X2_scaled = rearrange(X2, 'o c t -> o (c t)')
+        X2_s = scaler2.fit_transform(X2_scaled)
+
+        X1 = rearrange(X1_s, 'o (c t) -> o c t', t = X1.shape[-1])
+        X2 = rearrange(X2_s, 'o (c t) -> o c t', t=X2.shape[-1])
 
         def one_fold(tr, te):
             # split into training and testing

@@ -1008,6 +1008,7 @@ def load_hdf5_decoder(path):
         "test_ch": None
     }
     print()
+    out['decode_type'] = os.path.basename(path).split('-')[0]
     out['epoch'] = os.path.basename(path).split('-')[1].split(')')[0][1:] # stim or resp
     temp = os.path.basename(path).split('-')[1].split(')')[1] # something like image2sound
     out['train_ep'] = temp.split('2')[0] # training epoch
@@ -1081,6 +1082,7 @@ def load_hdf5_sliding_window(path):
     }
     
     fname = os.path.basename(path)
+    out['decode_type'] = fname.split('-')[0]
     out['epoch'] = fname.split('-')[1].split(')')[0][1:]
     temp = fname.split('-')[1].split(')')[1]
     out['train_ep'] = temp.split('2')[0]
