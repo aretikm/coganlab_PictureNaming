@@ -24,8 +24,11 @@ def build_estimator():
     from sklearn.pipeline import make_pipeline
     from sklearn.decomposition import PCA
     from sklearn.svm import SVC
+    from sklearn.preprocessing import StandardScaler
 
-    pipeline = make_pipeline(SVC(kernel='linear'))
+    pipeline = make_pipeline(
+        StandardScaler(),
+        SVC(kernel='linear'))
 
     return pipeline
 
@@ -65,6 +68,7 @@ def run_cross_noalign(args):
     from sklearn.pipeline import make_pipeline
     from sklearn.decomposition import PCA
     from sklearn.svm import SVC
+    from sklearn.preprocessing import StandardScaler
     decode_type='SW' if args.window is not None else 'ST'
     logging.info(f'Decoding: {decode_type}, cross-modality, no alignment')
     train_epoch, test_epoch, suf = get_epochs(args.option, 'LS')
@@ -74,12 +78,13 @@ def run_cross_noalign(args):
     X2, y2 = load_roi_data(args.root, args.test_roi, test_epoch, tmin=tmin, tmax=tmax)
 
     pipeline = make_pipeline(
+        StandardScaler(),
         PCA(n_components=0.8),
         SVC(kernel='linear')
         )
 
     decoder = CrossModalityNoAlignment(
-        estimator = pipeline,
+        estimator = pipeline, #build_estimator(),
         n_repeats = args.n_iterations,
         window = args.window,
         step = args.step,
