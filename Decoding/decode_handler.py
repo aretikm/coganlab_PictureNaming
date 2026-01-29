@@ -79,7 +79,7 @@ def run_cross_noalign(args):
 
     pipeline = make_pipeline(
         StandardScaler(),
-        PCA(n_components=0.8),
+        # PCA(n_components=0.8),
         SVC(kernel='linear')
         )
 
@@ -92,11 +92,17 @@ def run_cross_noalign(args):
         n_jobs = args.n_jobs
     )
 
+    if args.train_roi == args.test_roi and train_epoch == test_epoch:
+        logging.info('train_roi and test_roi are the same! This will be equivalent to within-modality decoding.')
+        logging.info('Setting X2 to equal X1 to get around data split errors from randomization within modality')
+        X2 = X1.copy()
+        y2 = y1.copy()
+
     logging.info('Starting Decoding...')
     acc, mask, p = decoder.run_sig(X1, y1, X2, y2)
     logging.info(f"Mean decoding accuracy: {acc}\nSignificant? {mask}, p={p}")
 
-    fname = f'(PCA_SVM)({decode_type})-{args.option}-(roi){args.train_roi}-{args.test_roi}-{note}.h5'
+    fname = f'(SVM)({decode_type})-{args.option}-(roi){args.train_roi}-{args.test_roi}-{note}.h5'
     logging.info(f"Saving to {fname}")
     save_path = os.path.join(args.root, 'derivatives', 'decoding', decode_type, fname)
     os.makedirs(os.path.dirname(save_path), exist_ok=True)
