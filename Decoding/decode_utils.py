@@ -230,10 +230,10 @@ def get_epochs(option, use_suff):
     return train_epoch, test_epoch, use_suff
 
 
-def get_times(decode_type, window='whole'):
+def get_times(decode_type, window):
     """Set time window parameters for decoding."""
+    note = window
     if decode_type == "ST":
-        note = window
         match note:
             case 'early':
                 tmin, tmax = 0, 0.5
@@ -243,13 +243,19 @@ def get_times(decode_type, window='whole'):
                 tmin, tmax = 0, 1
             case 'pre_resp':
                 tmin, tmax = -1, 0
+            case 'resp':
+                tmin, tmax = -0.5, 0.5
     elif decode_type == "SW":
-        tmin, tmax, note = -1, 2, "sw"
+        match note:
+            case 'whole':
+                tmin, tmax = -1, 2
+            case 'resp':
+                tmin, tmax = -1, 2
+
     else:
         raise ValueError(f"Unknown decode_type: {decode_type}")
     logger.info(f"Using time window: {tmin}-{tmax}s ({note})")
     return tmin, tmax, note
-
 
 
 #####################################################################################

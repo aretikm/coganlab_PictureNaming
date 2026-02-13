@@ -37,7 +37,7 @@ def run_cross(args):
     decode_type='SW' if args.window is not None else 'ST'
     logging.info(f'Decoding: {decode_type}, cross-modality')
     train_epoch, test_epoch, suf = get_epochs(args.option, 'LS')
-    tmin, tmax, note = get_times(decode_type)
+    tmin, tmax, note = get_times(decode_type, args.case)
 
     X1, y1 = load_roi_data(args.root, args.train_roi, train_epoch, tmin=tmin, tmax=tmax)
     X2, y2 = load_roi_data(args.root, args.test_roi, test_epoch, tmin=tmin, tmax=tmax)
@@ -72,7 +72,7 @@ def run_cross_noalign(args):
     decode_type='SW' if args.window is not None else 'ST'
     logging.info(f'Decoding: {decode_type}, cross-modality, no alignment')
     train_epoch, test_epoch, suf = get_epochs(args.option, 'LS')
-    tmin, tmax, note = get_times(decode_type, 'pre_resp')
+    tmin, tmax, note = get_times(decode_type, args.case)
 
     X1, y1 = load_roi_data(args.root, args.train_roi, train_epoch, tmin=tmin, tmax=tmax)
     X2, y2 = load_roi_data(args.root, args.test_roi, test_epoch, tmin=tmin, tmax=tmax)
@@ -113,7 +113,7 @@ def run_within(args):
     decode_type='SW' if args.window is not None else 'ST'
     logging.info(f'Decoding: {decode_type}, within modality')
     epoch = args.option
-    tmin, tmax, note = get_times(decode_type)
+    tmin, tmax, note = get_times(decode_type, args.case)
 
     X, y = load_roi_data(args.root, args.train_roi, epoch, tmin=tmin, tmax=tmax)
 
@@ -162,6 +162,7 @@ if __name__ == '__main__':
     parser.add_argument("--window", type=int, default=None)
     parser.add_argument("--step", type=int, default=None)
     parser.add_argument("--align", type=int, default=1)
+    parser.add_argument("--case", type=str, default='whole')
     args = parser.parse_args()
 
     if '2' in args.option:
