@@ -52,6 +52,7 @@ def run_cross(args):
         n_splits = args.n_folds,
         n_jobs = args.n_jobs
     )
+    decoder.metadata['tmin'], decoder.metadata['tmax'] = tmin, tmax
 
     logging.info('Starting Decoding...')
     acc, mask, p = decoder.run_sig(X1, y1, X2, y2)
@@ -91,6 +92,7 @@ def run_cross_noalign(args):
         n_splits = args.n_folds,
         n_jobs = args.n_jobs
     )
+    decoder.metadata['tmin'], decoder.metadata['tmax'] = tmin, tmax
 
     if args.train_roi == args.test_roi and train_epoch == test_epoch:
         logging.info('train_roi and test_roi are the same! This will be equivalent to within-modality decoding.')
@@ -125,6 +127,7 @@ def run_within(args):
         n_splits = args.n_folds,
         n_jobs = args.n_jobs
     )
+    decoder.metadata['tmin'], decoder.metadata['tmax'] = tmin, tmax
 
     logging.info('Starting Decoding...')
     acc, mask, p = decoder.run_sig(X, y)
@@ -136,6 +139,11 @@ def run_within(args):
     os.makedirs(os.path.dirname(save_path), exist_ok=True)
     decoder.save_hdf5(save_path)
 
+def grid_search(args):
+    decode_type = 'ST'
+    logging.info('Running grid search, focing to ST. Not implemented for SW')
+    epoch = args.option
+    tmin, tmax, note = get_times(decode_type, args.case)
 
 if __name__ == '__main__':
     # run_cross(

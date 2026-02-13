@@ -1095,10 +1095,25 @@ def load_hdf5_sliding_window(path):
     out['test_ep'] = temp.split('2')[1]
     out['train_ch'] = fname.split('-')[2].split(')')[1]
     out['test_ch'] = fname.split('-')[3]
+    out['note'] = fname.split('-')[-1].split('.')[0]  # e.g., slidingwindow
 
     with h5py.File(path, 'r') as f:
         out['accuracy'] = f['accs_real'][()]          # array shape: (time,)
         out['significant'] = f['mask'][()]         # array shape: (time,)
+        if "metadata" in f:
+            meta = {}
+            for key, val in f["metadata"].attrs.items():
+                meta[key] = val
+            for key in f["metadata"].keys():
+                try:
+                    meta[key] = f["metadata"][key][()]
+                except Exception:
+                    pass
+            # flatten into row
+            for k, v in meta.items():
+                if 'filename' in k:
+                    continue
+                out[f"{k}"] = v
 
     return out
 
