@@ -20,6 +20,7 @@ import json
 from sklearn.cross_decomposition import CCA
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
+from sklearn.model_selection import GridSearchCV
 
 class BaseDecoder:
     def __init__(self,
@@ -475,6 +476,9 @@ class CrossModalityDecoder(BaseDecoder):
                  n_component=None,
                  n_jobs=-1,
                  save_path=None,
+                 param_grid=None,
+                 cv_grid=5,
+                 grid_scoring='accuracy',
                  **kwargs):
         super().__init__(estimator, window, step, save_path, **kwargs)
 
@@ -484,12 +488,18 @@ class CrossModalityDecoder(BaseDecoder):
         self.n_jobs = n_jobs
         self.n_repeats = n_repeats
         self.n_component = n_component
+        self.param_grid = param_grid
+        self.cv_grid = cv_grid
+        self.grid_scoring = grid_scoring
         
         self.metadata.update({
             "aligner": self.aligner_name,
             "n_splits": self.n_splits,
             "n_repeats": self.n_repeats,
-            "n_component": self.n_component
+            "n_component": self.n_component,
+            "param_grid": self.param_grid,
+            "cv_grid": self.cv_grid,
+            "grid_scoring": self.grid_scoring
         })
 
     def align(self, X1, y1, X2, y2):
@@ -602,7 +612,8 @@ class CrossModalityDecoder(BaseDecoder):
         preds = []
         y_trues = []
         fold_accs = []
-
+        best_params = []
+        
         # Standard Scaling on each dataset
         scaler1 = StandardScaler()
         scaler2 = StandardScaler()
@@ -653,6 +664,23 @@ class CrossModalityDecoder(BaseDecoder):
             if shuf:
                 y1_tr_split = np.random.permutation(y1_tr_split)
 
+            # Adding grid search before fitting and predicting to find 
+            # best parameters
+            fold_best_params = None
+            if self.param_grid is not None:
+                
+                grid = GridSearchCV(
+                    estimator=self.estimator,
+                    param_grid=self.param_grid,
+                    cv=self.cv_grid,
+                    scoring=self.grid_scoring,
+                    n_jobs=self.n_jobs
+                )
+                X1_tr_grid = rearrange(X1_tr_cca, 'o c t -> o (c t)')
+                grid.fit(X1_tr_grid, y1_tr_split)
+                fold_best_params = grid.best_params_
+                self.estimator = clone(grid.best_estimator_)
+
             # Use BaseDecoder's fit and predict to handle sliding window
             BaseDecoder.fit(self, X1_tr_cca, y1_tr_split)
             pred = BaseDecoder.predict(self, X2_te_cca)
@@ -664,7 +692,7 @@ class CrossModalityDecoder(BaseDecoder):
             else:
                 score = accuracy_score(y2_te, pred)
             
-            return pred, y2_te, score, self.metadata
+            return pred, y2_te, score, self.metadata, fold_best_params
 
         # Run cross-validation with progress bar
         results = Parallel(n_jobs=self.n_jobs)(
@@ -674,10 +702,11 @@ class CrossModalityDecoder(BaseDecoder):
 
         results = [r for r in results if r is not None]
 
-        for pred, y_te, acc, metadata in results:
+        for pred, y_te, acc, metadata, fold_best_params in results:
             preds.append(pred)
             y_trues.append(y_te)
             fold_accs.append(acc)
+            best_params.append(fold_best_params)
         
         if not results:
             raise RuntimeError("All CV folds failed.")
@@ -686,6 +715,7 @@ class CrossModalityDecoder(BaseDecoder):
         self.y_true_ = np.array(y_trues)
         self.fold_accs_ = np.array(fold_accs)
         self.metadata = metadata
+        self.metadata['best_params'] = best_params
 
         if self.metadata.get("mode") == "sliding_window":
             self.accuracy = np.mean(fold_accs, axis=0)  # mean accuracy per window
@@ -741,7 +771,7 @@ class CrossModalityDecoder(BaseDecoder):
         self.accs_real = accs_real
 
         return accs_real, mask, p
-
+    
 
 class CrossModalityNoAlignment(BaseDecoder):
     '''Decoder for cross-modality neural data without alignment.
@@ -847,8 +877,8 @@ class CrossModalityNoAlignment(BaseDecoder):
             setattr(self, f'fold_accs_iterations_{store_key}', np.array(fold_accs_all))
             setattr(self, f'accs_iterations_{store_key}', np.array(accs_all))
 
-        return np.mean(accs_all, axis=0)
-    
+        return np.mean(accs_all, axis=0) 
+
     def run_sig(self, X1, y1, X2, y2):
         from decode_utils import time_perm_cluster_sig, gaussian_null_p
         accs_real = self.run_iterations(X1, y1, X2, y2, store_key='real')
@@ -877,7 +907,7 @@ if __name__ == "__main__":
 
 
     root = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
-    X, y = load_roi_data(root, 'sensory_sound', 'stim_sound_LS', tmin=0, tmax=1, use_musc=False)
+    # X, y = load_roi_data(root, 'sensory_sound', 'stim_sound_LS', tmin=0, tmax=1, use_musc=False)
     
     # BaseDecoder usage and testing
     '''
@@ -923,20 +953,30 @@ if __name__ == "__main__":
     '''
 
     # CrossModalityDecoder usage and testing
-    X1, y1 = load_roi_data(root, 'SM_common_AIT', 'stim_sound_LS', tmin=0, tmax=1, use_musc=False)
-    X2, y2 = load_roi_data(root, 'SM_common_AIT', 'stim_image_LS', tmin=0, tmax=1, use_musc=False)
+    X1, y1 = load_roi_data(root, 'stim_sound_AIT', 'stim_sound_LS', tmin=0, tmax=1)
+    X2, y2 = load_roi_data(root, 'stim_image_AIT', 'stim_image_LS', tmin=0, tmax=1)
     
     svm = make_pipeline(
-        # StandardScaler(),
+        StandardScaler(),
         # PCA(n_components=0.8),
         SVC(kernel='linear')
         )
-    decoder = CrossModalityDecoder(estimator=svm, n_repeats=50)#, window=10, step=1)
+    
+    param_grid = {
+        'svc__C': [0.01, 0.1, 1, 10, 100]
+    }
+    # decoder = CrossModalityDecoder(estimator=svm, n_repeats=1)#, window=10, step=1)
+    decoder = CrossModalityDecoder(
+        estimator=svm,
+        n_repeats=10,
+        # param_grid=param_grid
+    )
+    acc = decoder.run_iterations(X1, y1, X2, y2)
     # acc = decoder.run_cv(X1, y1, X2, y2)
     # acc = decoder.run_iterations(X1, y1, X2, y2)
-    accs_real = decoder.run_iterations(X1, y1, X2, y2)
+    # accs_real = decoder.run_iterations(X1, y1, X2, y2)
     # decoder.save_hdf5(os.path.join(root, 'derivatives', 'decoding', 'test.h5'))
-    print(accs_real)
+    print(acc)
 
     # Significance testing
     # accs_real, mask, p = decoder.run_sig(X1, y1, X2, y2)
