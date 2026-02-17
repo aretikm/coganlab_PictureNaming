@@ -8,6 +8,7 @@ import utils.preproc_helpers as ph
 import utils.config as config
 from ieeg.io import get_data
 import traceback
+import sys
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Preprocessing pipeline for PictureNaming")

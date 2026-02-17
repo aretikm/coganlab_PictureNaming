@@ -50,9 +50,9 @@ def line_filter_wrapper(layout, sub, deriv_folder='clean', njobs: int = -1):
 
     line_filter(raw, mt_bandwidth=10., n_jobs=njobs, copy=False, verbose=10,
         filter_length='700ms', freqs=[60], notch_widths=20)
-    line_filter(raw, mt_bandwidth=10., n_jobs=njobs, copy=False, verbose=10,
-        filter_length='700ms', freqs=None,
-        notch_widths=20)
+    # line_filter(raw, mt_bandwidth=10., n_jobs=njobs, copy=False, verbose=10,
+    #     filter_length='700ms', freqs=None,
+    #     notch_widths=20)
 
     PN_path = layout.root
     print(PN_path)
