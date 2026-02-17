@@ -42,6 +42,17 @@ def get_subject_list(layout, allowed_subjects=None):
     return subjects
 
 
+def convert_sub_id(sub):
+    if not sub.startswith('D'):
+        raise ValueError(f"Subject ID must start with 'D': {sub}")
+    
+    num_part = sub[1:]  # strip the 'D'
+    if not num_part.isdigit():
+        raise ValueError(f"Subject ID must have digits after 'D': {sub}")
+    
+    return f"D{int(num_part):04d}"
+
+
 def get_epoch_config(epoch_mode):
     if epoch_mode == 0:
         return ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
@@ -87,17 +98,19 @@ TASK_DISPATCH = {
 
 
 def run_preprocessing(args):
-    sub = args.subject
+    sub = convert_sub_id(args.subject)
     logging.info(f"RUNNING PATIENT {sub}")
+    epochs = get_epoch_config(args.epochs)
+    task_list = args.tasks 
+    logging.info(f"{sub}: Running tasks {task_list}")
 
     if sub in config.BAD_PATIENTS:
         logging.warning(f"{sub} is in BAD_PATIENTS. Skipping.")
         return
 
     layout = get_data("PictureNaming", root=config.LAB_root)
-    epochs = get_epoch_config(args.epochs)
-    task_list = args.tasks 
-    logging.info(f"{sub}: Running tasks {task_list}")
+    print(layout)
+    
 
     # Preload "good" only if needed
     if any(task in TASKS_NEED_DATA for task in task_list):
