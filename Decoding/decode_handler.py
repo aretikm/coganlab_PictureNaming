@@ -112,6 +112,7 @@ def run_cross_noalign(args):
 
 
 def run_within(args):
+    
     decode_type='SW' if args.window is not None else 'ST'
     logging.info(f'Decoding: {decode_type}, within modality')
     epoch = args.option
@@ -140,10 +141,49 @@ def run_within(args):
     decoder.save_hdf5(save_path)
 
 def grid_search(args):
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.decomposition import PCA
+    from sklearn.svm import SVC
+    from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+    from sklearn.ensemble import RandomForestClassifier
     decode_type = 'ST'
     logging.info('Running grid search, focing to ST. Not implemented for SW')
-    epoch = args.option
+
+    train_epoch, test_epoch, suf = get_epochs(args.option, 'LS')
     tmin, tmax, note = get_times(decode_type, args.case)
+
+    X1, y1 = load_roi_data(args.root, args.train_roi, train_epoch, tmin=tmin, tmax=tmax)
+    X2, y2 = load_roi_data(args.root, args.test_roi, test_epoch, tmin=tmin, tmax=tmax)
+
+    estimators = (
+        ("SVM", make_pipeline(StandardScaler(), SVC(kernel='linear')), {'svc__C': [0.01, 0.1, 1, 10, 100]}),
+        ("PCA_SVM", make_pipeline(PCA(), SVC(kernel='linear')), {'pca__n_components': [0.5, 0.6, 0.7, 0.8, 0.9], 'svc__C': [0.01, 0.1, 1, 10, 100]}),
+        ("PCA_LDA", make_pipeline(PCA(), LinearDiscriminantAnalysis()), {'pca__n_components': [0.5, 0.6, 0.7, 0.8, 0.9]}),
+        # ("LDA", make_pipeline(StandardScaler(), LinearDiscriminantAnalysis()), None),
+        ("RandomForest", make_pipeline(RandomForestClassifier()),{'randomforestclassifier__n_estimators': [10, 50, 100], 'randomforestclassifier__max_depth': [None, 10, 20, 30]}),
+        ("PCA_RandomForest", make_pipeline(PCA(), RandomForestClassifier()), {'pca__n_components': [0.5, 0.6, 0.7, 0.8, 0.9],
+             'randomforestclassifier__n_estimators': [10, 50, 100],
+             'randomforestclassifier__max_depth': [None, 10, 20, 30]})
+    )
+    for name, pipeline, param_grid in estimators:
+        logging.info(f"Running {name} with {param_grid}")
+        decoder = CrossModalityDecoder(
+            estimator=pipeline,
+            n_repeats=50,
+            param_grid=param_grid
+        )
+        decoder.metadata['tmin'], decoder.metadata['tmax'] = tmin, tmax
+
+        acc = decoder.run_iterations(X1, y1, X2, y2)
+        logging.info(f"{name} Mean decoding accuracy: {acc}")
+        fname = f'({name})({decode_type})-{args.option}-(roi){args.train_roi}-{args.test_roi}-{note}.h5'
+        logging.info(f"Saving to {fname}")
+        save_path = os.path.join(args.root, 'derivatives', 'decoding', 'GridSearch', decode_type, fname)
+        os.makedirs(os.path.dirname(save_path), exist_ok=True)
+        decoder.save_hdf5(save_path)
+
+
 
 if __name__ == '__main__':
     # run_cross(
@@ -172,6 +212,9 @@ if __name__ == '__main__':
     parser.add_argument("--align", type=int, default=1)
     parser.add_argument("--case", type=str, default='whole')
     args = parser.parse_args()
+
+    if args.case == 'grid':
+        grid_search(args)
 
     if '2' in args.option:
         logging.info('Cross-Modality Decoding Selected')

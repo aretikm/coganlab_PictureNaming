@@ -652,7 +652,7 @@ class CrossModalityDecoder(BaseDecoder):
 
                 nan_y = np.full(n_test, np.nan)
 
-                return nan_pred, nan_y, nan_acc, self.metadata
+                return nan_pred, nan_y, nan_acc, self.metadata, {}
 
             # X1_pca, X2_pca = self.align(X1_align, y1_align, X2_align, y2_align)
 
@@ -702,11 +702,17 @@ class CrossModalityDecoder(BaseDecoder):
 
         results = [r for r in results if r is not None]
 
-        for pred, y_te, acc, metadata, fold_best_params in results:
-            preds.append(pred)
-            y_trues.append(y_te)
-            fold_accs.append(acc)
-            best_params.append(fold_best_params)
+        if self.param_grid is not None:
+            for pred, y_te, acc, metadata, fold_best_params in results:
+                preds.append(pred)
+                y_trues.append(y_te)
+                fold_accs.append(acc)
+                best_params.append(fold_best_params)
+        else:
+            for pred, y_te, acc, metadata in results:
+                preds.append(pred)
+                y_trues.append(y_te)
+                fold_accs.append(acc)
         
         if not results:
             raise RuntimeError("All CV folds failed.")

@@ -241,6 +241,8 @@ def get_times(decode_type, window):
                 tmin, tmax = 0.5, 1
             case 'whole':
                 tmin, tmax = 0, 1
+            case 'grid':
+                tmin, tmax = 0, 1
             case 'pre_resp':
                 tmin, tmax = -1, 0
             case 'resp':
