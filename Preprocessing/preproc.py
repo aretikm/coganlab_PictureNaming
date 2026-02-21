@@ -110,6 +110,7 @@ def run_preprocessing(args):
 
     layout = get_data("PictureNaming", root=config.LAB_root)
     print(layout)
+    print(layout.derivatives)
     
 
     # Preload "good" only if needed
