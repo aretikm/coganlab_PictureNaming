@@ -1,3 +1,6 @@
+# %%
+
+# setting paths, loading layout
 from sys import platform
 import sys
 if platform == 'linux':
@@ -12,26 +15,28 @@ analysis = os.path.join(directory, 'Analysis')
 
 sys.path.append(utils)
 sys.path.append(analysis)
-import mne.time_frequency
-from ieeg.viz.ensemble import chan_grid
-from ieeg.viz.parula import parula_map
-from ieeg.io import get_data, update, get_bad_chans
 import os
-import matplotlib.pyplot as plt
-from bids import BIDSLayout 
 from ieeg.io import raw_from_layout, update
-import group as group
-import config as config
-import preproc_helpers as ph
-
+import config
+from ieeg.navigate import channel_outlier_marker
 from ieeg.io import get_data
 print("DONE IMPORTING")
 
 layout = get_data("PictureNaming", root=config.LAB_root)
 print(layout)
+# %%
+# IF haven't done channel outlier removal yet
+subs = ['D0118', 'D0126', 'D0129', 'D0130', 'D0131', 'D0134', 'D0135', 'D0137', 'D0138', 'D0139']
+for sub in subs:
+    raw = raw_from_layout(layout.derivatives[("derivatives/" + deriv)],subject=sub, desc=deriv, extension='.edf', preload=False)
+    raw.info['bads'] = channel_outlier_marker(raw, 3, 2)
+    update(raw, layout, "auto-detected from channel_outlier_marker")
+    del raw
 
-sub = 'D0121'
-deriv='cleanWMusc'
+# %%
+
+sub = 'D0138'
+deriv='clean'
 ## LOAD DATA AND DO CHANNEL OUTLIER REMOVAL
 # good = ph.load_data_wrapper(layout, sub, 'clean', 0, 1)
 # good = ph.load_data_wrapper(layout, sub, 'clean', 0, 0)
@@ -56,41 +61,46 @@ raw = raw_from_layout(layout.derivatives[("derivatives/" + deriv)],
                           subject=sub, desc=deriv,
                           extension='.edf', preload=False)
 
-all_bad = raw.info['bads']
+# raw.info['bads'] = channel_outlier_marker(raw, 3, 2)
+# update(raw, layout, "auto-detected from channel_outlier_marker")
 
+all_bad = list(raw.info['bads'])
+
+# %%
 
 names = []
-for i in (range(1, 5)):
-    n = 'LFP' + str(i)
+for i in (range(1, 20)):
+    n = 'RTPM' + str(i)
     names.append(n)
 
 all_bad.extend(names)
+print(all_bad)
 
-
+# %%
+# Update bads
 raw.info.update(bads=[b for b in all_bad if b in raw.ch_names])
-
-rands = ['Fp1', 'Fp2', 'F3', 'F4', 'C3', 'C4', 'P3', 'P4', 'F7', 'F8', 'T3', 'T4', 'T5', 'T6', 'O1', 'O2', 
-         'Fz', 'Cz', 'Pz']
 
 # update(raw, layout, "muscle")
 update(raw, layout, "noisy")
 
+# %%
+rands = ['Fp1', 'Fp2', 'F3', 'F4', 'C3', 'C4', 'P3', 'P4', 'F7', 'F8', 'T3', 'T4', 'T5', 'T6', 'O1', 'O2', 
+         'Fz', 'Cz', 'Pz']
 
+# %%
+# Remove names from all_bad
 names = []
-for i in (range(1, 16)):
-    n = 'LTMM' + str(i)
+for i in (range(1, 18)):
+    n = 'LOHT' + str(i)
     names.append(n)
-
-all_bad.extend(names)
-
-
 names_to_remove = names
 
 # If your array is called arr (e.g., all_bad or spec.ch_names)
 all_bad = [x for x in all_bad if x not in names_to_remove]
 
+# %%
 
-# update back to good: 
+# update names back to good: 
 goods = ['LTMS11', 'LTMS13', 'LTMS15']
 fnames = spec.info['subject_info'].get('files', None)
 all_bad = [x for x in all_bad if x not in goods]
