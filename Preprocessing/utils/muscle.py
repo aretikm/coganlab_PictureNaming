@@ -35,7 +35,7 @@ for sub in subs:
 
 # %%
 
-sub = 'D0138'
+sub = 'D0139'
 deriv='clean'
 ## LOAD DATA AND DO CHANNEL OUTLIER REMOVAL
 # good = ph.load_data_wrapper(layout, sub, 'clean', 0, 1)
@@ -69,8 +69,8 @@ all_bad = list(raw.info['bads'])
 # %%
 
 names = []
-for i in (range(1, 20)):
-    n = 'RTPM' + str(i)
+for i in range(1, 20):
+    n = 'LTAI' + str(i)
     names.append(n)
 
 all_bad.extend(names)

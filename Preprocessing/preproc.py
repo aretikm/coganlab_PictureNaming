@@ -86,7 +86,7 @@ def get_epoch_config(epoch_mode):
         return ("StartCue", "Response") #, "GoCue")
 
 
-TASKS_NEED_DATA = {'wavelet', 'multitaper', 'gamma'}
+TASKS_NEED_DATA = {'line', 'wavelet', 'multitaper', 'gamma'}
 
 TASK_DISPATCH = {
     'line': lambda layout, sub, args, epochs: ph.line_filter_wrapper(layout, sub, deriv_folder='clean'),
