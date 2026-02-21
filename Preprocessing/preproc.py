@@ -115,7 +115,7 @@ def run_preprocessing(args):
     # Preload "good" only if needed
     if any(task in TASKS_NEED_DATA for task in task_list):
         logging.info(f"{sub}: Loading clean data (needed for tasks: {task_list})")
-        args.good = ph.load_data_wrapper(layout.derivatives[("derivatives/" + 'clean')], sub, deriv="clean", car=True, mark_chans=args.mark_chans)
+        args.good = ph.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=args.mark_chans)
     else:
         args.good = None  # won't be used
 
