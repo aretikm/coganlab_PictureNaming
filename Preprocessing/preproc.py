@@ -89,7 +89,7 @@ def get_epoch_config(epoch_mode):
 TASKS_NEED_DATA = {'line', 'wavelet', 'multitaper', 'gamma'}
 
 TASK_DISPATCH = {
-    'line': lambda layout, sub, args, epochs: ph.line_filter_wrapper(layout, sub, deriv_folder='clean'),
+    'line': lambda layout, sub, args, epochs: ph.line_filter_wrapper(layout, sub, good=args.good, deriv_folder='clean'),
     'wavelet': lambda layout, sub, args, epochs: ph.run_wavelet_spec(layout, sub, good=args.good, ep=epochs, plot=args.plot),
     'multitaper': lambda layout, sub, args, epochs: ph.run_multitaper_spec(layout, sub, good=args.good, ep=epochs, plot=args.plot),
     'gamma': lambda layout, sub, args, epochs: ph.run_gamma_perm(layout, sub, good=args.good, ep=epochs),

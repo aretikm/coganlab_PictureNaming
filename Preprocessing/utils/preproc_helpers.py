@@ -30,7 +30,7 @@ def get_bids_layout(task_name, task_v):
     return layout
 
 
-def line_filter_wrapper(layout, sub, deriv_folder='clean', njobs: int = -1):
+def line_filter_wrapper(layout, sub, good=None, deriv_folder='clean', njobs: int = -1):
     ''' Perform line filtering
 
     Function takes a BIDS layout and subject ID
@@ -46,8 +46,10 @@ def line_filter_wrapper(layout, sub, deriv_folder='clean', njobs: int = -1):
     from ieeg.io import raw_from_layout, save_derivative
     from ieeg.mt_filter import line_filter
     print("Line Filtering Subject: {}".format(sub))
-    raw = raw_from_layout(layout, subject=sub, extension='.edf', preload=True)
-
+    if good is None:
+        raw = raw_from_layout(layout, subject=sub, extension='.edf', preload=True)
+    else:
+        raw = good
     line_filter(raw, mt_bandwidth=10., n_jobs=njobs, copy=False, verbose=10,
         filter_length='700ms', freqs=[60], notch_widths=20)
     # line_filter(raw, mt_bandwidth=10., n_jobs=njobs, copy=False, verbose=10,
