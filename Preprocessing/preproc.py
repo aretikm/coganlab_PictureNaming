@@ -19,6 +19,7 @@ def parse_args():
     parser.add_argument('--epochs', type=int, default=0)
     parser.add_argument('--plot', type=int, choices=[0, 1], default=0)
     parser.add_argument('--mark_chans', type=int, choices=[0, 1], default=0)
+    parser.add_argument('--njobs', type=int, default=-1)
     return parser.parse_args()
 
 
@@ -86,11 +87,13 @@ def get_epoch_config(epoch_mode):
         return ("StartCue", "Response") #, "GoCue")
 
 
-TASKS_NEED_DATA = {'line', 'wavelet', 'multitaper', 'gamma'}
+TASKS_NEED_DATA = {'line', 'wavelet', 'multitaper', 'gamma', 'extract_gamma'}
+TASKS_NEED_LAYOUT = {'line'}
 
 TASK_DISPATCH = {
     'line': lambda layout, sub, args, epochs: ph.line_filter_wrapper(layout, sub, good=args.good, deriv_folder='clean'),
     'wavelet': lambda layout, sub, args, epochs: ph.run_wavelet_spec(layout, sub, good=args.good, ep=epochs, plot=args.plot),
+    'extract_gamma': lambda layout, sub, args, epochs: ph.extract_gamma(layout, good=args.good, ep=epochs, sub=sub, njobs=args.njobs),
     'multitaper': lambda layout, sub, args, epochs: ph.run_multitaper_spec(layout, sub, good=args.good, ep=epochs, plot=args.plot),
     'gamma': lambda layout, sub, args, epochs: ph.run_gamma_perm(layout, sub, good=args.good, ep=epochs),
     'gamma_parallel': lambda layout, sub, args, epochs: ph.run_gamma_perm_parallel(layout, sub),
@@ -108,11 +111,15 @@ def run_preprocessing(args):
         logging.warning(f"{sub} is in BAD_PATIENTS. Skipping.")
         return
 
-    layout = get_data("PictureNaming", root=config.LAB_root)
-    print(layout)
-    print(layout.derivatives)
+    if (any(task in TASKS_NEED_LAYOUT for task in task_list) or 
+        any(task in TASKS_NEED_DATA for task in task_list)):
+        layout = get_data("PictureNaming", root=config.LAB_root)
+        logging.info(layout)
+    else:
+        root = os.path.join(config.LAB_root, 'BIDS-1.3_PictureNaming', 'BIDS')
+        logging.info('Using root: ' + root)
+        layout = root
     
-
     # Preload "good" only if needed
     if any(task in TASKS_NEED_DATA for task in task_list):
         logging.info(f"{sub}: Loading clean data (needed for tasks: {task_list})")

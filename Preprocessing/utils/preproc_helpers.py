@@ -183,17 +183,17 @@ def zip_epochs(epochs):
     return zip(out_epochs, t_s, names)
 
 
-def plot_specs(layout, sub, good, ep):
+def plot_specs(root, sub, good, ep):
     '''Wrapper function to plot spectrograms without rerunning multitaper and wavelet.
     Can add param to plot only one or the other later.
     '''
     epochs = zip_epochs(ep)
     epoch, t, names = zip(*epochs) #unzips into epoch, t, and name
-    plot_chans(layout, sub, conds=names, spec_type='wavelet', good=good)
+    plot_chans(root, sub, conds=names, spec_type='wavelet', good=good)
     #plot_chans(layout, sub, conds=names, spec_type='multitaper')
 
 
-def plot_chans(layout, sub, conds, spec_type, good=None, njobs: int = -1):
+def plot_chans(root, sub, conds, spec_type, good=None, njobs: int = -1):
     '''Plots channel grids
 
     Args:
@@ -205,19 +205,21 @@ def plot_chans(layout, sub, conds, spec_type, good=None, njobs: int = -1):
     from ieeg.io import get_bad_chans
     from ieeg.viz.ensemble import chan_grid
     from ieeg.viz.parula import parula_map
+    if type(root) is not str:
+        root = root.root
 
     for cond in conds:
-        filename = os.path.join(layout.root, 'derivatives', 'spec', spec_type, sub, f'{cond}-tfr.h5')
+        filename = os.path.join(root, 'derivatives', 'spec', spec_type, sub, f'{cond}-tfr.h5')
         spec = mne.time_frequency.read_tfrs(filename)
         if good:
-            fnames = [os.path.relpath(f, layout.root) for f in good.filenames]
+            fnames = [os.path.relpath(f, root) for f in good.filenames]
             spec.info['description'] = "files: " + ",".join(fnames)
         # info_file = os.path.join(layout.root, spec.info['subject_info']['files'][0])
         # load the first file back out
         desc = spec.info['description']
         if desc.startswith("files:"):
             fnames = desc.replace("files: ", "").split(",")
-            info_file = os.path.join(layout.root, fnames[0])
+            info_file = os.path.join(root, fnames[0])
             # info_file = info_file.replace(" ", "")
             all_bad = get_bad_chans(info_file)
             print(all_bad)
@@ -228,13 +230,13 @@ def plot_chans(layout, sub, conds, spec_type, good=None, njobs: int = -1):
 
         if spec_type == 'wavelet':
             figs = chan_grid(spec, size=(20,10),
-                             vlim=(-2, 2), cmap=parula_map,
-                             show=False, yscale="log")
+                                vlim=(-2, 2), cmap=parula_map,
+                                show=False, yscale="log")
         elif spec_type == 'multitaper':
             figs = chan_grid(spec, size=(20, 10),
                              vlim=(0.7, 1.4), cmap=parula_map,
                              show=False)
-        fig_path = os.path.join(layout.root, 'derivatives', 'spec', spec_type, sub, 'figs')
+        fig_path = os.path.join(root, 'derivatives', 'spec', spec_type, sub, 'figs')
         if not os.path.exists(fig_path):
             os.makedirs(fig_path)
 
@@ -245,7 +247,7 @@ def plot_chans(layout, sub, conds, spec_type, good=None, njobs: int = -1):
     return True
 
 
-def run_wavelet_spec(layout, sub, good, ep, plot, njobs: int = -1):
+def run_wavelet_spec(root, sub, good, ep, plot, njobs: int = -1):
     '''Creates wavelet spectrogram trf files and plots (optional)
     based on inputted zip object
 
@@ -259,8 +261,11 @@ def run_wavelet_spec(layout, sub, good, ep, plot, njobs: int = -1):
     from ieeg.calc.scaling import rescale
     import numpy as np
     import mne
+
+    if type(root) is not str:
+        root = root.root
     logging.info(f"{sub}: Running Wavelet")
-    save_dir = os.path.join(layout.root, 'derivatives', 'spec', 'wavelet', sub)
+    save_dir = os.path.join(root, 'derivatives', 'spec', 'wavelet', sub)
     if not os.path.exists(save_dir):
         os.makedirs(save_dir)
     epochs = zip_epochs(ep)
@@ -283,7 +288,7 @@ def run_wavelet_spec(layout, sub, good, ep, plot, njobs: int = -1):
 
         spec_a._data = np.log10(spec_a._data) * 20
         # using layout.root below here
-        fnames = [os.path.relpath(f, layout.root) for f in good.filenames]
+        fnames = [os.path.relpath(f, root) for f in good.filenames]
         # spec_a.info['subject_info']['files'] = tuple(fnames)
         spec_a.info['description'] = "files: " + ",".join(fnames)
         spec_a.info['bads'] = good.info['bads']
@@ -293,10 +298,10 @@ def run_wavelet_spec(layout, sub, good, ep, plot, njobs: int = -1):
     if plot:
         epochs = zip_epochs(ep)
         epoch, t, names = zip(*epochs) #unzips into epoch, t, and name
-        check = plot_chans(layout, sub, conds=names, spec_type='wavelet')
+        check = plot_chans(root, sub, conds=names, spec_type='wavelet')
 
 
-def run_multitaper_spec(layout, sub, good, ep, plot, njobs: int = -1):
+def run_multitaper_spec(root, sub, good, ep, plot, njobs: int = -1):
     '''Creates multitaper spectrogram trf files and plots (optional)
     based on inputted zip object
 
@@ -310,8 +315,10 @@ def run_multitaper_spec(layout, sub, good, ep, plot, njobs: int = -1):
     from ieeg.calc.scaling import rescale
     import numpy as np
     import mne
+    if type(root) is not str:
+        root = root.root
     logging.info(f"{sub}: Running Multitaper")
-    save_dir = os.path.join(layout.root, 'derivatives', 'spec', 'multitaper', sub)
+    save_dir = os.path.join(root, 'derivatives', 'spec', 'multitaper', sub)
     if not os.path.exists(save_dir):
         os.makedirs(save_dir)
     
@@ -339,7 +346,7 @@ def run_multitaper_spec(layout, sub, good, ep, plot, njobs: int = -1):
         spectra = spectra.average(lambda x: np.nanmean(x, axis=0), copy=True)
         rescale(spectra._data, base._data, mode='ratio', axis=-1)
 
-        fnames = [os.path.relpath(f, layout.root) for f in good.filenames]
+        fnames = [os.path.relpath(f, root) for f in good.filenames]
         spectra.info['subject_info']['files'] = tuple(fnames)
         spectra.info['bads'] = good.info['bads']
         filename = os.path.join(save_dir, f'{name}-tfr.h5')
@@ -348,22 +355,24 @@ def run_multitaper_spec(layout, sub, good, ep, plot, njobs: int = -1):
     if plot:
         epochs = zip_epochs(ep)
         epoch, t, names = zip(*epochs) #unzips into epoch, t, and name
-        check = plot_chans(layout, sub, conds=names, spec_type='multitaper')
+        check = plot_chans(root, sub, conds=names, spec_type='multitaper')
 
 
-def run_gamma_perm(layout, sub, good, ep, base_epoch: str = 'start', base_time: tuple = (-0.5, 0), plot: bool = False, njobs: int = -1):
+def run_gamma_perm(root, sub, good, ep, base_epoch: str = 'start', base_time: tuple = (-0.5, 0), plot: bool = False, njobs: int = -1):
     from ieeg.calc import stats, scaling
     import mne
     import numpy as np
     logging.info(f"{sub}: Running Gamma")
+    if type(root) is not str:
+        root = root.root
     epochs = zip_epochs(ep)
     out = extract_gamma(good, epochs, sub)
 
     # base = out[0].copy().crop(-0.5, 0)
     base = out[base_epoch].copy().crop(base_time[0], base_time[1])
     # run time cluster stats
-    save_dir = os.path.join(layout.root, 'derivatives', 'stats', sub)
-    gamma_dir = os.path.join(layout.root, 'derivatives', 'gamma', sub)
+    save_dir = os.path.join(root, 'derivatives', 'stats', sub)
+    gamma_dir = os.path.join(root, 'derivatives', 'gamma', sub)
     if not os.path.exists(save_dir):
         os.makedirs(save_dir)
     if not os.path.exists(gamma_dir):
@@ -442,19 +451,22 @@ def rescale_array(epoch_data, base_data, mode='zscore'):
         raise ValueError(f"Unknown mode {mode}")
 
 
-def run_gamma_perm_parallel(layout, sub, base_epoch: str = 'start', base_time: tuple = (-0.5, 0), plot: bool = False, njobs: int = -1, nperm: int = 1000):
+def run_gamma_perm_parallel(root, sub, base_epoch: str = 'start', base_time: tuple = (-0.5, 0), plot: bool = False, njobs: int = -1, nperm: int = 1000):
     from ieeg.calc import stats, scaling
     import mne
     import numpy as np
     import h5py
     from joblib import Parallel, delayed
 
+    if type(root) is not str:
+        root = root.root
+
     logging.info(f"{sub}: Running Gamma (HDF5 precomputed)")
-    save_dir = os.path.join(layout.root, 'derivatives', 'stats', sub)
+    save_dir = os.path.join(root, 'derivatives', 'stats', sub)
     os.makedirs(save_dir, exist_ok=True)
     h5_save_file = os.path.join(save_dir, f"{sub}_gamma_perm.h5")
 
-    gamma_dir = os.path.join(layout.root, 'derivatives', 'gamma', sub)
+    gamma_dir = os.path.join(root, 'derivatives', 'gamma', sub)
     h5_gamma_file = os.path.join(gamma_dir, f"{sub}_gamma.h5")
 
     # --- Load gamma HDF5
@@ -537,11 +549,14 @@ def run_gamma_perm_parallel(layout, sub, base_epoch: str = 'start', base_time: t
     logging.info(f"{sub}: Gamma permutation results saved to {h5_save_file}")
 
 
-def extract_gamma(layout, good, ep, sub, njobs: int = -1, save_dir=None):
+def extract_gamma(root, good, ep, sub, njobs: int = -1, save_dir=None):
     from ieeg.navigate import trial_ieeg, outliers_to_nan
     from ieeg.timefreq import gamma, utils
     import h5py
     import numpy as np
+
+    if type(root) is not str:
+        root = root.root
     # out = []
     out = {}
     epochs = zip_epochs(ep)
@@ -563,7 +578,7 @@ def extract_gamma(layout, good, ep, sub, njobs: int = -1, save_dir=None):
         out[name] = trials
     logging.info(f"{sub}: Gamma extraction done")
 
-    save_dir = os.path.join(layout.root, 'derivatives', 'gamma', sub)
+    save_dir = os.path.join(root, 'derivatives', 'gamma', sub)
     os.makedirs(save_dir, exist_ok=True)
     h5_file = os.path.join(save_dir, f"{sub}_gamma.h5")
 
@@ -609,7 +624,7 @@ if __name__ == "__main__":
     from itertools import product
     from ieeg.io import get_data
     import config as config
-    layout = get_data("PictureNaming", root=config.LAB_root)
+    # layout = get_data("PictureNaming", root=config.LAB_root)
     sub='D0077'
     ep = ('Stimulus')
     epochs, t, names = zip(*(zip_epochs(ep)))
