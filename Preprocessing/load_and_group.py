@@ -200,7 +200,10 @@ def test_print_files():
 out_path = os.path.join(root, 'derivatives', 'stats', 'group')
 os.makedirs(out_path, exist_ok=True)
 
-subjects =['D0077', 'D0079', 'D0081', 'D0084', 'D0085', 'D0086', 'D0088', 'D0090', 'D0093', 'D0094', 'D0096', 'D0100', 'D0101', 'D0102', 'D0105', 'D0106', 'D0107', 'D0108', 'D0119', 'D0121', 'D0122', 'D0123', 'D0125']
+subjects =['D0077', 'D0079', 'D0081', 'D0084', 'D0085', 'D0086', 'D0088', 'D0090', 
+            'D0093', 'D0094', 'D0096', 'D0100', 'D0101', 'D0102', 'D0105', 'D0106', 
+            'D0107', 'D0108', 'D0119', 'D0121', 'D0122', 'D0123', 'D0125',
+            'D0092', 'D0118', 'D0126', 'D0130', 'D0131', 'D0134', 'D0137', 'D0138', 'D0139']
 conds = ['stim_sound_LS', 'stim_image_LS','stim_text_LS', 'stim_visual_LS',
         'stim_sound_JL', 'stim_image_JL','stim_text_JL', 'stim_visual_JL',
         'resp_sound_LS', 'resp_image_LS','resp_text_LS', 'resp_visual_LS',

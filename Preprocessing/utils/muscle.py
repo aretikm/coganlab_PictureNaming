@@ -69,8 +69,8 @@ all_bad = list(raw.info['bads'])
 # %%
 
 names = []
-for i in range(1, 20):
-    n = 'LTAI' + str(i)
+for i in range(1, 13):
+    n = 'LTPI' + str(i)
     names.append(n)
 
 all_bad.extend(names)
@@ -91,7 +91,7 @@ rands = ['Fp1', 'Fp2', 'F3', 'F4', 'C3', 'C4', 'P3', 'P4', 'F7', 'F8', 'T3', 'T4
 # Remove names from all_bad
 names = []
 for i in (range(1, 18)):
-    n = 'LOHT' + str(i)
+    n = 'LTPI' + str(i)
     names.append(n)
 names_to_remove = names
 
