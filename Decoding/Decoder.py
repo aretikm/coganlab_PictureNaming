@@ -536,7 +536,7 @@ class CrossModalityDecoder(BaseDecoder):
 
         # if number of components is given, use that. If not, use min rank
         if self.n_component is None: # only need to check if it is None
-            rank1 =np.linalg.matrix_rank(X1_pca)
+            rank1 = np.linalg.matrix_rank(X1_pca)
             rank2 = np.linalg.matrix_rank(X2_pca)
             self.n_component = min(rank1, rank2)
         
@@ -545,6 +545,21 @@ class CrossModalityDecoder(BaseDecoder):
         
         # Configure Aligner
         self.cca.n_components = self.n_component
+
+        # average trials per token for CCA (for stability)
+        # TODO: make this optional
+        # X1_pca_3d = rearrange(X1_pca, '(o t) c -> o c t', o=o1, t=t1)
+        # X2_pca_3d = rearrange(X2_pca, '(o t) c -> o c t', o=o2, t=t2)
+        
+        # # should be (tokens, channels/components, time)
+        # # for PN, should be (4, channels/components, time)
+        # X1_pca_3d = self.avg_per_tokens(X1_pca_3d, y1)
+        # X2_pca_3d = self.avg_per_tokens(X2_pca_3d, y2)
+        
+        # # flatten for CCA
+        # X1_pca_2d = rearrange(X1_pca_3d, 'o c t -> (o t) c')
+        # X2_pca_2d = rearrange(X2_pca_3d, 'o c t -> (o t) c')
+
 
         # Fit aligner
         self.cca.fit(X1_pca, X2_pca)
@@ -579,6 +594,23 @@ class CrossModalityDecoder(BaseDecoder):
         X2_aligned = rearrange(X2_aligned, '(o t) c -> o c t', o=o2, t=t2)
 
         return X1_aligned, X2_aligned # these are now Aligned
+
+    def avg_per_tokens(self, X, y):
+        '''Average the datasets per token
+        '''
+        tokens = np.unique(y)
+        X_avg = []
+        for tok in tokens:
+            idx = np.where(y == tok)[0]
+            X_tok = X[idx]
+            avg = X_tok.mean(axis=0)
+            X_avg.append(avg)
+        
+        # creates a new 'trial' axis at position 0
+        # trial axis shoul be length of tokens
+        X_avg = np.stack(X_avg, axis=0)
+        return X_avg
+
 
     def fit_and_transform(self, X1, y1, X2, y2):
         '''Align and transform datasets
@@ -702,17 +734,11 @@ class CrossModalityDecoder(BaseDecoder):
 
         results = [r for r in results if r is not None]
 
-        if self.param_grid is not None:
-            for pred, y_te, acc, metadata, fold_best_params in results:
-                preds.append(pred)
-                y_trues.append(y_te)
-                fold_accs.append(acc)
-                best_params.append(fold_best_params)
-        else:
-            for pred, y_te, acc, metadata in results:
-                preds.append(pred)
-                y_trues.append(y_te)
-                fold_accs.append(acc)
+        for pred, y_te, acc, metadata, fold_best_params in results:
+            preds.append(pred)
+            y_trues.append(y_te)
+            fold_accs.append(acc)
+            best_params.append(fold_best_params)
         
         if not results:
             raise RuntimeError("All CV folds failed.")

@@ -97,7 +97,7 @@ def load_roi_data(
         t_end = 2
         fs = 100
     else:
-        raise ValueError('Check shape of input data. Currently calculating timing from -0.5s to 1.5s data, -1s to 4s data, or -1s to 2s data only.')
+        raise ValueError('Check shape of input data. Currently calculating timing from -0.5s to 1.5s data, -1s to 4s data, -2 to 2s, or -1s to 2s data only.')
     
     start_idx = int(fs * (tmin - t_start))  # Start at tmin seconds
     end_idx = int(fs * (tmax - t_start))    # End at tmax seconds
@@ -133,7 +133,150 @@ def load_roi_data(
     X = rearrange(X, 'c o t -> o c t') # rearrange to trials x channels x time
     y = np.array(y_list)                # shape: total_trials
     logging.info(f"selected data shape: {X.shape}")
+
+    # Drop bad channels
+    X, keep_channels = drop_bad_channels(X, threshold=0.5)
+
+    # Drop bad trials
+    X, keep_trials = drop_bad_trials(X, threshold=0.5)
+    y = y[keep_trials]
+
+    logging.info(f"shape after cleaning: {X.shape}")
+
     return X, y
+
+
+def load_condition_data(
+    root, 
+    roi, 
+    epoch_name,
+    tmin,
+    tmax,
+    use_dir=None
+):
+
+    if use_dir:
+        group_type = use_dir
+    else:
+        group_type = 'group'
+
+    logging.info(f'Using stats directory: {group_type}')
+    with open(os.path.join(root, 'derivatives', 'stats', group_type, 'sig_indices.json'), 'r') as f:
+        sig_idx = json.load(f)
+    z_path = os.path.join(root, 'derivatives', 'stats', group_type, 'zscore')
+    data = LabeledArray.fromfile(z_path)
+    logging.info(f"Data shape: {data.shape}")
+
+    if data.shape[-1] == 150:
+        t_start = -0.5         
+        t_end = 1.5
+        fs = 100
+    elif data.shape[-1] == 301:
+        t_start = -1
+        t_end = 2
+        fs = 100
+    elif data.shape[-1] == 501:
+        t_start = -1
+        t_end = 4
+        fs = 100
+    elif data.shape[-1] == 401:
+        t_start = -2
+        t_end = 2
+        fs = 100
+    else:
+        raise ValueError('Check shape of input data. Currently calculating timing from -0.5s to 1.5s data, -1s to 4s data, -2 to 2s, or -1s to 2s data only.')
+
+    start_idx = int(fs * (tmin - t_start))  # Start at tmin seconds
+    end_idx = int(fs * (tmax - t_start))    # End at tmax seconds
+    data = data[... , start_idx:end_idx]
+
+    chans = [c for c in data.labels[2][list(sig_idx[roi])]] # find the electrodes to use
+    data_split = {'LS': [], 'JL': []}
+
+    for ep in data.labels[0]:
+        # print(ep)
+        if 'visual' in ep:
+            continue
+        if (ep.endswith("LS") or ep.endswith("JL")) and (epoch_name in ep):
+            for stim in data.labels[1]:
+                stim_data = data[ep,stim,chans,:,:]
+
+                # shuffle the trial structure
+                perm = np.random.permutation(stim_data.shape[1])
+                shuffled_data = stim_data[:, perm, :]
+                old_shape = shuffled_data.shape
+                shuffled_data = rearrange(shuffled_data, 'c o t -> o c t')
+                # print(f"{old_shape} -> {shuffled_data.shape}")
+                label = "LS" if ep.endswith("LS") else "JL"
+                data_split[label].append(shuffled_data)
+                # print("label = ", label, ",", len(data_split[label]))
+
+    X_LS = np.concatenate(data_split['LS'], axis=0)
+    X_JL = np.concatenate(data_split["JL"], axis=0)
+
+    X = np.concatenate([X_LS, X_JL], axis=0)
+    y = np.array(["LS"] * len(X_LS) + ["JL"] * len(X_JL))
+    logging.info(f"X shape before cleaning: {X.shape}")
+
+    X, keep_channels = drop_bad_channels(X, threshold=0.5)
+    X, keep_trials = drop_bad_trials(X, threshold=0.5)
+    y = y[keep_trials]
+    logging.info(f"X shape after cleaning: {X.shape}")
+    return X, y
+
+
+def drop_bad_channels(X, threshold=0.5):
+    '''
+        X: np.array of shape (trials, channels, time)
+        threshold: float, fraction of trials allowed to contain NaN
+
+        Returns: 
+            X_clean: cleaned np.array of shape (trials, channels, time)
+            keep_mask: boolean mask of kept channels
+    '''
+    if X.size==0:
+        return X, np.ones(X.shape[1], dtype=bool)
+    
+    n_trials = X.shape[0]
+    bad_trial_mask = np.isnan(X).any(axis=2) # (should output trials x channels)
+    
+    frac_bad_trials = bad_trial_mask.sum(axis=0) / n_trials
+    keep_mask = frac_bad_trials <= threshold
+    n_dropped = np.sum(~keep_mask)
+    logging.info(f"Dropped {n_dropped} channels")
+    
+    X_clean = X[:, keep_mask, :]
+    return X_clean, keep_mask
+
+
+def drop_bad_trials(X, threshold=0.5):
+    """
+    X: np.array of shape (trials, channels, time)
+    threshold: float, fraction of channels allowed to contain NaN
+    
+    Returns:
+        X_clean: cleaned np.array of shape (trials, channels, time)
+        keep_mask: boolean mask of kept trials
+    """
+    if X.size == 0:
+        print("Dropped 0 trials")
+        return X, np.ones(X.shape[0], dtype=bool)
+
+    n_channels = X.shape[1]
+
+    # True if any NaN in that channel for that trial
+    bad_channel_mask = np.isnan(X).any(axis=2)   # (trials, channels)
+
+    # Fraction of bad channels per trial
+    frac_bad_channels = bad_channel_mask.sum(axis=1) / n_channels
+
+    keep_mask = frac_bad_channels <= threshold
+    n_dropped = np.sum(~keep_mask)
+    logging.info(f"Dropped {n_dropped} trials")
+    
+    X_clean = X[keep_mask, :, :]
+    return X_clean, keep_mask
+
 
 
 def sample_fold(
@@ -228,8 +371,10 @@ def get_epochs(option, use_suff):
         "(resp)text2text": ("resp_text", "resp_text"),
     }
     train_epoch, test_epoch = mapping[option]
-    train_epoch += f"_{use_suff}"
-    test_epoch += f"_{use_suff}"
+
+    if use_suff:
+        train_epoch += f"_{use_suff}"
+        test_epoch += f"_{use_suff}"
     logger.info(f"Training on: {train_epoch}, Testing on: {test_epoch}")
     return train_epoch, test_epoch, use_suff
 
@@ -251,11 +396,15 @@ def get_times(decode_type, window):
                 tmin, tmax = -1, 0
             case 'resp':
                 tmin, tmax = -0.5, 0.5
+            case 'condition':
+                tmin, tmax = 0, 1
     elif decode_type == "SW":
         match note:
             case 'whole':
                 tmin, tmax = -1, 2
             case 'resp':
+                tmin, tmax = -1, 2
+            case 'condition':
                 tmin, tmax = -1, 2
 
     else:
