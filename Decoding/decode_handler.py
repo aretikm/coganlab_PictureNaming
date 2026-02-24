@@ -192,7 +192,7 @@ def run_condition_noalign(args):
     from sklearn.preprocessing import StandardScaler
 
     decode_type='SW' if args.window is not None else 'ST'
-    logging.info(f'Decoding: {decode_type}, condition decoding')
+    logging.info(f'Decoding: {decode_type}, condition decoding NO ALIGN')
     train_epoch, test_epoch, suf = get_epochs(args.option, use_suff=None)
     tmin, tmax, note = get_times(decode_type, args.case)
 
@@ -238,7 +238,7 @@ def run_condition_align(args):
     from sklearn.preprocessing import StandardScaler
 
     decode_type='SW' if args.window is not None else 'ST'
-    logging.info(f'Decoding: {decode_type}, condition decoding')
+    logging.info(f'Decoding: {decode_type}, condition decoding ALIGNED')
     train_epoch, test_epoch, suf = get_epochs(args.option, use_suff=None)
     tmin, tmax, note = get_times(decode_type, args.case)
 
