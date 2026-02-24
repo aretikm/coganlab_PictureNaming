@@ -21,6 +21,7 @@ import os
 import json
 import mne
 import matplotlib.pyplot as plt
+from load_and_group import *
 # from matplotlib_venn import venn2
 debug = False
 
@@ -33,8 +34,8 @@ plot_avg_HG_on_brain = False
 
 # for running many conds
 plot_onsets = False
-brains = True 
-traces = False
+brains = False 
+traces = True
 histograms = False
 plot_outliers = False
 remove_a1 = False
@@ -54,17 +55,12 @@ musc_path = os.path.join(root, 'derivatives', 'stats', 'group_WMusc')
 # data_path = os.path.join(clean_path, 'data_orig.pkl')
 # with open(data_path, 'rb') as f:
 #     data_dict = pickle.load(f)
-# data_clean = LabeledArray.from_dict(data_dict)
+# data = LabeledArray.from_dict(data_dict)
 
-with open(os.path.join(clean_path, 'sig_indices.json'), 'r') as f:
-    sig_clean = json.load(f)
+sig = load_sig_idx(clean_path)
 
-data_clean = LabeledArray.fromfile(os.path.join(clean_path, 'mask'))['stim_sound_LS']
-
-with open(os.path.join(musc_path, 'sig_indices.json'), 'r') as f:
-    sig_musc = json.load(f)
-
-data_musc = LabeledArray.fromfile(os.path.join(musc_path, 'mask'))['stim_sound_LS']
+data = load_stats(clean_path, 'mask')
+data = data['stim_sound_LS']
 
 if print_lengths:
     for key in sig.keys():
@@ -79,10 +75,7 @@ if print_lengths:
 ###################################    SETS   #############################################
 ##############################################################################################
 
-sig_clean = get_conjunctions(sig_clean)
-sig_musc = get_conjunctions(sig_musc)
-total_clean = set(range(0, len(data_clean))) # all electrodes. insignificant + significant
-total_musc = set(range(0, len(data_musc)))
+total = set(range(0, len(data))) # all electrodes. insignificant + significant
 
 
 print("conjunctions done")
@@ -93,42 +86,31 @@ print("conjunctions done")
 ###################################    BRAINS   #############################################
 ##############################################################################################
 if brains:
-    old=False
+    old=True
     if old:
-        sig = sig_clean
-        # plot_sigs(root,data_clean, sig, total)
+        # plot_sigs(root,data, sig, total)
 
-        # SM_split_conditions(root, data_clean, sig)
-        # SM_uniq_conditions(root, data_clean, sig)
-        # SM_common_all(root, data_clean, sig)
+        # SM_split_conditions(root, data, sig)
+        # SM_uniq_conditions(root, data, sig)
+        # SM_common_all(root, data, sig)
 
-        stims_split_conditions(root, data_clean, sig)
+        # stims_split_conditions(root, data, sig)
 
-        sensory_split_conditions(root, data_clean, sig)
+        # sensory_split_conditions(root, data, sig)
 
-        motor_split_conditions(root, data_clean, sig)
-        motor_uniq_conditions(root, data_clean, sig)
-        motor_common_all(root, data_clean, sig)
+        # motor_split_conditions(root, data, sig)
+        # motor_uniq_conditions(root, data, sig)
+        # motor_common_all(root, data, sig)
         
-        resp_split_conditions(root, data_clean, sig)
-        resp_common_all(root, data_clean, sig)
+        # resp_split_conditions(root, data, sig)
+        # resp_common_all(root, data, sig)
         
-        trial_split_conditions(root, data_clean, sig)
-        trial_uniq_conditions(root, data_clean, sig)
-        delay_split_conditions(root, data_clean, sig)
-        delay_uniq_conditions(root, data_clean, sig)
-        delay_common_all(root, data_clean, sig)
-        delay_overlaps_modality_brain(root, data_clean, sig)
-    
-    # SM_split_conditions(root, data_musc, sig_musc, directory='WMusc')
-    # SM_uniq_conditions(root, data_musc, sig_musc, directory='WMusc')
-    # # SM_common_all(root, data_musc, sig_musc, directory='WMusc')
-
-    # stims_split_conditions(root, data_musc, sig_musc, directory='WMusc')
-    # sensory_split_conditions(root, data_musc, sig_musc, directory='WMusc')
-    # motor_split_conditions(root, data_musc, sig_musc, directory='WMusc')
-    # motor_uniq_conditions(root, data_musc, sig_musc, directory='WMusc')
-    # motor_common_all(root, data_musc, sig_musc, directory='WMusc')
+        # trial_split_conditions(root, data, sig)
+        # trial_uniq_conditions(root, data, sig)
+        # delay_split_conditions(root, data, sig)
+        # delay_uniq_conditions(root, data, sig)
+        # delay_common_all(root, data, sig)
+        delay_overlaps_modality_brain(root, data, sig)
         
     pass
 
@@ -137,35 +119,37 @@ if brains:
 ###################################    TRACES   #############################################
 ##############################################################################################
 if traces:
-    for cond in list(names):
-        epo[cond] = group.load_stats(layout, 'zscore', cond)
-    old=False
+    # for cond in list(names):
+    #     epo[cond] = group.load_stats(layout, 'zscore', cond)
+    epo = load_stats(clean_path, 'zscore_avg')
+
+    old=True
     if old:
         # sensory electrodes and motor electrodes in stimulus-aligned and motor-aligned
-        plot_sensory_motor(layout, epo, sig)
+        plot_sensory_motor(root, epo, sig)
 
         # sensorimotor electrodes in stimulus-aligned and motor-aligned
-        plot_sensorimotor_sep(layout, epo, sig)
+        plot_sensorimotor_sep(root, epo, sig)
 
         # unique by modality sensorimotor electrodes in stimulus-aligned and motor-aligned
-        plot_sensorimotor_unique(layout, epo, sig)
+        plot_sensorimotor_unique(root, epo, sig)
 
         # common sensorimotor electrodes in stimulus-aligned and motor-aligned
-        plot_sensorimotor_common(layout, epo, sig)
+        plot_sensorimotor_common(root, epo, sig)
 
         # split each modality and plot sensory, SM, and motor
-        plot_by_modality(layout, epo, sig)
+        plot_by_modality(root, epo, sig)
 
         # split each modality and plot sensory, SM unique, SM common, and motor
-        plot_by_modality_2(layout, epo, sig)
+        plot_by_modality_2(root, epo, sig)
 
         # split by LS and JL
-        plot_SM_LS_JL(layout, epo, sig)
-        plot_common_v_uniq(layout, epo, sig)
+        plot_SM_LS_JL(root, epo, sig)
+        plot_common_v_uniq(root, epo, sig)
     
-        delay_overlaps_modality_trace(layout, epo, sig)
-        delay_traces(layout, epo, sig)
-        plot_delay_common_v_uniq(layout, epo, sig)
+        delay_overlaps_modality_trace(root, epo, sig)
+        delay_traces(root, epo, sig)
+        plot_delay_common_v_uniq(root, epo, sig)
 
 ##############################################################################################
 ###########################    AVG HG plotted on brain   #####################################
@@ -181,7 +165,7 @@ if plot_avg_HG_on_brain:
 
 
 if histograms:
-    ch_labels_roi,ch_labels_clean = group.chs2atlas(data_orig.labels[0])
+    ch_labels_roi,ch_labels_clean = group.chs2atlas(data.labels[0])
     for cond in sig.keys():
         roi_counts = group.count_rois(ch_labels_roi, sig[cond])
         group.plot_hist(layout, roi_counts, group.get_color(cond), f"{cond}")

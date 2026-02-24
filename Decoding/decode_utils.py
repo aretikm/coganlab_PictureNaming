@@ -35,7 +35,7 @@ def load_roi_data(
     epoch_name,
     tmin,
     tmax,
-    use_dir=False
+    use_dir=None
 ):
     """Load and preprocess neural data from a specific brain region (ROI).
     
@@ -69,7 +69,7 @@ def load_roi_data(
         If data is not epoched from -0.5 to 1s
     """
     if use_dir:
-        group_type = 'group_long'
+        group_type = use_dir
     else:
         group_type = 'group'
     logging.info(f'Using stats directory: {group_type}')
@@ -91,6 +91,10 @@ def load_roi_data(
     elif data.shape[-1] == 501:
         t_start = -1
         t_end = 4
+        fs = 100
+    elif data.shape[-1] == 401:
+        t_start = -2
+        t_end = 2
         fs = 100
     else:
         raise ValueError('Check shape of input data. Currently calculating timing from -0.5s to 1.5s data, -1s to 4s data, or -1s to 2s data only.')

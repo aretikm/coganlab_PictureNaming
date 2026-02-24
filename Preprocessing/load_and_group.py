@@ -304,11 +304,20 @@ combos=[
     ('resp_sound_LS', (-0.5, 0.5), 'resp_sound_LS'),
     ('resp_image_LS', (-0.5, 0.5), 'resp_image_LS'),
     ('resp_text_LS', (-0.5, 0.5), 'resp_text_LS'),
-    ('resp_visual_LS', (-0.5, 0.5), 'resp_visual_LS')
+    ('resp_visual_LS', (-0.5, 0.5), 'resp_visual_LS'),
+
+    # strictly motor, before response
+    ('resp_sound_LS', (-0.5, 0), 'resp_sound_pre'),
+    ('resp_image_LS', (-0.5, 0), 'resp_image_pre'),
+    ('resp_text_LS', (-0.5, 0), 'resp_text_pre'),
+    ('resp_visual_LS', (-0.5, 0), 'resp_visual_pre')
+
 ]
 
 if __name__ == '__main__':
+    
 	mask = load_stats(out_path, 'mask')
-	get_roi_specific()
+	reload_sig_idx(out_path, mask, combos)
+	# get_roi_specific()
 
 # reload_sig_idx(out_path, mask, combos)

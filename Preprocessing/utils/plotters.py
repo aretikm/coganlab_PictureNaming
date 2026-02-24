@@ -149,6 +149,13 @@ def get_conjunctions(sig):
     sig['delay_SM_common_V'] = sig['visual_delay'] & sig['SM_common_AV'] 
     sig['delay_visual_only_v'] = sig['visual_delay'].difference(sig['delay_SM_visual_V'], sig['delay_SM_common_V'], sig['delay_motor_visual'], sig['delay_sensory_visual'])
     
+    sig['pre_motor_sound'] = sig['resp_sound_pre'] - sig['sensory_sound'] - sig['sensory_text']
+    sig['pre_motor_image'] = sig['resp_image_pre'] - sig['sensory_image'] - sig['stim_text_LS'] - sig['sensory_sound']
+    sig['pre_motor_text'] = sig['resp_text_pre'] - sig['sensory_text'] - sig['sensory_sound']
+
+    sig['pre_motor_all'] = sig['pre_motor_sound'] | sig['pre_motor_image'] | sig['pre_motor_text']
+    sig['pre_motor_common'] = sig['pre_motor_sound'] & sig['pre_motor_image'] & sig['pre_motor_text']
+
     return sig
 
 
@@ -365,7 +372,8 @@ def delay_common_all(layout, data_orig, sig):
 ##################### PLOT TRACES #####################
 def plot_traces(layout, epo_dict, sig_list, cond_suffixes,
                 title_stim='Sensory Electrodes', title_resp='Motor Electrodes',
-                fig_title=None, labels=None, colors=None, ylim=None, plot_resp=True, directory=None, plot_individual=False):
+                fig_title=None, labels=None, colors=None, ylim=None, xlim=None,
+                plot_resp=True, directory=None, plot_individual=False):
     """
     Plot stim and resp aligned traces for a given list of condition suffixes.
     The epo_dict dictionary actually holds the data. The cond_suffixes list takes in the
@@ -440,7 +448,8 @@ def plot_traces(layout, epo_dict, sig_list, cond_suffixes,
                                    color=stim_colors[i], 
                                    fig=fig_stim,
                                    title=title_stim + ' - Stim Aligned', 
-                                   ylim=ylim, plot_individual=plot_individual)
+                                   ylim=ylim, xlim=(-0.5, 1),
+                                   plot_individual=plot_individual)
         
     if fig_title is None:
         fig_title = '_'.join([c.split('_')[0] for c in cond_suffixes])
@@ -455,7 +464,8 @@ def plot_traces(layout, epo_dict, sig_list, cond_suffixes,
                                     color=resp_colors[i],
                                     fig=fig_resp,
                                     title=title_resp + ' - Resp Aligned',
-                                    ylim=ylim, plot_individual=plot_individual)
+                                    ylim=ylim, xlim=(-1,1),
+                                    plot_individual=plot_individual)
         
         group.save_wave(layout, fig_resp, 'resp_' + fig_title, directory=directory)
 
@@ -762,14 +772,14 @@ def delay_overlaps_modality_brain(layout, data_orig, sig):
     fig = group.plot_brain(data_orig, sig['image_delay'], group.get_color('delay', value=val))
     group.plot_brain(data_orig, sig['delay_SM_image'], group.get_color('SM'), fig=fig)
     group.plot_brain(data_orig, sig['delay_motor_image'], group.get_color('motor'), fig=fig)
-    group.plot_brain(data_orig, sig['delay_sensory_image'], group.get_color('stim'), fig=fig)
+    # group.plot_brain(data_orig, sig['delay_sensory_image'], group.get_color('stim'), fig=fig)
     group.save_brain_plots(layout, fig, 'delay_SM_motor_I_1', directory='delay')
 
-    # text
+    text
     fig = group.plot_brain(data_orig, sig['text_delay'], group.get_color('delay', value=val))
     group.plot_brain(data_orig, sig['delay_SM_text'], group.get_color('SM'), fig=fig)
     group.plot_brain(data_orig, sig['delay_motor_text'], group.get_color('motor'), fig=fig)
-    group.plot_brain(data_orig, sig['delay_sensory_text'], group.get_color('stim'), fig=fig)
+    # group.plot_brain(data_orig, sig['delay_sensory_text'], group.get_color('stim'), fig=fig)
     group.save_brain_plots(layout, fig, 'delay_SM_motor_T_1', directory='delay')
 
     # visual

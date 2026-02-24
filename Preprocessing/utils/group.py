@@ -867,9 +867,11 @@ def format_chans(labels, skip=True, split_on=''):
         if skip and '107' in id:
             continue
         sub = 'D' + id[1:].lstrip('0') # fixing formatting in subid
-        chan = replace_value(ch, skip=skip) # Sometimes channels not named correctly
+        chan = replace_value(ch, skip=True) # Sometimes channels not named correctly
         if not skip and '107' in sub:
             sub = sub + 'B'
+        if not skip and '139' in sub:
+            sub = sub + 'A'
         if chan is not None:
             formatted = sub + '-' + chan
             sub_channels[sub].append(formatted)
@@ -880,7 +882,7 @@ def format_chans(labels, skip=True, split_on=''):
     return subs, chan_names
 
 
-def plot_brain(data, idx_set, cond_col, fig=None, label_each=None, axis=0, size=0.25, alpha=0.3):
+def plot_brain(data, idx_set, cond_col, fig=None, label_each=None, axis=0, size=0.25, alpha=0.3, split_on='-'):
     '''Plots electrodes on brains
     Args:
         data (LabeledArray): ALL channels, not just significant ones. This is what idx_set indexes into
@@ -897,17 +899,17 @@ def plot_brain(data, idx_set, cond_col, fig=None, label_each=None, axis=0, size=
     from ieeg.viz.mri import plot_on_average
     idx_list = list(idx_set)
     labels = data.labels[axis][idx_list]
-    subs, chans = format_chans(labels, skip=True, split_on=' ')
+    subs, chans = format_chans(labels, skip=False, split_on=split_on)
 
     logging.info(f"Subs: {subs}\n\nChans: {chans}")
     
     if fig is not None: # can pass in a figure to plot electrodes on top of
-        plot_on_average_AM(subs, picks=chans, fig=fig, hemi='both', color=cond_col, size=size, transparency=alpha, label_every=label_each)
+        plot_on_average_AM(subs, picks=chans, fig=fig, hemi='both', color=cond_col, size=size, transparency=alpha, label_every=label_each, rm_wm=True)
     else:
         try:
-            fig = plot_on_average_AM(subs, picks=chans, hemi='both', color=cond_col, size=size, transparency=alpha, label_every=label_each)
+            fig = plot_on_average_AM(subs, picks=chans, hemi='both', color=cond_col, size=size, transparency=alpha, label_every=label_each, rm_wm=True)
         except TypeError:
-            fig = plot_on_average_AM(subs, picks=chans, hemi='rh', color=cond_col, size=size, transparency=alpha, label_every=label_each)
+            fig = plot_on_average_AM(subs, picks=chans, hemi='rh', color=cond_col, size=size, transparency=alpha, label_every=label_each, rm_wm=True)
     return fig
 
 
@@ -939,7 +941,9 @@ def save_brain_plots(layout, fig, cond, directory=None):
     fig.close()
 
 
-def plot_wave(data_epo, sig_idx, cond, color, line_style=None, fig=None, title=None, ylim=None, plot_individual=False, font_s=10, location='upper right'):
+def plot_wave(data_epo, sig_idx, cond, color, line_style=None, 
+             fig=None, title=None, ylim=None, xlim=None, plot_individual=False, 
+             font_s=10, location='upper right'):
     ''' Function plots the mean waveform (plus SEM shading) for a specific condition using only the significant electrodes
     If plot_individual=True, also plots each channel's trace.
     data_epo is already z-scored (already baseline corrected - subtracting mean of baseline period then dividing by standard deviation of baseline)
@@ -1021,6 +1025,9 @@ def plot_wave(data_epo, sig_idx, cond, color, line_style=None, fig=None, title=N
     if ylim:
         ax.set_ylim(ylim)
         #ax.set_ylim((-0.1, 1.75))
+    
+    if xlim:
+        ax.set_xlim(xlim)
 
     if len(outliers) != 0:
         return fig, outliers
@@ -1348,6 +1355,8 @@ def get_sub_AM(inst: Signal | mne.Info | str) -> str:
         # Special case for 107
         if inst == "107" or inst == "107B" or inst == "D107B":
             return "D107B"
+        if inst == "139" or inst == "139A" or inst == "D139A":
+            return "D139A"
         # Otherwise keep old behavior
         return f"{inst[0]}{int(inst[1:])}"
     
@@ -1357,6 +1366,10 @@ def get_sub_AM(inst: Signal | mne.Info | str) -> str:
     # Special case for 107
     if out_str == "107" or out_str == "107B" or out_str == "D107":
         return "D107B"
+    out_str = inst['subject_info']['his_id'][4:]  # extract patient part
+    # Special case for 107
+    if out_str == "139" or out_str == "139A" or out_str == "D139":
+        return "D139A"
 
     # Old functionality: keep letters + digits
     return out_str[0] + str(int("".join(s for s in out_str if s.isdigit())))
@@ -1492,9 +1505,9 @@ def plot_on_average_AM(sigs: Signal | str | mne.Info | list[Signal | str],
                 this_color += [default_c.pop(0)]
         elif np.isscalar(color) or color is None:
             this_color = color
-        elif len(color) == len(picks):
-            this_color = [color[picks.index(subj + '-' + p)]
-                          for p in these_picks]
+        # elif len(color) == len(picks):
+        #     this_color = [color[picks.index(subj + '-' + p)]
+        #                   for p in these_picks]
         else:
             this_color = color
 
