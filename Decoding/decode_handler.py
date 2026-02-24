@@ -199,7 +199,7 @@ def run_condition(args):
     X1, y1 = load_condition_data(args.root, args.train_roi, train_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir)
     X2, y2 = load_condition_data(args.root, args.test_roi, test_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir)
     pipeline = make_pipeline(
-        StandardScaler(),
+        # StandardScaler(),
         # PCA(n_components=0.8),
         SVC(kernel='linear')
         )
