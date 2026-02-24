@@ -263,17 +263,17 @@ if __name__ == '__main__':
     if args.case == 'grid':
         grid_search(args)
 
-    if args.case == 'condition':
+    elif args.case == 'condition':
         run_condition(args)
 
-    if '2' in args.option:
+    elif args.case == 'cross':
         logging.info('Cross-Modality Decoding Selected')
         if args.align:
             run_cross(args)
         else:
             run_cross_noalign(args)
 
-    else:
+    elif args.case == 'within':
         logging.info('Within-Modality Decoding Selected')
         args.test_roi = None
         run_within(args)
