@@ -185,7 +185,7 @@ def grid_search(args):
         decoder.save_hdf5(save_path)
 
 
-def run_condition(args):
+def run_condition_noalign(args):
     from sklearn.pipeline import make_pipeline
     from sklearn.decomposition import PCA
     from sklearn.svm import SVC
@@ -231,6 +231,48 @@ def run_condition(args):
     decoder.save_hdf5(save_path)
 
 
+def run_condition_align(args):
+    from sklearn.pipeline import make_pipeline
+    from sklearn.decomposition import PCA
+    from sklearn.svm import SVC
+    from sklearn.preprocessing import StandardScaler
+
+    decode_type='SW' if args.window is not None else 'ST'
+    logging.info(f'Decoding: {decode_type}, condition decoding')
+    train_epoch, test_epoch, suf = get_epochs(args.option, use_suff=None)
+    tmin, tmax, note = get_times(decode_type, args.case)
+
+    X1, y1 = load_condition_data(args.root, args.train_roi, train_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir)
+    X2, y2 = load_condition_data(args.root, args.test_roi, test_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir)
+    decoder = CrossModalityDecoder(
+        estimator = build_estimator(),
+        n_repeats = args.n_iterations,
+        window = args.window,
+        step = args.step,
+        n_component = args.n_components,
+        n_splits = args.n_folds,
+        n_jobs = args.n_jobs
+    )
+    decoder.metadata['tmin'], decoder.metadata['tmax'] = tmin, tmax
+
+
+    if args.train_roi == args.test_roi and train_epoch == test_epoch:
+        logging.info('train_roi and test_roi are the same! This will be equivalent to within-modality decoding.')
+        logging.info('Setting X2 to equal X1 to get around data split errors from randomization within modality')
+        X2 = X1.copy()
+        y2 = y1.copy()
+
+    logging.info('Starting Decoding...')
+    acc, mask, p = decoder.run_sig(X1, y1, X2, y2)
+    logging.info(f"Mean decoding accuracy: {acc}\nSignificant? {mask}, p={p}")
+
+    fname = f'(PCA_CCA)(SVM)({decode_type})-{args.option}-(roi){args.train_roi}-{args.test_roi}-{note}.h5'
+
+    logging.info(f"Saving to {fname}")
+    save_path = os.path.join(args.root, 'derivatives', 'decoding', decode_type, fname)
+    os.makedirs(os.path.dirname(save_path), exist_ok=True)
+    decoder.save_hdf5(save_path)
+
 if __name__ == '__main__':
     # run_cross(
     #     root=r'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS',
@@ -264,7 +306,10 @@ if __name__ == '__main__':
         grid_search(args)
 
     elif args.case == 'condition':
-        run_condition(args)
+        if args.align:
+            run_condition_align(args)
+        else:
+            run_condition_noalign(args)
 
     elif args.case == 'cross':
         logging.info('Cross-Modality Decoding Selected')
