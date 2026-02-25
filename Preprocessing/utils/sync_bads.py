@@ -13,7 +13,7 @@ output_root = os.path.join(BIDS_ROOT, "derivatives", "recovered_channels")
 
 
 # subjects = ['D0092', 'D0118', 'D0126', 'D0130', 'D0131', 'D0134', 'D0137', 'D0138', 'D0139']
-subjects=['D0139']
+subjects=['D0135']
 
 
 for sub in subjects:

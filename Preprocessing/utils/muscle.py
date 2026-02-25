@@ -108,3 +108,36 @@ import os
 for i, file in enumerate(fnames):
     fname = os.path.join(layout.root, file)
     update(fname, channels=goods, status='good', verbose=None)
+
+#%%
+########################### FIXING BAD CHANNELS FROM .tsv FILE ###########################
+
+
+# %% Load data to set bad channels
+import os
+import pandas as pd
+import glob
+sub = 'D0139'
+
+deriv='clean'
+raw = raw_from_layout(layout.derivatives[("derivatives/" + deriv)],
+                          subject=sub, desc=deriv,
+                          extension='.edf', preload=False)
+all_bad = list(raw.info['bads'])
+print(all_bad)
+
+
+#%% If pulling bad channels from .tsv file
+
+bad_root = os.path.join(layout.root, "derivatives", "recovered_channels")
+bad_path = os.path.join(bad_root, f"sub-{sub}", "bad_channels.tsv")
+bad_df = pd.read_csv(bad_path, sep="\t")
+all_bad.extend(bad_df["name"].tolist())
+print(all_bad)
+# %%
+# Update bads
+raw.info.update(bads=[b for b in all_bad if b in raw.ch_names])
+
+# update(raw, layout, "muscle")
+update(raw, layout, "noisy")
+# %%
