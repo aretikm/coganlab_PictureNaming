@@ -60,7 +60,7 @@ def run_cross(args):
 
     fname = f'(PCA_CCA)(SVM)({decode_type})-{args.option}-(roi){args.train_roi}-{args.test_roi}-{note}.h5'
     logging.info(f"Saving to {fname}")
-    save_path = os.path.join(args.root, 'derivatives', 'decoding', decode_type, fname)
+    save_path = os.path.join(args.root, 'derivatives', 'decoding', 'Cross_align', decode_type, fname)
     os.makedirs(os.path.dirname(save_path), exist_ok=True)
     decoder.save_hdf5(save_path)
 
@@ -106,7 +106,7 @@ def run_cross_noalign(args):
 
     fname = f'(SVM)({decode_type})-{args.option}-(roi){args.train_roi}-{args.test_roi}-{note}.h5'
     logging.info(f"Saving to {fname}")
-    save_path = os.path.join(args.root, 'derivatives', 'decoding', decode_type, fname)
+    save_path = os.path.join(args.root, 'derivatives', 'decoding', 'Cross_noalign', decode_type, fname)
     os.makedirs(os.path.dirname(save_path), exist_ok=True)
     decoder.save_hdf5(save_path)
 
@@ -136,7 +136,7 @@ def run_within(args):
 
     fname = f'(SVM)({decode_type})-{epoch}-(roi){args.train_roi}-{note}.h5'
     logging.info(f"Saving to {fname}")
-    save_path = os.path.join(args.root, 'derivatives', 'decoding', decode_type, fname)
+    save_path = os.path.join(args.root, 'derivatives', 'decoding', 'within', decode_type, fname)
     os.makedirs(os.path.dirname(save_path), exist_ok=True)
     decoder.save_hdf5(save_path)
 
@@ -226,7 +226,7 @@ def run_condition_noalign(args):
 
     fname = f'(SVM)({decode_type})-{args.option}-(roi){args.train_roi}-{args.test_roi}-{note}.h5'
     logging.info(f"Saving to {fname}")
-    save_path = os.path.join(args.root, 'derivatives', 'decoding', decode_type, fname)
+    save_path = os.path.join(args.root, 'derivatives', 'decoding', 'Condition', 'Cross_noalign', decode_type, fname)
     os.makedirs(os.path.dirname(save_path), exist_ok=True)
     decoder.save_hdf5(save_path)
 
@@ -269,7 +269,7 @@ def run_condition_align(args):
     fname = f'(PCA_CCA)(SVM)({decode_type})-{args.option}-(roi){args.train_roi}-{args.test_roi}-{note}.h5'
 
     logging.info(f"Saving to {fname}")
-    save_path = os.path.join(args.root, 'derivatives', 'decoding', decode_type, fname)
+    save_path = os.path.join(args.root, 'derivatives', 'decoding', 'Condition', 'Cross_align', decode_type, fname)
     os.makedirs(os.path.dirname(save_path), exist_ok=True)
     decoder.save_hdf5(save_path)
 
