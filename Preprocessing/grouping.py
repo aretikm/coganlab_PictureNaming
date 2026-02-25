@@ -22,6 +22,7 @@ import json
 import mne
 import matplotlib.pyplot as plt
 from load_and_group import *
+from group import *
 # from matplotlib_venn import venn2
 debug = False
 
@@ -61,6 +62,7 @@ sig = load_sig_idx(clean_path)
 
 data = load_stats(clean_path, 'mask')
 data = data['stim_sound_LS']
+zscore_avg = load_stats(clean_path, 'zscore_avg')
 
 if print_lengths:
     for key in sig.keys():
@@ -82,13 +84,20 @@ print("conjunctions done")
 # group.make_venns_SM(root, sig_clean, 'clean')
 # group.make_venns_SM(root, sig_musc, 'musc')
 
+########################## TESTING NANLINS BRAIN PLOTTING FUNCTION ##########################
+idx_list = list(sig['SM_common_AIT'])
+labels = data.labels[0][idx_list]
+subs, chans = format_chans(labels, skip=False, split_on='-')
+all_coords = prep_brains(subs, chans)
+plot_brain_nanlin(all_coords, group.get_color('sensorimotor'))
+
 ##############################################################################################
 ###################################    BRAINS   #############################################
 ##############################################################################################
 if brains:
     old=True
     if old:
-        # plot_sigs(root,data, sig, total)
+        plot_sigs(root,data, sig, total)
 
         # SM_split_conditions(root, data, sig)
         # SM_uniq_conditions(root, data, sig)
@@ -110,7 +119,7 @@ if brains:
         # delay_split_conditions(root, data, sig)
         # delay_uniq_conditions(root, data, sig)
         # delay_common_all(root, data, sig)
-        delay_overlaps_modality_brain(root, data, sig)
+        # delay_overlaps_modality_brain(root, data, sig)
         
     pass
 
@@ -121,7 +130,7 @@ if brains:
 if traces:
     # for cond in list(names):
     #     epo[cond] = group.load_stats(layout, 'zscore', cond)
-    epo = load_stats(clean_path, 'zscore_avg')
+    epo = zscore_avg
 
     old=True
     if old:

@@ -913,6 +913,217 @@ def plot_brain(data, idx_set, cond_col, fig=None, label_each=None, axis=0, size=
     return fig
 
 
+def prep_brains(sigs, picks, rm_wm=False, subj_dir=None, title=None):
+    from ieeg.viz.mri import get_sub_dir, plot_subj, subject_to_info, pick_no_wm, gen_labels, _group_channels
+    from ieeg.viz.mri import force2frame
+    import pandas as pd
+    
+    subj_dir = get_sub_dir(subj_dir)
+
+    if isinstance(sigs, Iterable):
+        sigs = {get_sub_AM(v): v for v in sigs}
+    
+    all_channel_name = []
+    for subj, inst in sigs.items():
+        if isinstance(inst, mne.Info):
+            new = inst.copy()
+        elif isinstance(inst, Signal):
+            new = inst.info.copy()
+        elif isinstance(inst, str):
+            new = subject_to_info(subj)
+            new['subject_info'] = dict(his_id=f"sub-{inst}")
+        else:
+            raise TypeError(type(inst))
+        sigs[subj] = new
+        for ch in new.ch_names:
+            all_channel_name.append(f"{subj}-{ch}")
+
+    if picks is None:
+        picks = all_channel_name
+    elif isinstance(picks[0], int):
+        picks = [all_channel_name[p] for p in picks]
+    elif isinstance(picks[0], str):
+        if len(sigs) == 1 and not picks[0].startswith(list(sigs.keys())[0]):
+            picks = [subj + '-' + p for p in picks]
+        picks_in = [p in all_channel_name for p in picks]
+        assert all(picks_in), (f"Channel not found: "
+                               f"{picks[picks_in.index(False)]}")
+    else:
+        raise TypeError(f"picks must be list of str or int, not "
+                        f"{type(picks[0])}")
+
+    all_coords = []
+    for subj, new in sigs.items():
+
+        to_fsaverage = mne.read_talxfm(subj, subj_dir)
+        trans = mne.transforms.Transform(fro='head', to='mri',
+                                            trans=to_fsaverage['trans'])
+        
+        pick_gen = (p.split('-') for p in picks)
+        these_picks = [p[1] for p in pick_gen if p[0] == subj]
+
+        if rm_wm:
+            these_picks = pick_no_wm(these_picks, gen_labels(
+                new, subj, subj_dir, picks=new.ch_names))
+
+        if len(these_picks) == 0:
+            continue
+
+        info = new
+
+        if title is not None:
+            mne.viz.set_3d_title(fig, title, size=40)
+        if these_picks is None:
+            these_picks = info.ch_names
+        if isinstance(these_picks[0], str):
+            these_picks = mne.pick_channels(info.ch_names, these_picks)
+
+        info: mne.Info = mne.pick_info(info, these_picks)
+
+        montage = info.get_montage()
+        force2frame(montage, trans.from_str)
+        montage.apply_trans(trans)
+        pos_m = montage.get_positions()['ch_pos']
+        cord_df = pd.DataFrame(pos_m).T
+        cord_df.columns = ['x', 'y', 'z']
+        cord_df[['x','y','z']] *= 1000
+        # add subject column
+        cord_df['subject'] = subj
+
+        all_coords.append(cord_df)
+
+    return pd.concat(all_coords, ignore_index=True)
+
+
+def plot_brain_nanlin(all_coords, cond_col, fig=None, label_each=None, axis=0, size=0.25, alpha=0.3, split_on='-', cm=1):# Pial version - speak_hga
+    from IPython.display import display
+    from PIL import Image
+    import numpy as np
+    import pyvista as pv
+    import matplotlib.pyplot as plt
+    from mne.viz import Brain
+    from scipy.spatial import cKDTree
+    import matplotlib.colors as mcolors
+
+    from ieeg.viz.mri import get_sub_dir
+    recon_dir = get_sub_dir(None)
+
+    # 创建Brain对象 - pial surface
+    lh_brain = Brain(
+        "fsaverage", subjects_dir=recon_dir, surf="pial",
+        hemi="lh", background="white", show=False,
+        cortex=(0.9, 0.9, 0.9), alpha=0.4, size=(600*cm, 600*cm)
+    )
+    rh_brain = Brain(
+        "fsaverage", subjects_dir=recon_dir, surf="pial",
+        hemi="rh", background="white", show=False,
+        cortex=(0.9, 0.9, 0.9), alpha=0.4, size=(600*cm, 600*cm)
+    )
+
+    cord = all_coords[['x', 'y', 'z']].values
+    # hga_values = speak_hga['peak_HGA'].values
+
+    mask_lh = cord[:, 0] < 0
+    mask_rh = cord[:, 0] > 0
+
+    # # 设置 colormap 和归一化
+    cmap = cond_col
+    # vmin, vmax = 0, np.percentile(hga_values, 95)
+    # norm = mcolors.Normalize(vmin=vmin, vmax=vmax)
+
+    # 点大小映射参数
+    # size_min, size_max = 10, 30
+    size=1
+
+    # def hga_to_size(hga, vmin, vmax, size_min, size_max):
+    #     normalized = np.clip((hga - vmin) / (vmax - vmin), 0, 1)
+    #     return size_min + normalized * (size_max - size_min)
+
+    # 加载 pial 表面数据
+    lh_pial_path = f"{recon_dir}/fsaverage/surf/lh.pial"
+    lh_coords_pial, _ = mne.read_surface(lh_pial_path)
+    lh_tree = cKDTree(lh_coords_pial)
+
+    rh_pial_path = f"{recon_dir}/fsaverage/surf/rh.pial"
+    rh_coords_pial, _ = mne.read_surface(rh_pial_path)
+    rh_tree = cKDTree(rh_coords_pial)
+
+    # def add_electrodes_with_size(brain, coords, hga_vals, cmap, norm, size_min, size_max):
+    #     for i in range(len(coords)):
+    #         pt = coords[i:i+1]
+    #         hga = hga_vals[i]
+    #         color = cmap(norm(hga))[:3]
+    #         size = hga_to_size(hga, vmin, vmax, size_min, size_max)
+            
+    #         cloud = pv.PolyData(pt)
+    #         brain._renderer.plotter.add_mesh(
+    #             cloud,
+    #             render_points_as_spheres=True,
+    #             point_size=size,
+    #             color=color,
+    #             lighting=False,
+    #             smooth_shading=False,
+    #             opacity=1,
+    #         )
+
+    def add_electrodes_without_size(brain, coords, size):
+        for i in range(len(coords)):
+            pt = coords[i:i+1]
+            # hga = hga_vals[i]
+            # color = cmap(norm(hga))[:3]
+            # size = hga_to_size(hga, vmin, vmax, size_min, size_max)
+            
+            cloud = pv.PolyData(pt)
+            brain._renderer.plotter.add_mesh(
+                cloud,
+                render_points_as_spheres=True,
+                point_size=size,
+                color=cond_col,
+                lighting=False,
+                smooth_shading=False,
+                opacity=1,
+            )
+
+    # 处理左半球电极 - 投影到 pial 表面
+    if mask_lh.any():
+        lh_cord = cord[mask_lh]
+        # lh_hga = hga_values[mask_lh]
+        _, lh_indices = lh_tree.query(lh_cord)
+        lh_cord_on_pial = lh_coords_pial[lh_indices]
+        
+        print(f"左半球: {len(lh_cord)} 电极 (pial)")
+        add_electrodes_without_size(lh_brain, lh_cord_on_pial, size)
+
+    # 处理右半球电极 - 投影到 pial 表面
+    if mask_rh.any():
+        rh_cord = cord[mask_rh]
+        # rh_hga = hga_values[mask_rh]
+        _, rh_indices = rh_tree.query(rh_cord)
+        rh_cord_on_pial = rh_coords_pial[rh_indices]
+        
+        print(f"右半球: {len(rh_cord)} 电极 (pial)")
+        add_electrodes_without_size(rh_brain, rh_cord_on_pial, size)
+
+    for brain in (lh_brain, rh_brain):
+        brain.show_view(view="lateral", distance=400)
+        brain._renderer.plotter.window_size = [1400, 1400]
+
+    # 绘图
+    fig, axes = plt.subplots(1, 2, figsize=(16*cm, 8*cm))
+    axes[0].imshow(lh_brain.screenshot(mode="rgb"))
+    axes[0].axis("off")
+
+    axes[1].imshow(rh_brain.screenshot(mode="rgb"))
+    axes[1].axis("off")
+
+    lh_brain.close()
+    rh_brain.close()
+
+    # plt.savefig('../figs/papers/fig1/fig1_HGA_productiononly_production.png', dpi=300, bbox_inches='tight')
+    plt.tight_layout()
+    plt.show()
+
+
 def save_brain_plots(layout, fig, cond, directory=None):
     ''' Save 3 views of brain plot
     '''
