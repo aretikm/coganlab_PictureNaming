@@ -40,7 +40,7 @@ import numpy as np
 
 def reload_data(root, subjects, conds, out_path, time):
     print(f"Re loading zscore and mask data to {out_path}")
-    zscore = load_arr_h5(root, subjects, conds, 'zscore', timing=time, n_jobs=-1, avg=False)
+    zscore = load_arr_h5(root, subjects, conds, 'zscore', timing=time, n_jobs=1, avg=False)
     out_f = os.path.join(out_path, 'zscore')
     zscore.tofile(out_f)
     print(f"Conditions Loaded: {zscore.labels[0]}\nData Shape: {zscore.shape}\nTime Range: {zscore.labels[-1][0]} to {zscore.labels[-1][-1]} s")
@@ -269,9 +269,9 @@ def plot_mask(root, subjects):
 out_path = os.path.join(root, 'derivatives', 'stats', 'group')
 os.makedirs(out_path, exist_ok=True)
 
-subjects =['D0077', 'D0079', 'D0081', 'D0084', 'D0085', 'D0086', 'D0088', 'D0090', 
-            'D0093', 'D0094', 'D0096', 'D0100', 'D0101', 'D0102', 'D0105', 'D0106', 
-            'D0107', 'D0108', 'D0119', 'D0121', 'D0122', 'D0123', 'D0125',
+subjects =[#'D0077', 'D0079', 'D0081', 'D0084', 'D0085', 'D0086', 'D0088', 'D0090', 
+            #'D0093', 'D0094', 'D0096', 'D0100', 'D0101', 'D0102', 'D0105', 'D0106', 
+            #'D0107', 'D0108', 'D0119', 'D0121', 'D0122', 'D0123', 'D0125',
             'D0092', 'D0118', 'D0126', 'D0130', 'D0131', 'D0134', 'D0137', 'D0138', 'D0139']
 conds = ['stim_sound_LS', 'stim_image_LS','stim_text_LS', 'stim_visual_LS',
         'stim_sound_JL', 'stim_image_JL','stim_text_JL', 'stim_visual_JL',
@@ -316,9 +316,9 @@ combos=[
 
 
 if __name__ == '__main__':
-    
-	mask = load_stats(out_path, 'mask')
-	reload_sig_idx(out_path, mask, combos)
-	# get_roi_specific()
+    reload_data(root, subjects, conds, out_path, time=(-2,2))
+    mask = load_stats(out_path, 'mask')
+    reload_sig_idx(out_path, mask, combos)
+    # get_roi_specific()
 
 # reload_sig_idx(out_path, mask, combos)
