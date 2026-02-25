@@ -388,7 +388,7 @@ def get_times(decode_type, window):
                 tmin, tmax = 0, 0.5
             case 'late':
                 tmin, tmax = 0.5, 1
-            case 'whole':
+            case 'within':
                 tmin, tmax = 0, 1
             case 'grid':
                 tmin, tmax = 0, 1
@@ -400,7 +400,7 @@ def get_times(decode_type, window):
                 tmin, tmax = 0, 1
     elif decode_type == "SW":
         match note:
-            case 'whole':
+            case 'within':
                 tmin, tmax = -1, 2
             case 'resp':
                 tmin, tmax = -1, 2
