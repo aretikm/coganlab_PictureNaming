@@ -24,7 +24,7 @@ except:
     import utils.config as config
     
 
-def replace_value(x, skip=True):
+def replace_value(id, x, skip=True):
     ''' Replaces channel names
     
     At times, the channels aren't labeled the same way in the
@@ -32,13 +32,34 @@ def replace_value(x, skip=True):
     replaces the name with the one used in electrode localization
     folders so that they can be plotted.
     '''
-    if x[0:4] == 'LPUL':
-        logging.info(f"reformatting {x} to LPULV")
-        num = x[4:]
-        return ('LPULV' + str(num))
-    if skip and x[0:3] == 'RAI':
+    # if x[0:4] == 'LPUL':
+    #     logging.info(f"reformatting {x} to LPULV")
+    #     num = x[4:]
+    #     return ('LPULV' + str(num))
+    if skip and x[0:3] == 'RAI' and '85' in id:
         logging.info(f"removing {x}")
         return None
+    if skip and x[0:3] == 'RHT' and '130' in id:
+        logging.info(f"removing {x}")
+        return None
+    # if skip and x == 'LLeSL11':
+    #     logging.info(f"removing {x}")
+    #     return None
+    if skip and x == 'LHT11' and '137' in id:
+        logging.info(f"removing {x}")
+        return None
+    # if skip and x == 'LTPI10':
+    #     logging.info(f"removing {x}")
+    #     return None
+    if skip and x == 'LTO9' and '139' in id:
+        logging.info(f"removing {x}")
+        return None
+    if skip and x == 'LTO10' and '139' in id:
+        logging.info(f"removing {x}")
+        return None
+    # if skip and x[0:3] == 'LIA':
+    #     logging.info(f"removing {x}")
+    #     return None
     return x
 
 
@@ -847,7 +868,7 @@ def plot_onsets(layout, data_inp, cond):
     fig.savefig(file_dir)
 
 
-def format_chans(labels, skip=True, split_on=''):
+def format_chans(labels, skip1=False, skip2=True, split_on=''):
     '''Format for plot_on_average is a list of subs
     and a list of lists of channel names. This function:
      - takes a list of strings (labels) of the significant electrodes 
@@ -864,13 +885,13 @@ def format_chans(labels, skip=True, split_on=''):
 
     for lab in labels:
         id, ch = lab.split(split_on)
-        if skip and '107' in id:
+        if skip1 and '107' in id:
             continue
         sub = 'D' + id[1:].lstrip('0') # fixing formatting in subid
-        chan = replace_value(ch, skip=True) # Sometimes channels not named correctly
-        if not skip and '107' in sub:
+        chan = replace_value(id, ch, skip=skip2) # Sometimes channels not named correctly
+        if not skip1 and '107' in sub:
             sub = sub + 'B'
-        if not skip and '139' in sub:
+        if not skip1 and '139' in sub:
             sub = sub + 'A'
         if chan is not None:
             formatted = sub + '-' + chan
@@ -899,7 +920,7 @@ def plot_brain(data, idx_set, cond_col, fig=None, label_each=None, axis=0, size=
     from ieeg.viz.mri import plot_on_average
     idx_list = list(idx_set)
     labels = data.labels[axis][idx_list]
-    subs, chans = format_chans(labels, skip=False, split_on=split_on)
+    subs, chans = format_chans(labels, skip2=True, split_on=split_on)
 
     logging.info(f"Subs: {subs}\n\nChans: {chans}")
     
@@ -1302,7 +1323,7 @@ def chs2atlas(chans_all, atlas='.BN_atlas', path_dir=None, spl='-'):
     from ieeg.viz.mri import subject_to_info, gen_labels
     import os
 
-    subjs_s, chans = format_chans(chans_all, skip=False, split_on=spl)
+    subjs_s, chans = format_chans(chans_all, skip2=False, split_on=spl)
     print(subjs_s, chans)
     ch_labels = dict()
     for sub in subjs_s:
@@ -1739,7 +1760,7 @@ def plot_on_average_AM(sigs: Signal | str | mne.Info | list[Signal | str],
 
 def remove_A1(data_inp, ch_labels_roi, sig):
     # get the indices of stg electrodes
-    subjs_s, chans = format_chans(data_inp.labels[0], skip=False)
+    subjs_s, chans = format_chans(data_inp.labels[0], skip2=False)
     a1 = []
     # get all STG electrodes
     for i, ch in enumerate(chans):

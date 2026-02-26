@@ -77,7 +77,16 @@ if print_lengths:
 ###################################    SETS   #############################################
 ##############################################################################################
 
-total = set(range(0, len(data))) # all electrodes. insignificant + significant
+# total = set(range(0, len(data))) # all electrodes. insignificant + significant
+
+# sound_SM = sig['sound_SM_AV']
+# vis_SM = sig['visual_SM_AV']
+# common_SM = sig['SM_common_AV']
+# fig = group.plot_brain(data, sound_SM, group.get_color('sound'))
+# group.plot_brain(data, vis_SM, group.get_color('visual'), fig=fig)
+# group.plot_brain(data, common_SM, group.get_color('sensorimotor'), fig=fig)
+
+# fig = group.plot_brain(data, sig['all_elecs'], group.get_color('both'))
 
 
 print("conjunctions done")
@@ -85,11 +94,11 @@ print("conjunctions done")
 # group.make_venns_SM(root, sig_musc, 'musc')
 
 ########################## TESTING NANLINS BRAIN PLOTTING FUNCTION ##########################
-idx_list = list(sig['SM_common_AIT'])
-labels = data.labels[0][idx_list]
-subs, chans = format_chans(labels, skip=False, split_on='-')
-all_coords = prep_brains(subs, chans)
-plot_brain_nanlin(all_coords, group.get_color('sensorimotor'))
+# idx_list = list(sig['SM_common_AIT'])
+# labels = data.labels[0][idx_list]
+# subs, chans = format_chans(labels, skip=False, split_on='-')
+# all_coords = prep_brains(subs, chans)
+# plot_brain_nanlin(all_coords, group.get_color('sensorimotor'))
 
 ##############################################################################################
 ###################################    BRAINS   #############################################

@@ -1153,7 +1153,7 @@ def load_decoder(filename):
 
 
 # Load all ST files into a dataframe
-def load_hdf5_decoder(path):
+def load_hdf5_cross_ST(path):
     """
     Load accuracy, mask, and metadata from a decoder HDF5 file.
     Returns a dictionary suitable for a pandas row.
@@ -1204,29 +1204,7 @@ def load_hdf5_decoder(path):
 
     return out
 
-
-def load_all_ST(root, sub_d):
-    """
-    Walk the ST folder and return a pandas DataFrame.
-    """
-    import pandas as pd
-    target = os.path.join(root, "derivatives", "decoding", sub_d, "ST")
-    rows = []
-    count = 0
-    for dirpath, _, filenames in os.walk(target):
-        for fname in filenames:
-            if fname.endswith(".h5"):
-                full = os.path.join(dirpath, fname)
-                count += 1
-                try:
-                    row = load_hdf5_decoder(full)
-                    rows.append(row)
-                except Exception as e:
-                    print(f"Failed to load {fname}: {e}")
-    return pd.DataFrame(rows)
-
-
-def load_hdf5_sliding_window(path):
+def load_hdf5_cross_SW(path):
     """
     Load sliding window decoder HDF5 file.
     Returns a dict with arrays for accuracy and significance.
@@ -1271,6 +1249,128 @@ def load_hdf5_sliding_window(path):
                 out[f"{k}"] = v
 
     return out
+
+def load_hdf5_within_SW(path):
+    """
+    Load sliding window decoder HDF5 file.
+    Returns a dict with arrays for accuracy and significance.
+    """
+    import h5py
+    out = {
+        "epoch": None,
+        "train_ep": None,
+        "test_ep": None,
+        "train_ch": None,
+        "test_ch": None,
+        "accuracy": None,
+        "significant": None,
+    }
+    
+    out['decode_type'] = os.path.basename(path).split('-')[0]
+    out['epoch'] = os.path.basename(path).split('-')[1]
+    out['ch'] = os.path.basename(path).split('-')[2].split(')')[1]
+    out['note'] = os.path.basename(path).split('-')[-1].split('.')[0]
+
+    with h5py.File(path, 'r') as f:
+        out['accuracy'] = f['accs_real'][()]          # array shape: (time,)
+        out['significant'] = f['mask'][()]         # array shape: (time,)
+        if "metadata" in f:
+            meta = {}
+            for key, val in f["metadata"].attrs.items():
+                meta[key] = val
+            for key in f["metadata"].keys():
+                try:
+                    meta[key] = f["metadata"][key][()]
+                except Exception:
+                    pass
+            # flatten into row
+            for k, v in meta.items():
+                if 'filename' in k:
+                    continue
+                out[f"{k}"] = v
+
+    return out
+
+
+def load_hdf5_within_ST(path):
+    """
+    Load accuracy, mask, and metadata from a decoder HDF5 file.
+    Returns a dictionary suitable for a pandas row.
+    """
+    import h5py
+    out = {
+        "accuracy": None,
+        "significant": None,
+        "epoch": None,
+        "train_ep": None,
+        "test_ep": None,
+        "train_ch": None,
+        "test_ch": None
+    }
+    print()
+    out['decode_type'] = os.path.basename(path).split('-')[0]
+    out['epoch'] = os.path.basename(path).split('-')[1]
+    out['ch'] = os.path.basename(path).split('-')[2].split(')')[1]
+    out['window'] = os.path.basename(path).split('-')[-1].split('.')[0] # window used - whole, early late
+    # print(f"Epoch: {epoch} | train_ep: {train_ep} | test_ep: {test_ep} | train_ch: {train_ch} | test_ch: {test_ch} | window: {window}")
+
+    with h5py.File(path, "r") as f:
+        # ---- 1. Load accuracy ----
+        out["accuracy"] = float(f["accs_real"][()])
+
+        # ---- 2. Load significance mask ----
+        out["significant"] = f.attrs["mask"]
+        # ---- 3. Load metadata ----
+        if "metadata" in f:
+            meta = {}
+            for key, val in f["metadata"].attrs.items():
+                meta[key] = val
+            for key in f["metadata"].keys():
+                try:
+                    meta[key] = f["metadata"][key][()]
+                except Exception:
+                    pass
+            # flatten into row
+            for k, v in meta.items():
+                if 'filename' in k:
+                    continue
+                out[f"{k}"] = v
+
+    return out
+
+
+def load_decoding_results(root, sub_d, decode_type, case):
+    """
+    Walk the ST folder and return a pandas DataFrame.
+    """
+
+    if case == 'within':
+        if decode_type == 'ST':
+            func = load_hdf5_within_ST
+        elif decode_type == 'SW':
+            func = load_hdf5_within_SW
+    if case == 'cross':
+        if decode_type == 'ST':
+            func = load_hdf5_cross_ST
+        elif decode_type == 'SW':
+            func = load_hdf5_cross_SW
+    elif case == 'between':
+        func = load_hdf5_decoder
+    import pandas as pd
+    target = os.path.join(root, "derivatives", "decoding", sub_d, "ST")
+    rows = []
+    count = 0
+    for dirpath, _, filenames in os.walk(target):
+        for fname in filenames:
+            if fname.endswith(".h5"):
+                full = os.path.join(dirpath, fname)
+                count += 1
+                try:
+                    row = func(full)
+                    rows.append(row)
+                except Exception as e:
+                    print(f"Failed to load {fname}: {e}")
+    return pd.DataFrame(rows)
 
 
 def load_all_SW(root, sub_d):

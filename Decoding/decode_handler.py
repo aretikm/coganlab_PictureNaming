@@ -320,6 +320,5 @@ if __name__ == '__main__':
 
     elif args.case == 'within':
         logging.info('Within-Modality Decoding Selected')
-        args.option = 'stim_sound_LS'
         args.test_roi = None
         run_within(args)
