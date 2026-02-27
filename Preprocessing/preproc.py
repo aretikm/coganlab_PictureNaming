@@ -87,11 +87,11 @@ def get_epoch_config(epoch_mode):
         return ("StartCue", "Response") #, "GoCue")
 
 
-TASKS_NEED_DATA = {'line', 'wavelet', 'multitaper', 'gamma', 'extract_gamma'}
+TASKS_NEED_DATA = {'wavelet', 'multitaper', 'gamma', 'extract_gamma'}
 TASKS_NEED_LAYOUT = {'line'}
 
 TASK_DISPATCH = {
-    'line': lambda layout, sub, args, epochs: ph.line_filter_wrapper(layout, sub, good=args.good, deriv_folder='clean'),
+    'line': lambda layout, sub, args, epochs: ph.line_filter_wrapper(layout, sub, good=None),
     'wavelet': lambda layout, sub, args, epochs: ph.run_wavelet_spec(layout, sub, good=args.good, ep=epochs, plot=args.plot),
     'extract_gamma': lambda layout, sub, args, epochs: ph.extract_gamma(layout, good=args.good, ep=epochs, sub=sub, njobs=args.njobs),
     'multitaper': lambda layout, sub, args, epochs: ph.run_multitaper_spec(layout, sub, good=args.good, ep=epochs, plot=args.plot),
@@ -111,8 +111,12 @@ def run_preprocessing(args):
         logging.warning(f"{sub} is in BAD_PATIENTS. Skipping.")
         return
 
-    if (any(task in TASKS_NEED_LAYOUT for task in task_list) or 
-        any(task in TASKS_NEED_DATA for task in task_list)):
+    if any(task in TASKS_NEED_LAYOUT for task in task_list):
+        from bids import BIDSLayout  # pybids
+        PN_path = os.path.join(config.LAB_root, 'BIDS-1.3_PictureNaming', 'BIDS')
+        layout = BIDSLayout(PN_path, derivatives=False)
+        print(layout)
+    elif any(task in TASKS_NEED_DATA for task in task_list):
         layout = get_data("PictureNaming", root=config.LAB_root)
         logging.info(layout)
     else:

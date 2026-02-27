@@ -390,6 +390,8 @@ def get_times(decode_type, window):
                 tmin, tmax = 0.5, 1
             case 'within':
                 tmin, tmax = 0, 1
+            case 'cross':
+                tmin, tmax = 0, 1
             case 'grid':
                 tmin, tmax = 0, 1
             case 'pre_resp':
@@ -405,6 +407,8 @@ def get_times(decode_type, window):
             case 'resp':
                 tmin, tmax = -1, 2
             case 'condition':
+                tmin, tmax = -1, 2
+            case 'cross':
                 tmin, tmax = -1, 2
 
     else:
