@@ -60,13 +60,14 @@ def load_stats(out_path, data_type):
     return data
 
 
-def reload_sig_idx(out_path, mask, combos):
+def reload_sig_idx(out_path, mask, combos, rm_wm=True):
     out_f = os.path.join(out_path, 'sig_indices.json')
     sig_idx = get_sig_dict(mask, combos)
 
     sig_all = get_conjunctions(sig_idx)
-
     save_sig(sig_all, out_f)
+
+    sig_all = remove_wm(mask, sig_idx)
     print('Done')
 
 
@@ -195,75 +196,7 @@ def test_print_files():
         print(f"Events in {name}: {events_perm}, {len(events_perm)} total, Unique of each trial type: {np.unique(events_perm, return_counts=True)}")
         event_ids_perm = f[f"{name}/event_ids"][:]
         event_labels_perm = f[f"{name}/event_labels"][:]
-
-
-def plot_mask(root, subjects):
-    from matplotlib import pyplot as plt
-    import numpy as np
-    import h5py
-    for sub in subjects:
-        stat_root = os.path.join(root, 'derivatives', 'stats', sub)
-        h5_file = os.path.join(stat_root, f'{sub}_gamma_perm.h5')
-        with h5py.File(h5_file, "r") as f:
-            for cond in f.keys():
-                print("Condition:", cond)
-
-                mask = f[cond]['mask'][:]
-                times = f[cond]['times'][:]
-                ch_names = f[cond]['ch_names'][:]
-                if ch_names.dtype.kind == 'S':
-                    ch_names = np.array([c.decode('utf-8') for c in ch_names])
-
-
-
-                # Find indices for time window [-1, 1]
-                if 'resp' in cond or 'go' in cond:
-                    start_idx = np.searchsorted(times, -1)
-                    end_idx = np.searchsorted(times, 2)
-                else:
-                    start_idx = np.searchsorted(times, -0.5)
-                    end_idx = np.searchsorted(times, 2)
-
-                # Slice mask and times
-                mask_window = mask[:, start_idx:end_idx]
-                times_window = times[start_idx:end_idx]
-
-                # --- sort channels by first activation time ---
-                first_onsets = []
-
-                for row in mask_window:
-                    active_idx = np.where(row > 0)[0]
-                    if len(active_idx) > 0:
-                        first_onsets.append(active_idx[0])
-                    else:
-                        first_onsets.append(np.inf)  # no activation → push to bottom
-
-                first_onsets = np.array(first_onsets)
-                sort_order = np.argsort(first_onsets)
-
-                mask_window = mask_window[sort_order, :]
-                ch_names = ch_names[sort_order]
-
-                fig, ax = plt.subplots()
-                ax.imshow(mask_window, cmap='Reds', aspect='auto')
-
-                # Y axis (channels)
-                ax.set_yticks(range(len(ch_names)))
-                ax.set_yticklabels(ch_names)
-
-                # X axis (times)
-                ax.set_xticks(range(0, len(times_window), 20))  # adjust spacing if needed
-                ax.set_xticklabels(np.round(times_window[::20], 2))
-
-                # Zero line
-                if -1 <= 0 <= 1:
-                    zero_idx = np.searchsorted(times_window, 0)
-                    ax.axvline(x=zero_idx, color='black', linestyle='--', linewidth=1)
-
-                plt.title(cond)
-                fig.savefig(os.path.join(stat_root, f'{sub}_{cond}_mask.png'))
-                plt.close(fig)
-    
+ 
 
 
 out_path = os.path.join(root, 'derivatives', 'stats', 'group')
@@ -316,7 +249,7 @@ combos=[
 
 
 if __name__ == '__main__':
-    reload_data(root, subjects, conds, out_path, time=(-2,2))
+    # reload_data(root, subjects, conds, out_path, time=(-2,2))
     mask = load_stats(out_path, 'mask')
     reload_sig_idx(out_path, mask, combos)
     # get_roi_specific()
