@@ -1187,6 +1187,8 @@ def load_hdf5_cross_ST(path):
     with h5py.File(path, "r") as f:
         # ---- 1. Load accuracy ----
         out["accuracy"] = float(f["accs_real"][()])
+        out['accs_iterations'] = f["accs_iterations_real"][()]
+        out['accs_iterations_baseline'] = f["accs_iterations_baseline"][()]
 
         # ---- 2. Load significance mask ----
         out["significant"] = f.attrs["mask"]
@@ -1237,6 +1239,8 @@ def load_hdf5_cross_SW(path):
     with h5py.File(path, 'r') as f:
         out['accuracy'] = f['accs_real'][()]          # array shape: (time,)
         out['significant'] = f['mask'][()]         # array shape: (time,)
+        out['accs_iterations'] = f["accs_iterations_real"][()]
+        out['accs_iterations_baseline'] = f["accs_iterations_baseline"][()]
         if "metadata" in f:
             meta = {}
             for key, val in f["metadata"].attrs.items():
@@ -1278,6 +1282,8 @@ def load_hdf5_within_SW(path):
     with h5py.File(path, 'r') as f:
         out['accuracy'] = f['accs_real'][()]          # array shape: (time,)
         out['significant'] = f['mask'][()]         # array shape: (time,)
+        out['accs_iterations'] = f["accs_iterations_real"][()]
+        out['accs_iterations_baseline'] = f["accs_iterations_baseline"][()]
         if "metadata" in f:
             meta = {}
             for key, val in f["metadata"].attrs.items():
@@ -1321,6 +1327,8 @@ def load_hdf5_within_ST(path):
     with h5py.File(path, "r") as f:
         # ---- 1. Load accuracy ----
         out["accuracy"] = float(f["accs_real"][()])
+        out['accs_iterations'] = f["accs_iterations_real"][()]
+        out['accs_iterations_baseline'] = f["accs_iterations_baseline"][()]
 
         # ---- 2. Load significance mask ----
         out["significant"] = f.attrs["mask"]
@@ -1361,7 +1369,7 @@ def load_decoding_results(root, sub_d, decode_type, case):
     elif case == 'between':
         func = load_hdf5_decoder
     import pandas as pd
-    target = os.path.join(root, "derivatives", "decoding", sub_d, "ST")
+    target = os.path.join(root, "derivatives", "decoding", sub_d, decode_type)
     rows = []
     count = 0
     for dirpath, _, filenames in os.walk(target):
