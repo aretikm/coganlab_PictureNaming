@@ -579,10 +579,9 @@ def delay_common_all(layout, data_orig, sig):
     save_brain_plots(layout, fig, 'delay_uniqs_AV_Common')
 
 
-
 def plot_wave(data_epo, sig_idx, cond, color, line_style=None, 
              fig=None, title=None, ylim=None, xlim=None, plot_individual=False, 
-             font_s=10, location='upper right'):
+             font_s=10, location='upper right', mask=None):
     ''' Function plots the mean waveform (plus SEM shading) for a specific condition using only the significant electrodes
     If plot_individual=True, also plots each channel's trace.
     data_epo is already z-scored (already baseline corrected - subtracting mean of baseline period then dividing by standard deviation of baseline)
@@ -619,9 +618,19 @@ def plot_wave(data_epo, sig_idx, cond, color, line_style=None,
         sig_idx = list(sig_idx)
         cmap = plt.get_cmap('tab20', len(sig_idx))
         for idx, i in enumerate(sig_idx):
+            bar_height = 0.02
+            y_start = 0.99
+            gap=0.005
+
+            y_start = i*(bar_height + gap)
+            y_end = y_start + bar_height
+
             trace = data[i]
             # Only label if above threshold (if threshold is set)
             label_threshold=2.5
+            if mask is not None:
+                sig = mask[i].__array__()
+                ax.fill_between(times, y_start, y_end, where=sig, color=cmap(idx), alpha=0.3)
             if label_threshold is not None and np.nanmax(trace) > label_threshold:
                 outliers.append(i)
                 label = f"{chans[i]}"

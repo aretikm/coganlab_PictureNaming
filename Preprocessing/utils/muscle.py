@@ -35,7 +35,7 @@ for sub in subs:
 
 # %%
 
-sub = 'D0138'
+sub = 'D0130'
 deriv='clean'
 ## LOAD DATA AND DO CHANNEL OUTLIER REMOVAL
 # good = ph.load_data_wrapper(layout, sub, 'clean', 0, 1)

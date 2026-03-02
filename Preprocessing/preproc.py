@@ -77,7 +77,8 @@ def get_epoch_config(epoch_mode):
         epochs = tuple(
             ["StartCue", "Response", "GoCue"] +
             list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'Stimulus/visual'], ['ListenSpeak', 'JustListen']))) + 
-            list(map("/".join, product(['Response/image', 'Response/text', 'Response/sound', 'Response/visual'], ['ListenSpeak'])))
+            list(map("/".join, product(['Response/image', 'Response/text', 'Response/sound', 'Response/visual'], ['ListenSpeak']))) +
+            list(map("/".join, product(['GoCue/image', 'GoCue/text', 'GoCue/sound', 'GoCue/visual'], ['ListenSpeak'])))
         )
         return epochs
     elif epoch_mode == 5: #just response, sound, and vis- for  muscle chan

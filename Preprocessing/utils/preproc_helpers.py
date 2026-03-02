@@ -179,6 +179,16 @@ def zip_epochs(epochs):
             out_epochs.append(epoch)
             t_s.append((-2, 2))
             names.append(cond)
+        elif "GoCue" in epoch:
+            n = epoch.split('/')[1]
+            cond = f"resp_{n}"
+            if 'JustListen' in epoch:
+                cond += '_JL'
+            elif 'ListenSpeak' in epoch:
+                cond += '_LS'
+            out_epochs.append(epoch)
+            t_s.append((-2, 2))
+            names.append(cond)
     print(f"Epochs: {out_epochs}, Times: {t_s}, Conds: {names}")
     return zip(out_epochs, t_s, names)
 

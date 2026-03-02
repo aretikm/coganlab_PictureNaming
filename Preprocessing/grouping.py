@@ -68,6 +68,24 @@ if print_lengths:
     for key in sig.keys():
         print(f"# {key}: {len(sig[key])}")
 
+# from plotters import plot_brain
+# fig = plot_brain(data, sig['stim_sound_LS'], group.get_color('stim'))
+# plot_brain(data, sig['stim_sound_JL'], group.get_color('sound'), fig=fig)
+
+from utils.plotters import plot_wave
+mask = load_stats(clean_path, 'mask')
+import matplotlib.pyplot as plt
+idxs = []
+for l in sig['stim_sound_JL']:
+    lab = mask.labels[1][l]
+    if '130' in lab and 'LOMI' in lab:
+        idxs.append(l)
+
+plot_wave(zscore_avg['stim_sound_JL'], idxs, 'stim_sound_JL', group.get_color('sound'), mask=mask['stim_sound_JL'], plot_individual=True)
+
+
+
+
 
 ## MANUAL MUSCLE CHAN REJECTION
 #sig = group.manual_muscle_chan_removal(data_orig, sig, mode='some')
