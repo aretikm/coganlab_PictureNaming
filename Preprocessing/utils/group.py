@@ -813,7 +813,7 @@ def remove_A1(data_inp, ch_labels_roi, sig):
     return sig_no_a1        
 
 
-def get_conjunctions(sig):
+def get_conjunctions_old(sig):
     '''This function does conjunctions to keep this more organized and returns sig
 
     '''
@@ -963,7 +963,44 @@ def get_conjunctions(sig):
     sig['pre_motor_common'] = sig['pre_motor_sound'] & sig['pre_motor_image'] & sig['pre_motor_text']
 
     return sig
+
+
+def get_conjunctions(sig_idx):
+    sig_idx['pre_resp_all'] = sig_idx['pre_resp_sound'] | sig_idx['pre_resp_image'] | sig_idx['pre_resp_text']
+    sig_idx['post_resp_all'] = sig_idx['post_resp_sound'] | sig_idx['post_resp_image'] | sig_idx['post_resp_text']
+
+    sig_idx['pre_resp_no_stim'] = sig_idx['pre_resp_all'] - sig_idx['stim_sound_LS'] - sig_idx['stim_image_LS'] - sig_idx['stim_text_LS']
+    sig_idx['post_resp_no_stim'] = sig_idx['post_resp_all'] - sig_idx['stim_sound_LS'] - sig_idx['stim_image_LS'] - sig_idx['stim_text_LS']
+
+    # make for each modality
+    # Post go is 0.3-0.5 to remove early visual responses
+    pre_artic = sig_idx['post_go'] & sig_idx['pre_resp_all']
+    sig_idx['pre_artic_sound'] = sig_idx['post_go_sound'] & sig_idx['pre_resp_sound']
+    sig_idx['pre_artic_image'] = sig_idx['post_go_image'] & sig_idx['pre_resp_image']
+    sig_idx['pre_artic_text'] = sig_idx['post_go_text'] & sig_idx['pre_resp_text']
+    sig_idx['pre_artic_visual'] = sig_idx['post_go_visual'] & sig_idx['pre_resp_visual']
+
+    ## Encoding - Motor
+    sig_idx['sensory_sound'] = sig_idx['stim_sound_LS'] - sig_idx['pre_artic_sound']
+    sig_idx['sensory_image'] = sig_idx['stim_image_LS'] - sig_idx['pre_artic_image']
+    sig_idx['sensory_text'] = sig_idx['stim_text_LS'] - sig_idx['pre_artic_text']
+    sig_idx['sensory_visual'] = sig_idx['stim_visual_LS'] - sig_idx['pre_artic_visual']
+
+    ## Motor - Encoding
+    sig_idx['motor_sound'] = sig_idx['pre_artic_sound'] - sig_idx['stim_sound_LS']
+    sig_idx['motor_image'] = sig_idx['pre_artic_image'] - sig_idx['stim_image_LS']
+    sig_idx['motor_text'] = sig_idx['pre_artic_text'] - sig_idx['stim_text_LS']
+    sig_idx['motor_visual'] = sig_idx['pre_artic_visual'] - sig_idx['stim_visual_LS']
     
+    ## Encoding && Motor
+    sig_idx['SM_sound'] = sig_idx['stim_sound_LS'] & sig_idx['pre_artic_sound']
+    sig_idx['SM_image'] = sig_idx['stim_image_LS'] & sig_idx['pre_artic_image']
+    sig_idx['SM_text'] = sig_idx['stim_text_LS'] & sig_idx['pre_artic_text']
+    sig_idx['SM_visual'] = sig_idx['stim_visual_LS'] & sig_idx['pre_artic_visual']
+
+
+
+
 
 if __name__ == '__main__':
     import preproc_helpers as ph

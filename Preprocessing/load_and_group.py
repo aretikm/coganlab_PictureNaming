@@ -258,9 +258,68 @@ combos = [
     ('stim_text_LS', (0, 1), 'stim_text_LS'),
     ('stim_visual_LS', (0, 1), 'stim_visual_LS'),
 
-    ('go')
+    # shortest delays
+    ('stim_sound_LS', (0.83, 1.83), 'delay_sound_LS'),
+    ('stim_image_LS', (1, 2), 'delay_image_LS'),
+    ('stim_text_LS', (1, 2), 'delay_text_LS'),
+    ('stim_visual_LS', (1, 2), 'delay_visual_LS'),
 
+    # before go cue
+    ('go_sound_LS', (-1, 0), 'pre_go_sound'),
+    ('go_image_LS', (-1, 0), 'pre_go_image'),
+    ('go_text_LS', (-1, 0), 'pre_go_text'),
+    ('go_visual_LS', (-1, 0), 'pre_go_visual'),
 
+    # after go cue
+    ('go_sound_LS', (0.3, 0.5), 'post_go_sound'),
+    ('go_image_LS', (0.3, 0.5), 'post_go_image'),
+    ('go_text_LS', (0.3, 0.5), 'post_go_text'),
+    ('go_visual_LS', (0.3, 0.5), 'post_go_visual'),
+
+    # before resp onset
+    ('resp_sound_LS', (-0.5, 0), 'pre_resp_sound'),
+    ('resp_image_LS', (-0.5, 0), 'pre_resp_image'),
+    ('resp_text_LS', (-0.5, 0), 'pre_resp_text'),
+    ('resp_visual_LS', (-0.5, 0), 'pre_resp_visual'),
+
+    # after resp onset
+    ('resp_sound_LS', (0, 0.5), 'post_resp_sound'),
+    ('resp_image_LS', (0, 0.5), 'post_resp_image'),
+    ('resp_text_LS', (0, 0.5), 'post_resp_text'),
+    ('resp_visual_LS', (0, 0.5), 'post_resp_visual')
+
+]
+
+temp_combos = [
+    ('stim_sound_LS', (0, 0.83), 'stim_sound_LS'),
+    ('stim_image_LS', (0, 1), 'stim_image_LS'),
+    ('stim_text_LS', (0, 1), 'stim_text_LS'),
+    ('stim_visual_LS', (0, 1), 'stim_visual_LS'),
+
+    # shortest delays
+    ('stim_sound_LS', (0.83, 1.83), 'delay_sound_LS'),
+    ('stim_image_LS', (1, 2), 'delay_image_LS'),
+    ('stim_text_LS', (1, 2), 'delay_text_LS'),
+    ('stim_visual_LS', (1, 2), 'delay_visual_LS'),
+
+    # before go cue
+    ('go', (-1, 0), 'pre_go'),
+
+    # after go cue, 300 ms after go cue onset to try and remove
+    # visual responses
+    ('go', (0.3, 0.5), 'post_go'),
+
+    # before resp onset
+    ('resp_sound_LS', (-0.5, 0), 'pre_resp_sound'),
+    ('resp_image_LS', (-0.5, 0), 'pre_resp_image'),
+    ('resp_text_LS', (-0.5, 0), 'pre_resp_text'),
+    ('resp_visual_LS', (-0.5, 0), 'pre_resp_visual'),
+
+    # after resp onset
+    ('resp_sound_LS', (0, 0.5), 'post_resp_sound'),
+    ('resp_image_LS', (0, 0.5), 'post_resp_image'),
+    ('resp_text_LS', (0, 0.5), 'post_resp_text'),
+    ('resp_visual_LS', (0, 0.5), 'post_resp_visual')
 
 ]
 
@@ -268,7 +327,7 @@ combos = [
 if __name__ == '__main__':
     # reload_data(root, subjects, conds, out_path, time=(-2,2))
     mask = load_stats(out_path, 'mask')
-    reload_sig_idx(out_path, mask, combos)
+    reload_sig_idx(out_path, mask, temp_combos)
     # get_roi_specific()
 
 # reload_sig_idx(out_path, mask, combos)

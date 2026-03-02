@@ -60,8 +60,8 @@ musc_path = os.path.join(root, 'derivatives', 'stats', 'group_WMusc')
 
 sig = load_sig_idx(clean_path)
 
-data = load_stats(clean_path, 'mask')
-data = data['stim_sound_LS']
+mask = load_stats(clean_path, 'mask')
+data = mask['stim_sound_LS']
 zscore_avg = load_stats(clean_path, 'zscore_avg')
 
 if print_lengths:
@@ -69,8 +69,9 @@ if print_lengths:
         print(f"# {key}: {len(sig[key])}")
 
 # from plotters import plot_brain
-# fig = plot_brain(data, sig['stim_sound_LS'], group.get_color('stim'))
-# plot_brain(data, sig['stim_sound_JL'], group.get_color('sound'), fig=fig)
+# from group import get_color
+# fig = plot_brain(data, sig['stim_sound_LS'], get_color('stim'))
+# plot_brain(data, sig['stim_sound_JL'], get_color('sound'), fig=fig)
 
 from utils.plotters import plot_wave
 mask = load_stats(clean_path, 'mask')
