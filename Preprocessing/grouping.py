@@ -73,16 +73,19 @@ if print_lengths:
 # fig = plot_brain(data, sig['stim_sound_LS'], get_color('stim'))
 # plot_brain(data, sig['stim_sound_JL'], get_color('sound'), fig=fig)
 
-from utils.plotters import plot_wave
-mask = load_stats(clean_path, 'mask')
-import matplotlib.pyplot as plt
-idxs = []
-for l in sig['stim_sound_JL']:
-    lab = mask.labels[1][l]
-    if '130' in lab and 'LOMI' in lab:
-        idxs.append(l)
+# from utils.plotters import plot_wave
+# mask = load_stats(clean_path, 'mask')
+# import matplotlib.pyplot as plt
+# idxs = []
+# for l in sig['stim_sound_JL']:
+#     lab = mask.labels[1][l]
+#     if '130' in lab and 'LOMI' in lab:
+#         idxs.append(l)
 
-plot_wave(zscore_avg['stim_sound_JL'], idxs, 'stim_sound_JL', group.get_color('sound'), mask=mask['stim_sound_JL'], plot_individual=True)
+# plot_wave(zscore_avg['stim_sound_JL'], idxs, 'stim_sound_JL', group.get_color('sound'), mask=mask['stim_sound_JL'], plot_individual=True)
+
+
+ch_labels_roi,ch_labels_clean = group.chs2atlas(data.labels[0], atlas='.a2009s', spl='-')
 
 
 

@@ -32,7 +32,7 @@ import h5py
 
 
 
-from group import load_arr_h5, get_sig_dict, save_sig, chs2atlas, format_chans
+from group import load_arr_h5, get_sig_dict, save_sig, chs2atlas, format_chans, remove_wm
 from plotters import get_conjunctions
 import config as config
 import numpy as np
@@ -64,17 +64,22 @@ def reload_sig_idx(out_path, mask, combos, rm_wm=True):
     out_f = os.path.join(out_path, 'sig_indices.json')
     sig_idx = get_sig_dict(mask, combos)
 
-    sig_all = get_conjunctions(sig_idx)
-    save_sig(sig_all, out_f)
+    sig = get_conjunctions(sig_idx)
+    save_sig(sig, out_f)
 
-    sig_all = remove_wm(mask, sig_idx)
+    sig_nowm = remove_wm(mask['stim_sound_LS'], sig)
+    save_sig(sig_nowm, os.path.join(out_path, 'sig_indices_nowm.json'))
     print('Done')
 
 
-def load_sig_idx(out_path):
+def load_sig_idx(out_path, category=None):
     import json
-    with open(os.path.join(out_path, 'sig_indices.json'), 'r') as f:
-        sig_idx = json.load(f)
+    if category is None:
+        with open(os.path.join(out_path, 'sig_indices.json'), 'r') as f:
+            sig_idx = json.load(f)
+    elif category:
+        with open(os.path.join(out_path, f'sig_indices_{category}.json'), 'r') as f:
+            sig_idx = json.load(f)
     return sig_idx
 
 def get_roi_specific():
@@ -270,6 +275,8 @@ combos = [
     ('go_text_LS', (-1, 0), 'pre_go_text'),
     ('go_visual_LS', (-1, 0), 'pre_go_visual'),
 
+    ('go', (0.3, 0.5), 'post_go'),
+
     # after go cue
     ('go_sound_LS', (0.3, 0.5), 'post_go_sound'),
     ('go_image_LS', (0.3, 0.5), 'post_go_image'),
@@ -327,7 +334,7 @@ temp_combos = [
 if __name__ == '__main__':
     # reload_data(root, subjects, conds, out_path, time=(-2,2))
     mask = load_stats(out_path, 'mask')
-    reload_sig_idx(out_path, mask, temp_combos)
+    reload_sig_idx(out_path, mask, combos)
     # get_roi_specific()
 
 # reload_sig_idx(out_path, mask, combos)

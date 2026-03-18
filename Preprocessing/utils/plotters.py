@@ -128,7 +128,7 @@ def plot_onsets(layout, data_inp, cond):
     fig.savefig(file_dir)
 
 ##################### PLOT BRAINS #####################
-def plot_brain(data, idx_set, cond_col, fig=None, label_each=None, axis=0, size=0.25, alpha=0.3, split_on='-'):
+def plot_brain(data, idx_set, cond_col, fig=None, label_each=None, axis=0, size=0.25, alpha=0.3, split_on='-', wm=False):
     '''Plots electrodes on brains
     Args:
         data (LabeledArray): ALL channels, not just significant ones. This is what idx_set indexes into
@@ -150,12 +150,12 @@ def plot_brain(data, idx_set, cond_col, fig=None, label_each=None, axis=0, size=
     logging.info(f"Subs: {subs}\n\nChans: {chans}")
     
     if fig is not None: # can pass in a figure to plot electrodes on top of
-        plot_on_average_AM(subs, picks=chans, fig=fig, hemi='both', color=cond_col, size=size, transparency=alpha, label_every=label_each, rm_wm=True)
+        plot_on_average_AM(subs, picks=chans, fig=fig, hemi='both', color=cond_col, size=size, transparency=alpha, label_every=label_each, rm_wm=wm)
     else:
         try:
-            fig = plot_on_average_AM(subs, picks=chans, hemi='both', color=cond_col, size=size, transparency=alpha, label_every=label_each, rm_wm=True)
+            fig = plot_on_average_AM(subs, picks=chans, hemi='both', color=cond_col, size=size, transparency=alpha, label_every=label_each, rm_wm=wm)
         except TypeError:
-            fig = plot_on_average_AM(subs, picks=chans, hemi='rh', color=cond_col, size=size, transparency=alpha, label_every=label_each, rm_wm=True)
+            fig = plot_on_average_AM(subs, picks=chans, hemi='rh', color=cond_col, size=size, transparency=alpha, label_every=label_each, rm_wm=wm)
     return fig
 
 
@@ -372,43 +372,43 @@ def plot_brain_nanlin(all_coords, cond_col, fig=None, label_each=None, axis=0, s
 
 def SM_split_conditions(layout, data_orig, sig, directory=None):
     # #################### SENSORIMOTOR ##########################
-    fig = plot_brain(data_orig, sig['sound_SM'], get_color('sound'))
-    save_brain_plots(layout, fig, 'sound_SM', directory)
+    fig = plot_brain(data_orig, sig['SM_sound'], get_color('sound'))
+    save_brain_plots(layout, fig, 'SM_sound', directory)
 
-    fig = plot_brain(data_orig, sig['image_SM'], get_color('image'))
-    save_brain_plots(layout, fig, 'image_SM', directory)
+    fig = plot_brain(data_orig, sig['SM_image'], get_color('image'))
+    save_brain_plots(layout, fig, 'SM_image', directory)
 
-    fig = plot_brain(data_orig, sig['text_SM'], get_color('text'))
-    save_brain_plots(layout, fig, 'text_SM', directory)
+    fig = plot_brain(data_orig, sig['SM_text'], get_color('text'))
+    save_brain_plots(layout, fig, 'SM_text', directory)
 
-    fig = plot_brain(data_orig, sig['visual_SM'], get_color('visual'))
-    save_brain_plots(layout, fig, 'visual_SM', directory)
+    fig = plot_brain(data_orig, sig['SM_visual'], get_color('visual'))
+    save_brain_plots(layout, fig, 'SM_visual', directory)
 
 
 def SM_uniq_conditions(layout, data_orig, sig, directory=None):
     # # UNIQUES: electrodes unique to specific modality - plotting all on brain
-    fig = plot_brain(data_orig, sig['sound_SM_AIT'], get_color('sound')) 
-    plot_brain(data_orig, sig['image_SM_AIT'], get_color('image'), fig=fig) 
-    plot_brain(data_orig, sig['text_SM_AIT'], get_color('text'), fig=fig)
+    fig = plot_brain(data_orig, sig['SM_sound_AIT'], get_color('sound')) 
+    plot_brain(data_orig, sig['SM_image_AIT'], get_color('image'), fig=fig) 
+    plot_brain(data_orig, sig['SM_text_AIT'], get_color('text'), fig=fig)
     save_brain_plots(layout, fig, 'SM_uniqs_AIT', directory)
 
     # # UNIQUES: plotting sound vs visual
-    fig = plot_brain(data_orig, sig['sound_SM_AV'], get_color('sound'))
-    plot_brain(data_orig, sig['visual_SM_AV'], get_color('visual'), fig=fig)
+    fig = plot_brain(data_orig, sig['SM_sound_AV'], get_color('sound'))
+    plot_brain(data_orig, sig['SM_visual_AV'], get_color('visual'), fig=fig)
     save_brain_plots(layout, fig, 'SM_uniqs_AV', directory)
 
 
 def SM_common_all(layout, data_orig, sig, directory=None):
     # # Common to all sensorimotor conditions
-    fig = plot_brain(data_orig, sig['SM_common_AV'], get_color_old('sensorimotor'))
+    fig = plot_brain(data_orig, sig['SM_common_AV'], get_color('sensorimotor'))
     save_brain_plots(layout, fig, 'SM_common_AV', directory)
 
-    fig = plot_brain(data_orig, sig['SM_common_AV'], get_color_old('sensorimotor'))
-    plot_brain(data_orig, sig['sound_SM_AV'], get_color('sound'), fig=fig)
-    plot_brain(data_orig, sig['visual_SM_AV'], get_color('visual'), fig=fig)
+    fig = plot_brain(data_orig, sig['SM_common_AV'], get_color('sensorimotor'))
+    plot_brain(data_orig, sig['SM_sound_AV'], get_color('sound'), fig=fig)
+    plot_brain(data_orig, sig['SM_visual_AV'], get_color('visual'), fig=fig)
     save_brain_plots(layout, fig, 'SM_uniqs_AV_Common', directory)
 
-    fig = plot_brain(data_orig, sig['SM_all_AV'], get_color('sensorimotor'))
+    fig = plot_brain(data_orig, (set(sig['SM_common_AV'])|(set(sig['SM_sound_AV']))|set(sig['SM_visual_AV'])), get_color('sensorimotor'))
     save_brain_plots(layout, fig, 'SM_all', directory)
 
 
@@ -426,9 +426,11 @@ def stims_split_conditions(layout, data_orig, sig, directory=None):
     save_brain_plots(layout, fig, 'stim_visual', directory)
 
 
-def plot_sigs(layout,data_orig, sig, total):
+def plot_sigs(layout,data_orig, sig):
     fig = plot_brain(data_orig, sig['all_elecs'], get_color('all'))
     save_brain_plots(layout, fig, 'sig_elecs')
+
+    total = set(range(0, len(data_orig))) 
 
     fig = plot_brain(data_orig, total, get_color('all'))
     plot_brain(data_orig, sig['all_elecs'], get_color('both'), fig=fig)
@@ -464,14 +466,14 @@ def motor_split_conditions(layout, data_orig, sig, directory=None):
 
 
 def motor_uniq_conditions(layout, data_orig, sig, directory=None):
-    fig = plot_brain(data_orig, sig['sound_motor_AIT'], get_color('sound')) 
-    fig = plot_brain(data_orig, sig['image_motor_AIT'], get_color('image'), fig=fig) 
-    fig = plot_brain(data_orig, sig['text_motor_AIT'], get_color('text'), fig=fig)
+    fig = plot_brain(data_orig, sig['motor_sound_AIT'], get_color('sound')) 
+    fig = plot_brain(data_orig, sig['motor_image_AIT'], get_color('image'), fig=fig) 
+    fig = plot_brain(data_orig, sig['motor_text_AIT'], get_color('text'), fig=fig)
     save_brain_plots(layout, fig, 'motor_uniqs_AIT', directory)
 
     # # UNIQUES: plotting sound vs visual
-    fig = plot_brain(data_orig, sig['sound_motor_AV'], get_color('sound'))
-    plot_brain(data_orig, sig['visual_motor_AV'], get_color('visual'), fig=fig)
+    fig = plot_brain(data_orig, sig['motor_sound_AV'], get_color('sound'))
+    plot_brain(data_orig, sig['motor_visual_AV'], get_color('visual'), fig=fig)
     save_brain_plots(layout, fig, 'motor_uniqs_AV', directory)
 
 
@@ -864,7 +866,7 @@ def plot_sensory_motor(layout, epo, sig):
                 title_stim='Sensory Electrodes',
                 title_resp='Motor Electrodes',
                 fig_title='AIT')
-    
+
     cond_suffixes=['sound_LS', 'visual_LS']
     sig_list=[sig['sensory_sound'], sig['sensory_visual'], sig['motor_sound'], sig['motor_visual']]
     plot_traces(layout=layout,
@@ -878,7 +880,7 @@ def plot_sensory_motor(layout, epo, sig):
 
 def plot_sensorimotor_sep(layout, epo, sig):
     cond_suffixes=['sound_LS', 'image_LS', 'text_LS']
-    sig_list=[sig['sound_SM'], sig['image_SM'], sig['text_SM'], sig['sound_SM'], sig['image_SM'], sig['text_SM']]
+    sig_list=[sig['SM_sound'], sig['SM_image'], sig['SM_text'], sig['SM_sound'], sig['SM_image'], sig['SM_text']]
     plot_traces(layout=layout,
                 epo_dict=epo,
                 sig_list=sig_list,
@@ -886,9 +888,9 @@ def plot_sensorimotor_sep(layout, epo, sig):
                 title_stim='SM Electrodes',
                 title_resp='SM Electrodes',
                 fig_title='SM_AIT')
-    
+
     cond_suffixes=['sound_LS', 'visual_LS']
-    sig_list=[sig['sound_SM'], sig['visual_SM'], sig['sound_SM'], sig['visual_SM']]
+    sig_list=[sig['SM_sound_AV'], sig['SM_visual_AV'], sig['SM_sound_AV'], sig['SM_visual_AV']]
     plot_traces(layout=layout,
                 epo_dict=epo,
                 sig_list=sig_list,
@@ -900,7 +902,7 @@ def plot_sensorimotor_sep(layout, epo, sig):
 
 def plot_sensorimotor_unique(layout, epo, sig):
     cond_suffixes=['sound_LS', 'image_LS', 'text_LS']
-    sig_list=[sig['sound_SM_AIT'], sig['image_SM_AIT'], sig['text_SM_AIT'], sig['sound_SM_AIT'], sig['image_SM_AIT'], sig['text_SM_AIT']]
+    sig_list=[sig['SM_sound_AIT'], sig['SM_image_AIT'], sig['SM_text_AIT'], sig['SM_sound_AIT'], sig['SM_image_AIT'], sig['SM_text_AIT']]
     plot_traces(layout=layout,
                 epo_dict=epo,
                 sig_list=sig_list,
@@ -909,9 +911,9 @@ def plot_sensorimotor_unique(layout, epo, sig):
                 title_resp='SM Electrodes',
                 labels=['Unique Aud SM', 'Unique Image SM', 'Unique Text SM'],
                 fig_title='SM_uniq_AIT')
-    
+
     cond_suffixes=['sound_LS', 'visual_LS']
-    sig_list=[sig['sound_SM_AV'], sig['visual_SM_AV'], sig['sound_SM_AV'], sig['visual_SM_AV']]
+    sig_list=[sig['SM_sound_AV'], sig['SM_visual_AV'], sig['SM_sound_AV'], sig['SM_visual_AV']]
     plot_traces(layout=layout,
                 epo_dict=epo,
                 sig_list=sig_list,
@@ -932,7 +934,7 @@ def plot_sensorimotor_common(layout, epo, sig):
                 fig_title='SM_common_AIT', 
                 labels=['Common SM sound epoch', 'Common SM image epoch', 'Common SM text epoch']
                 )
-    
+
     plot_traces(layout=layout,
                 epo_dict=epo,
                 sig_list=[sig['SM_common_AV']] * 4,  # 3 per condition (stim + resp)
@@ -947,44 +949,44 @@ def plot_sensorimotor_common(layout, epo, sig):
 def plot_common_v_uniq(layout, epo, sig):
     ylim_sound = plot_traces(layout=layout,
                         epo_dict=epo,
-                        sig_list=[sig['SM_common_AV'], sig['sound_SM_AV'], sig['SM_common_AV'], sig['sound_SM_AV']],
+                        sig_list=[sig['SM_common_AV'], sig['SM_sound_AV'], sig['SM_common_AV'], sig['SM_sound_AV']],
                         cond_suffixes=['sound_LS', 'sound_LS'],  # same condition, used twice (common vs unique)
                         title_stim='Sound - Common vs Unique SM electrodes, LS condition',
                         title_resp='Sound - Common vs Unique SM electrodes',
                         fig_title='common_v_uniq_A_LS',
                         labels=['SM_common', 'Uniquely sound'],
-                        colors=[get_color_old('sensorimotor'), get_color('sound')])
+                        colors=[get_color('sensorimotor'), get_color('sound')])
     plot_traces(layout=layout,
                 epo_dict=epo,
-                sig_list=[sig['SM_common_AV'], sig['sound_SM_AV']] * 2,
+                sig_list=[sig['SM_common_AV'], sig['SM_sound_AV']] * 2,
                 cond_suffixes=['sound_JL', 'sound_JL'],  
                 title_stim='Sound - Common vs Unique SM electrodes, JL Condition',
                 title_resp='Sound - Common vs Unique SM electrodes',
                 fig_title='common_v_uniq_A_JL',
                 labels=['SM_common', 'Uniquely sound'],
-                colors=[get_color_old('sensorimotor'), get_color('sound')],
+                colors=[get_color('sensorimotor'), get_color('sound')],
                 plot_resp=False,
                 ylim=ylim_sound)
-                     
+                        
     ylim_visual = plot_traces(layout=layout,
                             epo_dict=epo,
-                            sig_list=[sig['SM_common_AV'], sig['visual_SM_AV'], sig['SM_common_AV'], sig['visual_SM_AV']],
+                            sig_list=[sig['SM_common_AV'], sig['SM_visual_AV'], sig['SM_common_AV'], sig['SM_visual_AV']],
                             cond_suffixes=['visual_LS', 'visual_LS'],  # same condition, used twice (common vs unique)
                             title_stim='Visual - Common vs Unique SM electrodes, LS condition',
                             title_resp='Visual - Common vs Unique SM electrodes',
                             fig_title='common_v_uniq_V_LS',
                             labels=['SM_common', 'Uniquely visual'],
-                            colors=[get_color_old('sensorimotor'), get_color('visual')],
+                            colors=[get_color('sensorimotor'), get_color('visual')],
                             )
     plot_traces(layout=layout,
                 epo_dict=epo,
-                sig_list=[sig['SM_common_AV'], sig['visual_SM_AV']] * 2,
+                sig_list=[sig['SM_common_AV'], sig['SM_visual_AV']] * 2,
                 cond_suffixes=['visual_JL', 'visual_JL'], 
                 title_stim='Visual - Common vs Unique SM electrodes, JL condition',
                 title_resp='Visual - Common vs Unique SM electrodes',
                 fig_title='common_v_uniq_V_JL',
                 labels=['SM_common', 'Uniquely visual'],
-                colors=[get_color_old('sensorimotor'), get_color('visual')],
+                colors=[get_color('sensorimotor'), get_color('visual')],
                 plot_resp=False,
                 ylim=ylim_visual
             )
@@ -993,7 +995,7 @@ def plot_common_v_uniq(layout, epo, sig):
 def plot_by_modality(layout, epo, sig):
     plot_traces(layout=layout,
                 epo_dict=epo,
-                sig_list=[sig['sensory_sound'], sig['sound_SM'], sig['motor_sound']] * 2,
+                sig_list=[sig['sensory_sound'], sig['SM_sound'], sig['motor_sound']] * 2,
                 cond_suffixes=['sound_LS'] * 3,  # same condition, repeated 3 times
                 title_stim='Auditory Condition',
                 title_resp='Auditory Condition',
@@ -1001,10 +1003,10 @@ def plot_by_modality(layout, epo, sig):
                 labels=['sensory', 'SM', 'motor'],
                 colors=[get_color('stim'), get_color('SM'), get_color('motor')]
             )
-    
+
     plot_traces(layout=layout,
                 epo_dict=epo,
-                sig_list=[sig['sensory_image'], sig['image_SM'], sig['motor_image']] * 2,
+                sig_list=[sig['sensory_image'], sig['SM_image'], sig['motor_image']] * 2,
                 cond_suffixes=['image_LS'] * 3,  # same condition, repeated 3 times
                 title_stim='Image Condition',
                 title_resp='Image Condition',
@@ -1012,10 +1014,10 @@ def plot_by_modality(layout, epo, sig):
                 labels=['sensory', 'SM', 'motor'],
                 colors=[get_color('stim'), get_color('SM'), get_color('motor')]
             )
-    
+
     plot_traces(layout=layout,
                 epo_dict=epo,
-                sig_list=[sig['sensory_text'], sig['text_SM'], sig['motor_text']] * 2,
+                sig_list=[sig['sensory_text'], sig['SM_text'], sig['motor_text']] * 2,
                 cond_suffixes=['text_LS'] * 3,  # same condition, repeated 3 times
                 title_stim='Text Condition',
                 title_resp='Text Condition',
@@ -1023,10 +1025,10 @@ def plot_by_modality(layout, epo, sig):
                 labels=['sensory', 'SM', 'motor'],
                 colors=[get_color('stim'), get_color('SM'), get_color('motor')]
             )
-    
+
     plot_traces(layout=layout,
                 epo_dict=epo,
-                sig_list=[sig['sensory_visual'], sig['visual_SM'], sig['motor_visual']] * 2,
+                sig_list=[sig['sensory_visual'], sig['SM_visual'], sig['motor_visual']] * 2,
                 cond_suffixes=['visual_LS'] * 3,  # same condition, repeated 3 times
                 title_stim='Visual Condition',
                 title_resp='Visual Condition',
@@ -1039,24 +1041,24 @@ def plot_by_modality(layout, epo, sig):
 def plot_by_modality_2(layout, epo, sig):
     plot_traces(layout=layout,
                 epo_dict=epo,
-                sig_list=[sig['sensory_sound'], sig['sound_SM_AV'], sig['SM_common_AV'], sig['motor_sound']] * 2,
+                sig_list=[sig['sensory_sound'], sig['SM_sound_AV'], sig['SM_common_AV'], sig['motor_sound']] * 2,
                 cond_suffixes=['sound_LS'] * 4,
                 title_stim='Auditory Condition',
                 title_resp='Auditory Condition',
                 fig_title='sound',
                 labels=['sensory', 'Unique', 'common', 'motor'],
-                colors=[get_color('stim'), get_color('SM'), get_color_old('sensorimotor'), get_color('motor')]
+                colors=[get_color('stim'), get_color('SM'), get_color('sensorimotor'), get_color('motor')]
                 )
-    
+
     plot_traces(layout=layout,
                 epo_dict=epo,
-                sig_list=[sig['sensory_visual'], sig['visual_SM_AV'], sig['SM_common_AV'], sig['motor_visual']] * 2,
+                sig_list=[sig['sensory_visual'], sig['SM_visual_AV'], sig['SM_common_AV'], sig['motor_visual']] * 2,
                 cond_suffixes=['visual_LS'] * 4,
                 title_stim='Visual Condition',
                 title_resp='Visual Condition',
                 fig_title='visual',
                 labels=['sensory', 'Unique', 'common', 'motor'],
-                colors=[get_color('stim'), get_color('SM'), get_color_old('sensorimotor'), get_color('motor')]
+                colors=[get_color('stim'), get_color('SM'), get_color('sensorimotor'), get_color('motor')]
                 )
     
 
@@ -1086,7 +1088,7 @@ def plot_SM_LS_JL(layout, epo, sig):
                 )
     ylim=plot_traces(layout=layout,
                 epo_dict=epo,
-                sig_list=[sig['sound_SM_AV']] * 4,
+                sig_list=[sig['SM_sound_AV']] * 4,
                 cond_suffixes=['sound_LS', 'sound_JL'],
                 title_stim='Unique SM electrodes - Sound LS vs JL',
                 title_resp='Unique SM electrodes - Sound LS vs JL',
@@ -1097,7 +1099,7 @@ def plot_SM_LS_JL(layout, epo, sig):
                 )
     plot_traces(layout=layout,
                 epo_dict=epo,
-                sig_list=[sig['visual_SM_AV']] * 4,
+                sig_list=[sig['SM_visual_AV']] * 4,
                 cond_suffixes=['visual_LS', 'visual_JL'],
                 title_stim='Unique SM electrodes - Visual LS vs JL',
                 title_resp='Unique SM electrodes - Visual LS vs JL',
@@ -1107,29 +1109,29 @@ def plot_SM_LS_JL(layout, epo, sig):
                 plot_resp=False,
                 ylim=ylim
                 )
-    
+
     ylim = plot_traces(layout=layout,
-                       epo_dict=epo,
-                       sig_list = [sig['sound_SM']] * 4,
-                       cond_suffixes = ['sound_LS', 'sound_JL'],
-                       title_stim='All Sound SM electrodes - LS vs JL',
-                       title_resp='All Sound SM electrodes - LS vs JL',
-                       fig_title='sound_SM_LS_JL',
-                       labels=['sound SM - LS', 'sound SM - JL'],
-                       colors=[get_color('LS'), get_color('JL')],
-                       plot_resp=False
-                       )
+                        epo_dict=epo,
+                        sig_list = [sig['SM_sound']] * 4,
+                        cond_suffixes = ['sound_LS', 'sound_JL'],
+                        title_stim='All Sound SM electrodes - LS vs JL',
+                        title_resp='All Sound SM electrodes - LS vs JL',
+                        fig_title='sound_SM_LS_JL',
+                        labels=['sound SM - LS', 'sound SM - JL'],
+                        colors=[get_color('LS'), get_color('JL')],
+                        plot_resp=False
+                        )
     plot_traces(layout=layout,
-                       epo_dict=epo,
-                       sig_list = [sig['visual_SM']] * 4,
-                       cond_suffixes = ['visual_LS', 'visual_JL'],
-                       title_stim='All Visual SM electrodes - LS vs JL',
-                       title_resp='All Visual SM electrodes - LS vs JL',
-                       fig_title='visual_SM_LS_JL',
-                       labels=['visual SM - LS', 'visual SM - JL'],
-                       colors=[get_color('LS'), get_color('JL')],
-                       plot_resp=False
-                       )
+                        epo_dict=epo,
+                        sig_list = [sig['SM_visual']] * 4,
+                        cond_suffixes = ['visual_LS', 'visual_JL'],
+                        title_stim='All Visual SM electrodes - LS vs JL',
+                        title_resp='All Visual SM electrodes - LS vs JL',
+                        fig_title='visual_SM_LS_JL',
+                        labels=['visual SM - LS', 'visual SM - JL'],
+                        colors=[get_color('LS'), get_color('JL')],
+                        plot_resp=False
+                        )
 
 
 ########## DELAYS ################

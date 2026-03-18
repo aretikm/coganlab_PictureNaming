@@ -417,37 +417,27 @@ def chs2atlas(chans_all, atlas='.BN_atlas', path_dir=None, spl='-'):
 
     if 'BN' in atlas: 
         df = pd.read_csv('C:\\Users\\akm87\\Documents\\github\\coganlab_PictureNaming\\Preprocessing\\utils\\atlas.csv')
-        # df = pd.read_csv('/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming/Preprocessing/utils/atlas.csv')
         mapping_dict = {}
         for index, row in df.iterrows():
             key = str(row['Anatomical and modified Cyto-architectonic descriptions']).split(',')[0]
             value = str(row['Left and Right Hemisphere']).split('_')[0]
             mapping_dict[key] = value
         mapping_dict['TE1.0/TE1.2'] = 'STG'
-        # My Logic
-        for ch in chans:
-            try:
-                label = ch_labels[ch]
-                ch_labels_clean[ch] = label
-            except KeyError as e:
-                print(ch)
-                ch_labels_clean[ch] = 'N/A'
-            
-            try:
-                label = ch_labels[ch]
-                ch_labels_roi[ch] = mapping_dict[label.split("_")[0]]
-            except KeyError as e:
-                print(ch)
-                ch_labels_roi[ch] = 'unkown'
-    if 'a2009s' in atlas:
-        for i, ch in enumerate(chans): # looping through significant channels instead
-            try:
-                ch_labels_clean[ch] = ch_labels[ch]
-                # for now, just make roi = clean
-                ch_labels_roi[i] = (ch, ch_labels[ch])
-            except KeyError as e:
-                ch_labels_clean[ch] = 'unknown'
-                ch_labels_roi[i]  = (ch, 'unknown')
+    elif 'a2009s' in atlas:
+        df = pd.read_csv('C:\\Users\\akm87\\Documents\\github\\coganlab_PictureNaming\\Preprocessing\\utils\\a2009s.csv')
+        mapping_dict = dict(zip(df['atlas_label'], df['gross_label']))
+
+
+    # My Logic
+    count = 0
+    for ch in chans:
+        try:
+            label = ch_labels[ch]
+            ch_labels_clean[ch] = label
+        except KeyError as e:
+            print(label)
+            ch_labels_clean[ch] = 'N/A'
+        
 
     return ch_labels_roi,ch_labels_clean
 
@@ -792,6 +782,49 @@ def plot_on_average_AM(sigs: Signal | str | mne.Info | list[Signal | str],
     return fig
 
 
+def remove_wm(data, sigs):
+    from ieeg.viz.mri import subject_to_info, gen_labels
+
+    bad_words = ('Unknown', 'unknown', 'hypointensities', 'White-Matter')
+
+    # get indices of wm electrodes
+    chans = data.labels[0]
+    subjs_s, chans = format_chans(chans, skip2=False, split_on=('-'))
+    print(subjs_s, chans)
+    ch_labels = dict()
+    for sub in subjs_s:
+        if '107' in sub:
+            sub = 'D107B'
+        if '139' in sub:
+            sub = 'D139A'
+        info_i = subject_to_info(sub, subjects_dir=None)
+        try:
+            ch_labels_k = gen_labels(info_i, sub, atlas='.a2009s', subj_dir=None) # not all my patients have this
+            for key, value in ch_labels_k.items():
+                ch_labels[f'{sub}-{key}'] = value
+        except FileNotFoundError as e:
+            print(f"File not found for subject {sub}: {e}")
+            continue
+    
+    wm = []
+    for i, ch in enumerate(chans):
+        try:
+            label = ch_labels[ch]
+            if any(w in label for w in bad_words):
+                # print(i, ch)
+                wm.append(i)
+        except KeyError as e:
+            print('Channel not found in labels')
+
+    # remove them from all sigs
+    new_sigs = {}
+    for key, s in sigs.items():
+        print(f"{key}: {len(s) - len(s-set(wm))} removed")
+        new_sigs[key] = s - set(wm)
+    
+    return new_sigs
+
+
 def remove_A1(data_inp, ch_labels_roi, sig):
     # get the indices of stg electrodes
     subjs_s, chans = format_chans(data_inp.labels[0], skip2=False)
@@ -966,37 +999,107 @@ def get_conjunctions_old(sig):
 
 
 def get_conjunctions(sig_idx):
-    sig_idx['pre_resp_all'] = sig_idx['pre_resp_sound'] | sig_idx['pre_resp_image'] | sig_idx['pre_resp_text']
-    sig_idx['post_resp_all'] = sig_idx['post_resp_sound'] | sig_idx['post_resp_image'] | sig_idx['post_resp_text']
 
-    sig_idx['pre_resp_no_stim'] = sig_idx['pre_resp_all'] - sig_idx['stim_sound_LS'] - sig_idx['stim_image_LS'] - sig_idx['stim_text_LS']
-    sig_idx['post_resp_no_stim'] = sig_idx['post_resp_all'] - sig_idx['stim_sound_LS'] - sig_idx['stim_image_LS'] - sig_idx['stim_text_LS']
+    all_elecs = set()
+    for key in sig_idx.keys():
+        if type(sig_idx[key]) is not set:
+            sig_idx[key] = set(sig_idx[key])
+        all_elecs |= sig_idx[key]
+    sig_idx['all_elecs'] = all_elecs
 
     # make for each modality
     # Post go is 0.3-0.5 to remove early visual responses
-    pre_artic = sig_idx['post_go'] & sig_idx['pre_resp_all']
+    # pre_artic = sig_idx['post_go'] & sig_idx['pre_resp_all']
     sig_idx['pre_artic_sound'] = sig_idx['post_go_sound'] & sig_idx['pre_resp_sound']
     sig_idx['pre_artic_image'] = sig_idx['post_go_image'] & sig_idx['pre_resp_image']
     sig_idx['pre_artic_text'] = sig_idx['post_go_text'] & sig_idx['pre_resp_text']
     sig_idx['pre_artic_visual'] = sig_idx['post_go_visual'] & sig_idx['pre_resp_visual']
 
+    # general ones
+    encoding = sig_idx['stim_sound_LS'] | sig_idx['stim_image_LS'] | sig_idx['stim_text_LS']
+    pre_artic = sig_idx['pre_artic_sound'] | sig_idx['pre_artic_image'] | sig_idx['pre_artic_text']
+
     ## Encoding - Motor
-    sig_idx['sensory_sound'] = sig_idx['stim_sound_LS'] - sig_idx['pre_artic_sound']
-    sig_idx['sensory_image'] = sig_idx['stim_image_LS'] - sig_idx['pre_artic_image']
-    sig_idx['sensory_text'] = sig_idx['stim_text_LS'] - sig_idx['pre_artic_text']
-    sig_idx['sensory_visual'] = sig_idx['stim_visual_LS'] - sig_idx['pre_artic_visual']
+    sig_idx['sensory_sound'] = sig_idx['stim_sound_LS'] - pre_artic #- sig_idx['pre_artic_sound']
+    sig_idx['sensory_image'] = sig_idx['stim_image_LS'] - pre_artic #- sig_idx['pre_artic_image']
+    sig_idx['sensory_text'] = sig_idx['stim_text_LS'] - pre_artic #- sig_idx['pre_artic_text']
+    sig_idx['sensory_visual'] = sig_idx['stim_visual_LS'] - pre_artic #- sig_idx['pre_artic_visual']
 
     ## Motor - Encoding
-    sig_idx['motor_sound'] = sig_idx['pre_artic_sound'] - sig_idx['stim_sound_LS']
-    sig_idx['motor_image'] = sig_idx['pre_artic_image'] - sig_idx['stim_image_LS']
-    sig_idx['motor_text'] = sig_idx['pre_artic_text'] - sig_idx['stim_text_LS']
-    sig_idx['motor_visual'] = sig_idx['pre_artic_visual'] - sig_idx['stim_visual_LS']
+    sig_idx['motor_sound'] = sig_idx['pre_artic_sound'] - encoding #- sig_idx['stim_sound_LS']
+    sig_idx['motor_image'] = sig_idx['pre_artic_image'] - encoding #- sig_idx['stim_image_LS']
+    sig_idx['motor_text'] = sig_idx['pre_artic_text'] - encoding #- sig_idx['stim_text_LS']
+    sig_idx['motor_visual'] = sig_idx['pre_artic_visual'] - encoding #- sig_idx['stim_visual_LS']
     
     ## Encoding && Motor
     sig_idx['SM_sound'] = sig_idx['stim_sound_LS'] & sig_idx['pre_artic_sound']
     sig_idx['SM_image'] = sig_idx['stim_image_LS'] & sig_idx['pre_artic_image']
     sig_idx['SM_text'] = sig_idx['stim_text_LS'] & sig_idx['pre_artic_text']
     sig_idx['SM_visual'] = sig_idx['stim_visual_LS'] & sig_idx['pre_artic_visual']
+
+    ## Commons
+    sig_idx['sensory_common_AIT'] = sig_idx['sensory_sound'] & sig_idx['sensory_image'] & sig_idx['sensory_text']
+    sig_idx['motor_common_AIT'] = sig_idx['motor_sound'] & sig_idx['motor_image'] & sig_idx['motor_text']
+    sig_idx['SM_common_AIT'] = sig_idx['SM_sound'] & sig_idx['SM_image'] & sig_idx['SM_text']
+
+    sig_idx['sensory_common_AV'] = sig_idx['sensory_sound'] & sig_idx['sensory_visual']
+    sig_idx['motor_common_AV'] = sig_idx['motor_sound'] & sig_idx['motor_visual']
+    sig_idx['SM_common_AV'] = sig_idx['SM_sound'] & sig_idx['SM_visual']
+
+    # Uniques
+    sig_idx['SM_sound_AIT'] = sig_idx['SM_sound'] - sig_idx['SM_image'] - sig_idx['SM_text']
+    sig_idx['SM_image_AIT'] = sig_idx['SM_image'] - sig_idx['SM_sound'] - sig_idx['SM_text']
+    sig_idx['SM_text_AIT'] = sig_idx['SM_text'] - sig_idx['SM_sound'] - sig_idx['SM_image']
+    sig_idx['SM_sound_AV'] = sig_idx['SM_sound'] - sig_idx['SM_visual']
+    sig_idx['SM_visual_AV'] = sig_idx['SM_visual'] - sig_idx['SM_sound']
+
+    sig_idx['motor_sound_AIT'] = sig_idx['motor_sound'] - sig_idx['motor_image'] - sig_idx['motor_text']
+    sig_idx['motor_image_AIT'] = sig_idx['motor_image'] - sig_idx['motor_sound'] - sig_idx['motor_text']
+    sig_idx['motor_text_AIT'] = sig_idx['motor_text'] - sig_idx['motor_sound'] - sig_idx['motor_image']
+    sig_idx['motor_sound_AV'] = sig_idx['motor_sound'] - sig_idx['motor_visual']
+    sig_idx['motor_visual_AV'] = sig_idx['motor_visual'] - sig_idx['motor_sound']
+
+    sig_idx['sensory_sound_AIT'] = sig_idx['sensory_sound'] - sig_idx['sensory_image'] - sig_idx['sensory_text']
+    sig_idx['sensory_image_AIT'] = sig_idx['sensory_image'] - sig_idx['sensory_sound'] - sig_idx['sensory_text']
+    sig_idx['sensory_text_AIT'] = sig_idx['sensory_text'] - sig_idx['sensory_sound'] - sig_idx['sensory_image']
+    sig_idx['sensory_sound_AV'] = sig_idx['sensory_sound'] - sig_idx['sensory_visual']
+    sig_idx['sensory_visual_AV'] = sig_idx['sensory_visual'] - sig_idx['sensory_sound']
+
+    ## Delays ##
+    # All Delay
+    sig_idx['delay_sound'] = sig_idx['delay_sound_LS']
+    sig_idx['delay_image'] = sig_idx['delay_image_LS']
+    sig_idx['delay_text'] = sig_idx['delay_text_LS']
+    sig_idx['delay_visual'] = sig_idx['delay_visual_LS']
+
+    sig_idx['delay_all_AIT'] = sig_idx['delay_sound'] | sig_idx['delay_image'] | sig_idx['delay_text']
+    sig_idx['delay_all_AV'] = sig_idx['delay_sound'] | sig_idx['delay_visual']
+
+    # uniq delay
+    sig_idx['delay_sound_AIT'] = sig_idx['delay_sound'] - sig_idx['delay_image'] - sig_idx['delay_text']
+    sig_idx['delay_image_AIT'] = sig_idx['delay_image'] - sig_idx['delay_sound'] - sig_idx['delay_text']
+    sig_idx['delay_text_AIT'] = sig_idx['delay_text'] - sig_idx['delay_sound'] - sig_idx['delay_image']
+    sig_idx['delay_sound_AV'] = sig_idx['delay_sound'] - sig_idx['delay_visual']
+    sig_idx['delay_visual_AV'] = sig_idx['delay_visual'] - sig_idx['delay_sound']
+
+    # common delay
+    sig_idx['delay_common_AIT'] = sig_idx['delay_sound'] & sig_idx['delay_image'] & sig_idx['delay_text']
+    sig_idx['delay_common_AV'] = sig_idx['delay_sound'] & sig_idx['delay_visual']
+
+    # conjunction with other categories
+    sig['delay_SM_sound_AV'] = sig['delay_sound'] & sig['SM_sound_AV']
+    sig['delay_SM_common_A'] = sig['delay_sound'] & sig['SM_common_AV']
+    sig['delay_motor_sound'] = sig['delay_sound'] & sig['motor_sound']
+    sig['delay_sensory_sound'] = sig['delay_sound'] & sig['sensory_sound']
+    sig['delay_sound_only'] = sig['delay_sound'] - sig['delay_SM_sound_AV']  - sig['delay_SM_common_A'] - sig['delay_motor_sound'] - sig['delay_sensory_sound']
+
+    sig['delay_SM_visual_AV'] = sig['delay_visual'] & sig['SM_visual_AV']
+    sig['delay_SM_common_V'] = sig['delay_visual'] & sig['SM_common_AV']
+    sig['delay_motor_visual'] = sig['delay_visual'] & sig['motor_visual']
+    sig['delay_sensory_visual'] = sig['delay_visual'] & sig['sensory_visual']
+    sig['delay_visual_only'] = sig['delay_visual'] - sig['delay_SM_visual_AV'] - sig['delay_SM_common_V'] - sig['delay_motor_visual'] - sig['delay_sensory_visual']
+
+    return sig_idx
 
 
 
