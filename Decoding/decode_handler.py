@@ -39,8 +39,11 @@ def run_cross(args):
     train_epoch, test_epoch, suf = get_epochs(args.option, 'LS')
     tmin, tmax, note = get_times(decode_type, args.case)
 
-    X1, y1 = load_roi_data(args.root, args.train_roi, train_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir)
-    X2, y2 = load_roi_data(args.root, args.test_roi, test_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir)
+    if args.use_suff:
+        note += f'_{args.use_suff}'
+
+    X1, y1 = load_roi_data(args.root, args.train_roi, train_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir, use_suff=args.use_suff)
+    X2, y2 = load_roi_data(args.root, args.test_roi, test_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir, use_suff=args.use_suff)
 
     
     decoder = CrossModalityDecoder(
@@ -75,8 +78,11 @@ def run_cross_noalign(args):
     train_epoch, test_epoch, suf = get_epochs(args.option, 'LS')
     tmin, tmax, note = get_times(decode_type, args.case)
 
-    X1, y1 = load_roi_data(args.root, args.train_roi, train_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir)
-    X2, y2 = load_roi_data(args.root, args.test_roi, test_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir)
+    if args.use_suff:
+        note += f'_{args.use_suff}'
+
+    X1, y1 = load_roi_data(args.root, args.train_roi, train_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir, use_suff=args.use_suff)
+    X2, y2 = load_roi_data(args.root, args.test_roi, test_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir, use_suff=args.use_suff)
 
     pipeline = make_pipeline(
         StandardScaler(),
@@ -118,7 +124,10 @@ def run_within(args):
     epoch = args.option
     tmin, tmax, note = get_times(decode_type, args.case)
 
-    X, y = load_roi_data(args.root, args.train_roi, epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir)
+    if args.use_suff:
+        note += f'-{args.use_suff}'
+
+    X, y = load_roi_data(args.root, args.train_roi, epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir, use_suff=args.use_suff)
 
     decoder = WithinModalityDecoder(
         estimator= build_estimator(),
@@ -196,8 +205,11 @@ def run_condition_noalign(args):
     train_epoch, test_epoch, suf = get_epochs(args.option, use_suff=None)
     tmin, tmax, note = get_times(decode_type, args.case)
 
-    X1, y1 = load_condition_data(args.root, args.train_roi, train_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir)
-    X2, y2 = load_condition_data(args.root, args.test_roi, test_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir)
+    if args.use_suff:
+        note += f'_{args.use_suff}'
+
+    X1, y1 = load_condition_data(args.root, args.train_roi, train_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir, use_suff=args.use_suff)
+    X2, y2 = load_condition_data(args.root, args.test_roi, test_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir, use_suff=args.use_suff)
     pipeline = make_pipeline(
         # StandardScaler(),
         # PCA(n_components=0.8),
@@ -242,8 +254,11 @@ def run_condition_align(args):
     train_epoch, test_epoch, suf = get_epochs(args.option, use_suff=None)
     tmin, tmax, note = get_times(decode_type, args.case)
 
-    X1, y1 = load_condition_data(args.root, args.train_roi, train_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir)
-    X2, y2 = load_condition_data(args.root, args.test_roi, test_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir)
+    if args.use_suff:
+        note += f'_{args.use_suff}'
+
+    X1, y1 = load_condition_data(args.root, args.train_roi, train_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir, use_suff=args.use_suff)
+    X2, y2 = load_condition_data(args.root, args.test_roi, test_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir, use_suff=args.use_suff)
     decoder = CrossModalityDecoder(
         estimator = build_estimator(),
         n_repeats = args.n_iterations,
@@ -300,6 +315,7 @@ if __name__ == '__main__':
     parser.add_argument("--align", type=int, default=1)
     parser.add_argument("--case", type=str, default='whole')
     parser.add_argument("--use_dir", type=str, default=None)
+    parser.add_argument("--use_suff", type=str, default=None)
     args = parser.parse_args()
 
     if args.case == 'grid':
