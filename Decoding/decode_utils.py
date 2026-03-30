@@ -35,7 +35,8 @@ def load_roi_data(
     epoch_name,
     tmin,
     tmax,
-    use_dir=None
+    use_dir=None,
+    use_suff=None
 ):
     """Load and preprocess neural data from a specific brain region (ROI).
     
@@ -72,8 +73,13 @@ def load_roi_data(
         group_type = use_dir
     else:
         group_type = 'group'
+    
+    if use_suff:
+        fname = 'sig_indices_' + use_suff + '.json'
+    else:
+        fname = 'sig_indices.json'
     logging.info(f'Using stats directory: {group_type}')
-    with open(os.path.join(root, 'derivatives', 'stats', group_type, 'sig_indices.json'), 'r') as f:
+    with open(os.path.join(root, 'derivatives', 'stats', group_type, fname), 'r') as f:
         sig_idx = json.load(f)
     z_path = os.path.join(root, 'derivatives', 'stats', group_type, 'zscore')
     data = LabeledArray.fromfile(z_path)

@@ -175,3 +175,5 @@ WM,WM-hypointensities
 CC,CC_Posterior
 CP(L),Left-choroid-plexus
 CP(R),Right-choroid-plexus
+WM(R),Right-Cerebral-White-Matter
+WM(L),Left-Cerebral-White-Matter

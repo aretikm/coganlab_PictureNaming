@@ -68,9 +68,10 @@ if print_lengths:
     for key in sig.keys():
         print(f"# {key}: {len(sig[key])}")
 
-# from plotters import plot_brain
-# from group import get_color
-# fig = plot_brain(data, sig['stim_sound_LS'], get_color('stim'))
+from plotters import plot_brain
+from group import get_color
+all_elecs = list(range(0, len(data.labels[0])))
+fig = plot_brain(data, all_elecs, (0, 0, 0))
 # plot_brain(data, sig['stim_sound_JL'], get_color('sound'), fig=fig)
 
 # from utils.plotters import plot_wave

@@ -36,6 +36,8 @@ def get_color(cond, value=None):
     Returns:
         tuple: RGB color as a tuple of floats from 0 to 1
     '''
+    from matplotlib.colors import to_rgba
+
     if 'all' in cond:
         return (0,0,0)
     
@@ -52,7 +54,7 @@ def get_color(cond, value=None):
 
         ### when modality is same - use these
         'SM': (1, 0, 0), # red
-        'motor': (0, 0.48, 1), # blue
+        'motor': to_rgba('sienna'), #(0, 0.48, 1), # blue
         'stim': (0, 0.7, 0), # green
         'resp': (0.9, 0.6, 1), # purple
         'go': (0.8, 1, 0.1), # yellow
@@ -285,6 +287,12 @@ def replace_value(id, x, skip=True):
     if skip and x == 'LTO10' and '139' in id:
         logging.info(f"removing {x}")
         return None
+    if skip and x == 'LLeSL11' and '134' in id:
+        logging.info(f"removing {x}")
+        return None
+    if skip and x == 'LTPI10' and '138' in id:
+        logging.info(f"removing {x}")
+        return None
     # if skip and x[0:3] == 'LIA':
     #     logging.info(f"removing {x}")
     #     return None
@@ -430,16 +438,22 @@ def chs2atlas(chans_all, atlas='.BN_atlas', path_dir=None, spl='-'):
 
     # My Logic
     count = 0
+    unknowns=[]
     for ch in chans:
         try:
             label = ch_labels[ch]
             ch_labels_clean[ch] = label
+            if 'BN' in atlas:
+                ch_labels_roi[ch] = mapping_dict[label.split('_')[0]]
+            else:
+                ch_labels_roi[ch] = mapping_dict[label]
         except KeyError as e:
-            print(label)
+            unknowns.append((ch, label))
             ch_labels_clean[ch] = 'N/A'
+            ch_labels_roi[ch] = 'unknown'
         
 
-    return ch_labels_roi,ch_labels_clean
+    return ch_labels_roi,ch_labels_clean, unknowns
 
 
 def count_rois(ch_labels_roi, picks):
@@ -1087,17 +1101,17 @@ def get_conjunctions(sig_idx):
     sig_idx['delay_common_AV'] = sig_idx['delay_sound'] & sig_idx['delay_visual']
 
     # conjunction with other categories
-    sig['delay_SM_sound_AV'] = sig['delay_sound'] & sig['SM_sound_AV']
-    sig['delay_SM_common_A'] = sig['delay_sound'] & sig['SM_common_AV']
-    sig['delay_motor_sound'] = sig['delay_sound'] & sig['motor_sound']
-    sig['delay_sensory_sound'] = sig['delay_sound'] & sig['sensory_sound']
-    sig['delay_sound_only'] = sig['delay_sound'] - sig['delay_SM_sound_AV']  - sig['delay_SM_common_A'] - sig['delay_motor_sound'] - sig['delay_sensory_sound']
+    sig_idx['delay_SM_sound_AV'] = sig_idx['delay_sound'] & sig_idx['SM_sound_AV']
+    sig_idx['delay_SM_common_A'] = sig_idx['delay_sound'] & sig_idx['SM_common_AV']
+    sig_idx['delay_motor_sound'] = sig_idx['delay_sound'] & sig_idx['motor_sound']
+    sig_idx['delay_sensory_sound'] = sig_idx['delay_sound'] & sig_idx['sensory_sound']
+    sig_idx['delay_sound_only'] = sig_idx['delay_sound'] - sig_idx['delay_SM_sound_AV']  - sig_idx['delay_SM_common_A'] - sig_idx['delay_motor_sound'] - sig_idx['delay_sensory_sound']
 
-    sig['delay_SM_visual_AV'] = sig['delay_visual'] & sig['SM_visual_AV']
-    sig['delay_SM_common_V'] = sig['delay_visual'] & sig['SM_common_AV']
-    sig['delay_motor_visual'] = sig['delay_visual'] & sig['motor_visual']
-    sig['delay_sensory_visual'] = sig['delay_visual'] & sig['sensory_visual']
-    sig['delay_visual_only'] = sig['delay_visual'] - sig['delay_SM_visual_AV'] - sig['delay_SM_common_V'] - sig['delay_motor_visual'] - sig['delay_sensory_visual']
+    sig_idx['delay_SM_visual_AV'] = sig_idx['delay_visual'] & sig_idx['SM_visual_AV']
+    sig_idx['delay_SM_common_V'] = sig_idx['delay_visual'] & sig_idx['SM_common_AV']
+    sig_idx['delay_motor_visual'] = sig_idx['delay_visual'] & sig_idx['motor_visual']
+    sig_idx['delay_sensory_visual'] = sig_idx['delay_visual'] & sig_idx['sensory_visual']
+    sig_idx['delay_visual_only'] = sig_idx['delay_visual'] - sig_idx['delay_SM_visual_AV'] - sig_idx['delay_SM_common_V'] - sig_idx['delay_motor_visual'] - sig_idx['delay_sensory_visual']
 
     return sig_idx
 
