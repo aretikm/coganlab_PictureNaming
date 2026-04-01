@@ -290,7 +290,6 @@ def drop_bad_trials(X, threshold=0.5):
     return X_clean, keep_mask
 
 
-
 def sample_fold(
     X,
     y,
@@ -1126,6 +1125,23 @@ def plot_tokens(data, y, elecs_used, tmin, tmax, title='', ax=None, figsize=(10,
 ################################ DECODING PLOTTING ##################################
 #####################################################################################
 #####################################################################################
+# helpers
+def get_group(roi):
+    if roi == 'SM_common_AIT':
+        return 'SM common'
+    elif 'SM_' in roi:
+        return 'Unique SM'
+    else:
+        return 'Sensory'
+
+def get_modality(epoch):
+    if 'sound' in epoch:
+        return 'sound'
+    elif 'image' in epoch:
+        return 'image'
+    elif 'text' in epoch:
+        return 'text'
+
 
 
 # Loading 1 dataset in. Loads in ALL data
@@ -1222,6 +1238,7 @@ def load_hdf5_cross_ST(path):
 
     return out
 
+
 def load_hdf5_cross_SW(path):
     """
     Load sliding window decoder HDF5 file.
@@ -1269,6 +1286,7 @@ def load_hdf5_cross_SW(path):
                 out[f"{k}"] = v
 
     return out
+
 
 def load_hdf5_within_SW(path):
     """
@@ -1378,8 +1396,8 @@ def load_decoding_results(root, sub_d, decode_type, case):
             func = load_hdf5_cross_ST
         elif decode_type == 'SW':
             func = load_hdf5_cross_SW
-    elif case == 'between':
-        func = load_hdf5_decoder
+    # elif case == 'between':
+    #     func = load_hdf5_decoder
     import pandas as pd
     target = os.path.join(root, "derivatives", "decoding", sub_d, decode_type)
     rows = []
@@ -1394,25 +1412,35 @@ def load_decoding_results(root, sub_d, decode_type, case):
                     rows.append(row)
                 except Exception as e:
                     print(f"Failed to load {fname}: {e}")
-    return pd.DataFrame(rows)
+
+    df = pd.DataFrame(rows)
+
+    if case == 'within':
+        df['group'] = df['ch'].apply(get_group)
+        df['modality'] = df['epoch'].apply(get_modality)
+        df['accs_mean'] = df['accs_iterations'].apply(np.mean)
+        df['accs_baseline_mean'] = df['accs_iterations_baseline'].apply(np.mean)
+        df['accs_sem'] = df['accs_iterations'].apply(lambda x: np.std(x))
+    
+    return df
 
 
-def load_all_SW(root, sub_d):
-    """
-    Walk the ST folder and return a pandas DataFrame.
-    """
-    import pandas as pd
-    target = os.path.join(root, "derivatives", "decoding", sub_d, "SW")
-    rows = []
-    count = 0
-    for dirpath, _, filenames in os.walk(target):
-        for fname in filenames:
-            if fname.endswith(".h5"):
-                full = os.path.join(dirpath, fname)
-                count += 1
-                try:
-                    row = load_hdf5_sliding_window(full)
-                    rows.append(row)
-                except Exception as e:
-                    print(f"Failed to load {fname}: {e}")
-    return pd.DataFrame(rows)
+# def load_all_SW(root, sub_d):
+#     """
+#     Walk the ST folder and return a pandas DataFrame.
+#     """
+#     import pandas as pd
+#     target = os.path.join(root, "derivatives", "decoding", sub_d, "SW")
+#     rows = []
+#     count = 0
+#     for dirpath, _, filenames in os.walk(target):
+#         for fname in filenames:
+#             if fname.endswith(".h5"):
+#                 full = os.path.join(dirpath, fname)
+#                 count += 1
+#                 try:
+#                     row = load_hdf5_sliding_window(full)
+#                     rows.append(row)
+#                 except Exception as e:
+#                     print(f"Failed to load {fname}: {e}")
+#     return pd.DataFrame(rows)
