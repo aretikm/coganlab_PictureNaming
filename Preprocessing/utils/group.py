@@ -308,7 +308,6 @@ def get_unique_subs(chans):
         number of unique subjects in dataset
     '''
     import numpy as np
-    from ieeg.calc.mat import LabeledArray
     subjs = [sub[0] for sub in chans.split()]
     unique = set(subjs)
     return unique
@@ -396,8 +395,63 @@ def save_wave(layout, fig, cond, directory=None):
     fig.savefig(cond_path, bbox_inches='tight')
 
 
-def chs2atlas(chans_all, atlas='.BN_atlas', path_dir=None, spl='-'):
-    ''' Convert channel names to atlas names (Adapted from Baishen)
+def chs2atlas(root, data, recon_dir=None, radius_mm=3, thresh=0.3,
+              atlas='.a2009s'):
+    import pandas as pd
+    chans = data.labels[0]
+    subs = get_unique_subs(chans)
+
+    if 'BN' in atlas: 
+        df = pd.read_csv('C:\\Users\\akm87\\Documents\\github\\coganlab_PictureNaming\\Preprocessing\\utils\\atlas.csv')
+        mapping_dict = {}
+        for index, row in df.iterrows():
+            key = str(row['Anatomical and modified Cyto-architectonic descriptions']).split(',')[0]
+            value = str(row['Left and Right Hemisphere']).split('_')[0]
+            mapping_dict[key] = value
+        mapping_dict['TE1.0/TE1.2'] = 'STG'
+    elif 'a2009s' in atlas:
+        df = pd.read_csv('C:\\Users\\akm87\\Documents\\github\\coganlab_PictureNaming\\Preprocessing\\utils\\a2009s.csv')
+        mapping_dict = dict(zip(df['atlas_label'], df['gross_label']))
+
+    ch_labels = {}
+    unknowns=[]
+    ch_labels_roi = {}
+    for sub in subs:
+        print(f'Processing {sub}...')
+        labels, _ = process_sub(root,
+                                sub,
+                                radius_mm=radius_mm, 
+                                thresh=thresh, 
+                                sub_dir=recon_dir)
+        
+        for i, ch in enumerate(chans):
+            if not sub in ch:
+                continue
+            
+            chan = ch.split('-')[-1]
+            label = labels.get(chan, 'Unknown')
+
+            ch_labels[ch] = label
+
+            try:
+                if 'BN' in atlas:
+                    ch_labels_roi[ch] = mapping_dict[label.split('_')[0]]
+                else:
+                    ch_labels_roi[ch] = mapping_dict[label]
+            except KeyError as e:
+                unknowns.append((ch, label))
+                ch_labels_roi[ch] = 'unknown'
+    
+    
+    return ch_labels, ch_labels_roi, unknowns
+
+
+def chs2atlas_old(chans_all, atlas='.BN_atlas', path_dir=None, spl='-'):
+    ''' 
+    Old version, doesn't take into account the fact that the first label could be 
+    white matter but there is a 30% or greater overlap with another actual ROI.
+
+    Convert channel names to atlas names (Adapted from Baishen)
     Args:
         chans_all (list?): list of channel names
     '''
@@ -623,9 +677,9 @@ def get_sub_AM(inst: Signal | mne.Info | str) -> str:
     # If it's already a string
     if isinstance(inst, str):
         # Special case for 107
-        if inst == "107" or inst == "107B" or inst == "D107B":
+        if '107' in inst:
             return "D107B"
-        if inst == "139" or inst == "139A" or inst == "D139A":
+        if '139' in inst:
             return "D139A"
         # Otherwise keep old behavior
         return f"{inst[0]}{int(inst[1:])}"
@@ -796,7 +850,7 @@ def plot_on_average_AM(sigs: Signal | str | mne.Info | list[Signal | str],
     return fig
 
 
-def remove_wm(data, sigs):
+def remove_wm_old(data, sigs):
     from ieeg.viz.mri import subject_to_info, gen_labels
 
     bad_words = ('Unknown', 'unknown', 'hypointensities', 'White-Matter')
@@ -837,6 +891,173 @@ def remove_wm(data, sigs):
         new_sigs[key] = s - set(wm)
     
     return new_sigs
+
+
+def load_coords(root, sub):
+    from mne_bids import BIDSPath
+    import pandas as pd
+
+    elec_path = BIDSPath(
+        root=os.path.join(root, 'derivatives', 'clean'),
+        subject=sub,
+        suffix='electrodes',
+        extension='.tsv',
+        datatype='ieeg'
+    ).match()[0]
+
+    df = pd.read_csv(elec_path, sep='\t')
+    df = df.dropna(subset=['x','y','z'])
+
+    return df[['name', 'x', 'y', 'z']]
+
+
+def parcellate_coords_sphere(df_coords, atlas_data, id_to_name, thresh=0.3, radius_mm=10):
+    results = {}
+    fractions = {}
+
+    r_vox = int(np.ceil(radius_mm))
+    bad_words = ('Unknown', 'unknown', 'hypointensities', 'White-Matter')
+
+    for _, row in df_coords.iterrows():
+        name = row['name']
+        ras = np.array([row['x'], row['y'], row['z']], float)
+
+        # --- unit fix ---
+        if np.max(np.abs(ras)) < 10:
+            ras *= 1000
+
+        # --- RAS → voxel ---
+        i = int(np.round(128 - ras[0]))
+        j = int(np.round(128 - ras[2]))
+        k = int(126 + np.round(ras[1]))
+
+        i = np.clip(i, 0, atlas_data.shape[0]-1)
+        j = np.clip(j, 0, atlas_data.shape[1]-1)
+        k = np.clip(k, 0, atlas_data.shape[2]-1)
+
+        center_id = int(atlas_data[i, j, k])
+        center_name = id_to_name.get(center_id, str(center_id))
+
+        # --- define sphere bounds ---
+        i0, i1 = max(i-r_vox, 0), min(i+r_vox, atlas_data.shape[0]-1)
+        j0, j1 = max(j-r_vox, 0), min(j+r_vox, atlas_data.shape[1]-1)
+        k0, k1 = max(k-r_vox, 0), min(k+r_vox, atlas_data.shape[2]-1)
+
+        ii, jj, kk = np.mgrid[i0:i1+1, j0:j1+1, k0:k1+1]
+        dist = np.sqrt((ii-i)**2 + (jj-j)**2 + (kk-k)**2)
+        mask = dist <= radius_mm
+
+        sphere_vals = atlas_data[i0:i1+1, j0:j1+1, k0:k1+1][mask].astype(int)
+
+        # --- edge case ---
+        if sphere_vals.size == 0:
+            results[name] = center_name
+            fractions[name] = 1.0
+            continue
+
+        vals, counts = np.unique(sphere_vals, return_counts=True)
+        order = np.argsort(-counts)
+
+        # --- pick_label logic ---
+        percent_thresh = thresh
+        center_is_bad = any(b in center_name for b in bad_words)
+
+        if not center_is_bad:
+            final = center_name
+            frac = np.sum(sphere_vals == center_id) / len(sphere_vals)
+        else:
+            final = None
+            frac = 0.0
+
+            for idx in order:
+                lid = int(vals[idx])
+                lname = id_to_name.get(lid, str(lid))
+                lfrac = counts[idx] / len(sphere_vals)
+
+                if not any(b in lname for b in bad_words) and lfrac > percent_thresh:
+                    final = lname
+                    frac = lfrac
+                    break
+
+            if final is None:
+                final = center_name
+                frac = np.sum(sphere_vals == center_id) / len(sphere_vals)
+
+        results[name] = final
+        fractions[name] = frac
+
+    return results, fractions
+
+
+def process_sub(root, sub, radius_mm=3, thresh=0.3, sub_dir=None):
+    from ieeg.viz.mri import get_sub_dir
+    import nibabel as nib
+    
+    directory ='C:\\Users\\akm87\\Documents\\github\\coganlab_PictureNaming'
+    utils = os.path.join(directory, 'Preprocessing', 'utils')
+
+    subj_dir = get_sub_dir(sub_dir)
+
+    sub_form = get_sub_AM(sub)
+    coords = load_coords(root, sub)
+    atlas_path = os.path.join(subj_dir, sub_form, 'mri', 'aparc.a2009s+aseg.mgz')
+    atlas = nib.load(atlas_path)
+    atlas_data = atlas.get_fdata().astype(int)
+
+    lutpath = os.path.join(utils, 'FreesurferColorLUT.txt')
+    id_to_name = {}
+    with open(lutpath) as f:
+        for line in f:
+            if line.strip() and not line.startswith('#'):
+                parts = line.split()
+                if parts[0].isdigit():
+                    id_to_name[int(parts[0])] = parts[1]
+
+    labels, fractions = parcellate_coords_sphere(
+        coords,
+        atlas_data,
+        id_to_name,
+        thresh=thresh,
+        radius_mm=radius_mm
+    )
+    return labels, fractions
+
+
+def remove_wm(root, data, sigs, recon_dir=None, radius_mm=3, thresh=0.3):
+    bad_words = ('Unknown', 'unknown', 'hypointensities', 'White-Matter')
+
+    chans = data.labels[0]
+    subs = get_unique_subs(chans)
+    wm = []
+    print(chans)
+   
+    for sub in subs:
+        print(f'Processing {sub}...')
+        labels, _ = process_sub(root,
+                                sub,
+                                radius_mm=radius_mm, 
+                                thresh=thresh, 
+                                sub_dir=recon_dir)
+
+        for i, ch in enumerate(chans):
+            if not sub in ch:
+                continue
+            
+            chan = ch.split('-')[-1]
+            label = labels.get(chan, 'Unknown')
+            
+            if any(w in label for w in bad_words):
+                wm.append(i)
+
+    wm = set(wm)
+
+    new_sigs = {}
+    for key, s in sigs.items():
+        removed = len(set(s) & wm)
+        print(f'{key}: Removing {removed} channels due to white matter labels')
+        new_sigs[key] = set(s) - wm
+
+    return new_sigs 
 
 
 def remove_A1(data_inp, ch_labels_roi, sig):

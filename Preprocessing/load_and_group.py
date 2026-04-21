@@ -60,14 +60,14 @@ def load_stats(out_path, data_type):
     return data
 
 
-def reload_sig_idx(out_path, mask, combos, rm_wm=True):
+def reload_sig_idx(root, out_path, mask, combos, rm_wm=True):
     out_f = os.path.join(out_path, 'sig_indices.json')
     sig_idx = get_sig_dict(mask, combos)
 
     sig = get_conjunctions(sig_idx)
     save_sig(sig, out_f)
 
-    sig_nowm = remove_wm(mask['stim_sound_LS'], sig)
+    sig_nowm = remove_wm(root, mask['stim_sound_LS'], sig)
     save_sig(sig_nowm, os.path.join(out_path, 'sig_indices_nowm.json'))
     print('Done')
 
@@ -334,7 +334,7 @@ temp_combos = [
 if __name__ == '__main__':
     # reload_data(root, subjects, conds, out_path, time=(-2,2))
     mask = load_stats(out_path, 'mask')
-    reload_sig_idx(out_path, mask, combos)
+    reload_sig_idx(root, out_path, mask, combos)
     # get_roi_specific()
 
 # reload_sig_idx(out_path, mask, combos)
