@@ -40,7 +40,7 @@ def run_cross(args):
     tmin, tmax, note = get_times(decode_type, args.case)
 
     if args.use_suff:
-        note += f'_{args.use_suff}'
+        note += f'-{args.use_suff}'
 
     X1, y1 = load_roi_data(args.root, args.train_roi, train_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir, use_suff=args.use_suff)
     X2, y2 = load_roi_data(args.root, args.test_roi, test_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir, use_suff=args.use_suff)
@@ -79,7 +79,7 @@ def run_cross_noalign(args):
     tmin, tmax, note = get_times(decode_type, args.case)
 
     if args.use_suff:
-        note += f'_{args.use_suff}'
+        note += f'-{args.use_suff}'
 
     X1, y1 = load_roi_data(args.root, args.train_roi, train_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir, use_suff=args.use_suff)
     X2, y2 = load_roi_data(args.root, args.test_roi, test_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir, use_suff=args.use_suff)
@@ -206,7 +206,7 @@ def run_condition_noalign(args):
     tmin, tmax, note = get_times(decode_type, args.case)
 
     if args.use_suff:
-        note += f'_{args.use_suff}'
+        note += f'-{args.use_suff}'
 
     X1, y1 = load_condition_data(args.root, args.train_roi, train_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir, use_suff=args.use_suff)
     X2, y2 = load_condition_data(args.root, args.test_roi, test_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir, use_suff=args.use_suff)
@@ -255,7 +255,7 @@ def run_condition_align(args):
     tmin, tmax, note = get_times(decode_type, args.case)
 
     if args.use_suff:
-        note += f'_{args.use_suff}'
+        note += f'-{args.use_suff}'
 
     X1, y1 = load_condition_data(args.root, args.train_roi, train_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir, use_suff=args.use_suff)
     X2, y2 = load_condition_data(args.root, args.test_roi, test_epoch, tmin=tmin, tmax=tmax, use_dir=args.use_dir, use_suff=args.use_suff)
