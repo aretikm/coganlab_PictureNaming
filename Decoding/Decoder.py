@@ -836,14 +836,14 @@ class CrossModalityNoAlignment(BaseDecoder):
         from ieeg.calc.oversample import MinimumNaNSplit
         from sklearn.metrics import accuracy_score
         from decode_utils import sample_fold, balance_datasets
+        
+        X1, y1, X2, y2 = balance_datasets(X1, y1, X2, y2)
 
         cv = MinimumNaNSplit(n_splits=self.n_splits, n_repeats=1)
         splits = list(cv.split(X1, y1))
         preds = []
         y_trues = []
         fold_accs = []
-
-        X1, y1, X2, y2 = balance_datasets(X1, y1, X2, y2)
 
         def one_fold(tr, te):
             # split into training and testing
