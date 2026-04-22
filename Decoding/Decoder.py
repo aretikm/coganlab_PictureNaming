@@ -332,6 +332,7 @@ class WithinModalityDecoder(BaseDecoder):
     def one_fold(self, X, y, tr, te):
         from sklearn.metrics import accuracy_score
         from decode_utils import sample_fold
+        
         X_tr, X_te, y_tr, y_te = sample_fold(X, y, tr, te)
         # est = clone(self.estimator)
 
@@ -637,7 +638,9 @@ class CrossModalityDecoder(BaseDecoder):
         '''
         from ieeg.calc.oversample import MinimumNaNSplit
         from sklearn.metrics import accuracy_score
-        from decode_utils import sample_fold, stratified_half_split
+        from decode_utils import sample_fold, stratified_half_split, balance_datasets
+
+        X1, y1, X2, y2 = balance_datasets(X1, y1, X2, y2)
 
         cv = MinimumNaNSplit(n_splits=self.n_splits, n_repeats=1)
         splits = list(cv.split(X1, y1))
@@ -832,13 +835,15 @@ class CrossModalityNoAlignment(BaseDecoder):
         '''Fit the decoder using cross-validation.'''
         from ieeg.calc.oversample import MinimumNaNSplit
         from sklearn.metrics import accuracy_score
-        from decode_utils import sample_fold
+        from decode_utils import sample_fold, balance_datasets
 
         cv = MinimumNaNSplit(n_splits=self.n_splits, n_repeats=1)
         splits = list(cv.split(X1, y1))
         preds = []
         y_trues = []
         fold_accs = []
+
+        X1, y1, X2, y2 = balance_datasets(X1, y1, X2, y2)
 
         def one_fold(tr, te):
             # split into training and testing
@@ -865,6 +870,7 @@ class CrossModalityNoAlignment(BaseDecoder):
         # Run cross-validation with progress bar
         results = Parallel(n_jobs=self.n_jobs)(
             delayed(one_fold)(tr, te) for tr, te in splits )
+        # results = [one_fold(tr, te) for tr, te in tqdm(splits, desc="CV folds")]
         
         for pred, y_te, acc, metadata in results:
             preds.append(pred)

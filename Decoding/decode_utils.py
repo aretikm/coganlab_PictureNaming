@@ -290,6 +290,51 @@ def drop_bad_trials(X, threshold=0.5):
     return X_clean, keep_mask
 
 
+def balance_datasets(X1, y1, X2, y2):
+    """
+    Subselect trials from (X1, y1) to match class distribution of (X2, y2)
+
+    Parameters
+    ----------
+    X1 : np.ndarray (n_trials1, n_chans, n_time)
+    y1 : array-like (n_trials1,)
+    X2 : np.ndarray (n_trials2, n_chans, n_time)
+    y2 : array-like (n_trials2,)
+    """
+
+    o1, c1, t1 = X1.shape
+    o2, c2, t2 = X2.shape
+
+    if o1 == o2:
+        return X1, y1, X2, y2
+    
+    if o1 > o2:
+        X_large, y_large, X_small, y_small = X1, y1, X2, y2
+    else:
+        X_large, y_large, X_small, y_small = X2, y2, X1, y1
+
+    uniq_classes, counts = np.unique(y_small, return_counts=True)
+    targets = dict(zip(uniq_classes, counts))
+
+    X_new = []
+    y_new = []
+
+    for cl in uniq_classes:
+        idx_large = np.where(y_large == cl)[0]
+        selected_idx = np.random.choice(idx_large, size=targets[cl], replace=False)
+
+        X_new.append(X_large[selected_idx])
+        y_new.append(y_large[selected_idx])
+
+    X_new = np.concatenate(X_new, axis=0)
+    y_new = np.concatenate(y_new, axis=0)
+
+    if o1 > o2:
+        return X_new, y_new, X_small, y_small
+    else:
+        return X_small, y_small, X_new, y_new
+
+
 def sample_fold(
     X,
     y,
