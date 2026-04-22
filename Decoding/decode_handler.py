@@ -327,7 +327,7 @@ if __name__ == '__main__':
         else:
             run_condition_noalign(args)
 
-    elif args.case == 'cross':
+    elif args.case == 'cross' or args.case == 'pre_resp' or args.case == 'resp':
         logging.info('Cross-Modality Decoding Selected')
         if args.align:
             run_cross(args)
