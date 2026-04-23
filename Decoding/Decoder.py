@@ -876,9 +876,19 @@ class CrossModalityNoAlignment(BaseDecoder):
             preds.append(pred)
             y_trues.append(y_te)
             fold_accs.append(acc)
+
+        try:
+            self.preds_ = np.array(preds)
+        except ValueError:
+            self.preds_ = preds  # if preds are of different shapes (e.g. due to NaN folds), keep as list   
         
-        self.preds_ = np.array(preds)
-        self.y_true_ = np.array(y_trues)
+        try: 
+            self.y_true_ = np.array(y_trues)
+        except ValueError:
+            self.y_true_ = y_trues  # if y_trues are of different shapes (e.g. due to NaN folds), keep as list
+        
+        # self.preds_ = preds
+        # self.y_true_ = y_trues
         self.fold_accs_ = np.array(fold_accs)
         self.metadata = metadata
 
