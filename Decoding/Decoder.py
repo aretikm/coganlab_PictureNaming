@@ -920,10 +920,16 @@ class CrossModalityNoAlignment(BaseDecoder):
             self.fold_accs_iterations_ = np.array(fold_accs_all)
             self.accs_iterations_ = np.array(accs_all)
         else:
-            setattr(self, f'preds_iterations_{store_key}', np.array(preds_all))
-            setattr(self, f'y_true_iterations_{store_key}', np.array(ytrues_all))
-            setattr(self, f'fold_accs_iterations_{store_key}', np.array(fold_accs_all))
-            setattr(self, f'accs_iterations_{store_key}', np.array(accs_all))
+            try: 
+                setattr(self, f'preds_iterations_{store_key}', np.array(preds_all))
+                setattr(self, f'y_true_iterations_{store_key}', np.array(ytrues_all))
+                setattr(self, f'fold_accs_iterations_{store_key}', np.array(fold_accs_all))
+                setattr(self, f'accs_iterations_{store_key}', np.array(accs_all))
+            except ValueError:
+                setattr(self, f'preds_iterations_{store_key}', preds_all)  # if preds are of different shapes (e.g. due to NaN folds), keep as list
+                setattr(self, f'y_true_iterations_{store_key}', ytrues_all)  # if y_trues are of different shapes (e.g. due to NaN folds), keep as list
+                setattr(self, f'fold_accs_iterations_{store_key}', np.array(fold_accs_all))
+                setattr(self, f'accs_iterations_{store_key}', np.array(accs_all))
 
         return np.mean(accs_all, axis=0) 
 
