@@ -327,14 +327,14 @@ if __name__ == '__main__':
         else:
             run_condition_noalign(args)
 
-    elif args.case == 'cross' or args.case == 'pre_resp' or args.case == 'resp':
+    elif args.case == 'cross':
         logging.info('Cross-Modality Decoding Selected')
         if args.align:
             run_cross(args)
         else:
             run_cross_noalign(args)
 
-    elif args.case == 'within':
+    elif args.case == 'within' or args.case == 'pre_resp':
         logging.info('Within-Modality Decoding Selected')
         args.test_roi = None
         run_within(args)

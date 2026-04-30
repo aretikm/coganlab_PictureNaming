@@ -456,6 +456,7 @@ def get_times(decode_type, window):
                 tmin, tmax = -0.5, 0.5
             case 'condition':
                 tmin, tmax = 0, 1
+
     elif decode_type == "SW":
         match note:
             case 'within':
