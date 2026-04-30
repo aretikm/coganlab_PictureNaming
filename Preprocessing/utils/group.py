@@ -1081,7 +1081,7 @@ def remove_A1(data_inp, ch_labels_roi, sig):
     return sig_no_a1        
 
 
-def get_conjunctions_old(sig):
+def get_conjunctions_oldest(sig):
     '''This function does conjunctions to keep this more organized and returns sig
 
     '''
@@ -1173,6 +1173,169 @@ def get_conjunctions_old(sig):
 
     sig['motor_common_AV'] = sig['motor_sound'] & sig['motor_visual']
     sig['motor_common_AIT'] = sig['motor_sound'] & sig['motor_image'] & sig['motor_text']
+
+    sig['resp_common_AIT'] = sig['resp_sound_LS'] & sig['resp_image_LS'] & sig['resp_text_LS']
+    sig['resp_common_AV'] = sig['resp_sound_LS'] & sig['resp_visual_LS']
+
+    sig['delay_common_AIT'] = sig['sound_delay'] & sig['image_delay'] & sig['text_delay']
+    sig['delay_common_AV'] = sig['sound_delay'] & sig['visual_delay']
+
+    #### ALLS #### (SET |)
+    sig['SM_all_AV'] = sig['sound_SM'] | sig['visual_SM']
+    sig['SM_all_AIT'] = sig['sound_SM'] | sig['image_SM'] | sig['text_SM']
+
+    sig['motor_all_AV'] = sig['motor_sound'] | sig['motor_visual']
+    sig['motor_all_AIT'] = sig['motor_sound'] | sig['motor_text'] | sig['motor_image']
+
+    sig['delay_all_AIT'] = sig['sound_delay'] | sig['image_delay'] | sig['text_delay']
+    sig['delay_all_AV'] = sig['sound_delay'] | sig['visual_delay']
+
+
+    #### DELAY COMPARISONS ####
+    # not split by common and unique
+    sig['delay_SM_sound'] = sig['sound_delay'] & sig['sound_SM']
+    sig['delay_motor_sound'] = sig['sound_delay'] & sig['motor_sound']
+    sig['delay_sensory_sound'] = sig['sound_delay'] & sig['sensory_sound']
+    sig['delay_sound_only'] = sig['sound_delay'].difference(sig['delay_SM_sound'], sig['delay_motor_sound'], sig['delay_sensory_sound'])
+
+
+    sig['delay_SM_image'] = sig['image_delay'] & sig['image_SM']
+    sig['delay_motor_image'] = sig['image_delay'] & sig['motor_image']
+    sig['delay_sensory_image'] = sig['image_delay'] & sig['sensory_image']
+    sig['delay_image_only'] = sig['image_delay'].difference(sig['delay_SM_image'], sig['delay_motor_image'], sig['delay_sensory_image'])
+
+    sig['delay_SM_text'] = sig['text_delay'] & sig['text_SM']
+    sig['delay_motor_text'] = sig['text_delay'] & sig['motor_text']
+    sig['delay_sensory_text'] = sig['text_delay'] & sig['sensory_text']
+    sig['delay_text_only'] = sig['text_delay'].difference(sig['delay_SM_text'], sig['delay_motor_text'], sig['delay_sensory_text'])
+
+    sig['delay_SM_visual'] = sig['visual_delay'] & sig['visual_SM']
+    sig['delay_motor_visual'] = sig['visual_delay'] & sig['motor_visual']
+    sig['delay_sensory_visual'] = sig['visual_delay'] & sig['sensory_visual']
+    sig['delay_visual_only'] = sig['visual_delay'].difference(sig['delay_SM_visual'], sig['delay_motor_visual'], sig['delay_sensory_visual'])
+
+    #split by common and unique
+    sig['delay_SM_sound_A'] = sig['sound_delay'] & sig['sound_SM_AV']
+    sig['delay_SM_common_A'] = sig['sound_delay'] & sig['SM_common_AV'] 
+    sig['delay_sound_only_A'] = sig['sound_delay'].difference(sig['delay_SM_sound_A'], sig['delay_SM_common_A'], sig['delay_motor_sound'], sig['delay_sensory_sound'])
+
+    sig['delay_SM_visual_V'] = sig['visual_delay'] & sig['visual_SM_AV']
+    sig['delay_SM_common_V'] = sig['visual_delay'] & sig['SM_common_AV'] 
+    sig['delay_visual_only_v'] = sig['visual_delay'].difference(sig['delay_SM_visual_V'], sig['delay_SM_common_V'], sig['delay_motor_visual'], sig['delay_sensory_visual'])
+    
+    sig['pre_motor_sound'] = sig['resp_sound_pre'] - sig['sensory_sound'] - sig['sensory_text']
+    sig['pre_motor_image'] = sig['resp_image_pre'] - sig['sensory_image'] - sig['stim_text_LS'] - sig['sensory_sound']
+    sig['pre_motor_text'] = sig['resp_text_pre'] - sig['sensory_text'] - sig['sensory_sound']
+
+    sig['pre_motor_all'] = sig['pre_motor_sound'] | sig['pre_motor_image'] | sig['pre_motor_text']
+    sig['pre_motor_common'] = sig['pre_motor_sound'] & sig['pre_motor_image'] & sig['pre_motor_text']
+
+    return sig
+
+
+def get_conjunctions_old(sig):
+    '''This function does conjunctions to keep this more organized and returns sig
+
+    '''
+    all_elecs = set()
+    for key in sig.keys():
+        if type(sig[key]) is not set:
+            sig[key] = set(sig[key])
+        all_elecs |= sig[key]
+    sig['all_elecs'] = all_elecs
+    ##### STIMS #####
+    sig['stim_sound'] = sig['stim_sound_LS']
+    sig['stim_image'] = sig['stim_image_LS']
+    sig['stim_text'] = sig['stim_text_LS']
+    sig['stim_visual'] = sig['stim_visual_LS']
+
+    ##### SENSORIMOTOR #####
+    sig['pre_artic'] = sig['post_go'] & sig['pre_resp'] # pre articulation. period after go cue and before response onset
+    sig['sound_SM'] = sig['stim_sound_LS'] & sig['pre_artic'] # sound sensorimotor
+    sig['image_SM'] = sig['stim_image_LS'] & sig['pre_artic'] # image sensorimotor
+    sig['text_SM'] = sig['stim_text_LS'] & sig['pre_artic'] # text sensorimotor
+    sig['visual_SM'] = sig['stim_visual_LS'] & sig['pre_artic'] # visual sensorimotor, where visual is text and image
+
+    ##### SENSORY #####
+    sig['sensory_sound'] = sig['stim_sound_LS'] - sig['sound_SM'] - sig['resp_sound_pre'] 
+    sig['sensory_image'] = sig['stim_image_LS'] - sig['image_SM'] - sig['resp_image_pre']
+    sig['sensory_text'] = sig['stim_text_LS']  - sig['text_SM'] - sig['resp_text_pre']
+    sig['sensory_visual'] = sig['stim_visual_LS'] - sig['visual_SM'] #- sig['resp_visual_pre']
+
+    #### MOTOR ####
+    sig['motor_sound'] = sig['resp_sound_pre'] - sig['stim_sound'] - sig['stim_text']
+    sig['motor_image'] = sig['resp_image_pre'] - sig['stim_image'] - sig['stim_sound'] - sig['stim_text']
+    sig['motor_text'] = sig['resp_text_pre'] - sig['stim_text'] - sig['stim_sound']
+    sig['motor_visual'] = sig['resp_visual_pre'] - sig['stim_visual'] - sig['stim_sound'] - sig['stim_text']
+
+    #### TRIAL ####
+    sig['sound_trial'] = sig['stim_sound_LS'] & sig['resp_sound_LS']
+    sig['image_trial'] = sig['stim_image_LS'] & sig['resp_image_LS']
+    sig['text_trial'] = sig['stim_text_LS'] & sig['resp_text_LS']
+    sig['visual_trial'] = sig['stim_visual_LS'] & sig['resp_visual_LS']
+
+    #### DELAY ####
+    sig['sound_delay'] = sig['post_aud'] & sig['pre_go']
+    sig['image_delay'] = sig['post_image'] & sig['pre_go']
+    sig['text_delay'] = sig['post_text'] & sig['pre_go']
+    sig['visual_delay'] = sig['post_visual'] & sig['pre_go']
+
+
+    #### UNIQUES #### (SET -)
+    # STIM #
+    sig['stim_sound_AIT'] = sig['stim_sound_LS'].difference(sig['stim_image_LS'], sig['stim_text_LS'])
+    sig['stim_image_AIT'] = sig['stim_image_LS'].difference(sig['stim_sound_LS'], sig['stim_text_LS'])
+    sig['stim_text_AIT'] = sig['stim_text_LS'].difference(sig['stim_sound_LS'], sig['stim_image_LS'])
+    
+    # SENSORIMOTOR #
+    sig['sound_SM_AIT'] = sig['sound_SM'].difference(sig['image_SM'], sig['text_SM'])
+    sig['image_SM_AIT'] = sig['image_SM'].difference(sig['sound_SM'], sig['text_SM'])
+    sig['text_SM_AIT'] = sig['text_SM'].difference(sig['sound_SM'], sig['image_SM'])
+
+    sig['visual_SM_AV'] = sig['visual_SM'].difference(sig['sound_SM'])
+    sig['sound_SM_AV'] = sig['sound_SM'].difference(sig['visual_SM'])
+
+    # MOTOR # 
+    sig['sound_motor_AIT'] = sig['motor_sound'].difference(sig['motor_image'], sig['motor_text'])
+    sig['image_motor_AIT'] = sig['motor_image'].difference(sig['motor_sound'], sig['motor_text'])
+    sig['text_motor_AIT'] = sig['motor_text'].difference(sig['motor_sound'], sig['motor_image'])
+
+    sig['sound_motor_AV'] = sig['motor_sound'].difference(sig['motor_visual'])
+    sig['visual_motor_AV'] = sig['motor_visual'].difference(sig['motor_sound'])
+
+    # SENSORY #
+    sig['sound_sensory_AIT'] = sig['sensory_sound'].difference(sig['sensory_image'], sig['sensory_text'])
+    sig['image_sensory_AIT'] = sig['sensory_image'].difference(sig['sensory_sound'], sig['sensory_text'])
+    sig['text_sensory_AIT'] = sig['sensory_text'].difference(sig['sensory_sound'], sig['sensory_image'])
+
+    sig['visual_sensory_AV'] = sig['sensory_visual'].difference(sig['sensory_sound'])
+    sig['sound_sensory_AV'] = sig['sensory_sound'].difference(sig['sensory_visual'])
+
+    # TRIAL #
+    sig['sound_trial_AIT'] = sig['sound_trial'].difference(sig['image_trial'], sig['text_trial'])
+    sig['image_trial_AIT'] = sig['image_trial'].difference(sig['sound_trial'], sig['text_trial'])
+    sig['text_trial_AIT'] = sig['text_trial'].difference(sig['sound_trial'], sig['image_trial'])
+
+    sig['sound_trial_AV'] = sig['sound_trial'].difference(sig['visual_trial'])
+    sig['visual_trial_AV'] = sig['visual_trial'].difference(sig['sound_trial'])
+
+    # DELAY #
+    sig['sound_delay_AIT'] = sig['sound_delay'].difference(sig['image_delay'], sig['text_delay'])
+    sig['image_delay_AIT'] = sig['image_delay'].difference(sig['sound_delay'], sig['text_delay'])
+    sig['text_delay_AIT'] = sig['text_delay'].difference(sig['sound_delay'], sig['image_delay'])
+
+    sig['sound_delay_AV'] = sig['sound_delay'].difference(sig['visual_delay'])
+    sig['visual_delay_AV'] = sig['visual_delay'].difference(sig['sound_delay'])
+
+    #### COMMONS #### (SET &)
+    sig['SM_common_AV'] = sig['sound_SM'] & sig['visual_SM']
+    sig['SM_common_AIT'] = sig['sound_SM'] & sig['text_SM'] & sig['image_SM']
+
+    sig['motor_common_AV'] = sig['motor_sound'] & sig['motor_visual']
+    sig['motor_common_AIT'] = sig['motor_sound'] & sig['motor_image'] & sig['motor_text']
+
+    sig['sensory_common_AV'] = sig['sensory_visual'] & sig['sensory_sound']
+    sig['sensory_common_AIT'] = sig['sensory_sound'] & sig['sensory_image'] & sig['sensory_text']
 
     sig['resp_common_AIT'] = sig['resp_sound_LS'] & sig['resp_image_LS'] & sig['resp_text_LS']
     sig['resp_common_AV'] = sig['resp_sound_LS'] & sig['resp_visual_LS']
@@ -1334,8 +1497,124 @@ def get_conjunctions(sig_idx):
     sig_idx['delay_sensory_visual'] = sig_idx['delay_visual'] & sig_idx['sensory_visual']
     sig_idx['delay_visual_only'] = sig_idx['delay_visual'] - sig_idx['delay_SM_visual_AV'] - sig_idx['delay_SM_common_V'] - sig_idx['delay_motor_visual'] - sig_idx['delay_sensory_visual']
 
+
+    # sensory & unique SM
+    sig_idx['stim_sound'] = sig_idx['sensory_sound_AIT'] | sig_idx['SM_sound_AIT']
+    sig_idx['stim_image'] = sig_idx['sensory_image_AIT'] | sig_idx['SM_image_AIT']
+    sig_idx['stim_text'] = sig_idx['sensory_text_AIT'] | sig_idx['SM_text_AIT']
+    # sig_idx['stim_visual'] = sig_idx['sensory_visual_AIT'] | sig_idx['SM_visual_AV']
     return sig_idx
 
+
+
+def get_conjunctions_test(sig_idx):
+
+    all_elecs = set()
+    for key in sig_idx.keys():
+        if type(sig_idx[key]) is not set:
+            sig_idx[key] = set(sig_idx[key])
+        all_elecs |= sig_idx[key]
+    sig_idx['all_elecs'] = all_elecs
+
+    # make for each modality
+    # Post go is 0.3-0.5 to remove early visual responses
+    # pre_artic = sig_idx['post_go'] & sig_idx['pre_resp_all']
+    sig_idx['pre_artic_sound'] = sig_idx['post_go_sound'] & sig_idx['pre_resp_sound']
+    sig_idx['pre_artic_image'] = sig_idx['post_go_image'] & sig_idx['pre_resp_image']
+    sig_idx['pre_artic_text'] = sig_idx['post_go_text'] & sig_idx['pre_resp_text']
+    sig_idx['pre_artic_visual'] = sig_idx['post_go_visual'] & sig_idx['pre_resp_visual']
+
+    # general ones
+    encoding = sig_idx['stim_sound_LS'] | sig_idx['stim_image_LS'] | sig_idx['stim_text_LS']
+    pre_artic = sig_idx['pre_artic_sound'] | sig_idx['pre_artic_image'] | sig_idx['pre_artic_text']
+
+    ## Encoding - Motor
+    sig_idx['sensory_sound'] = sig_idx['stim_sound_LS'] - pre_artic #- sig_idx['pre_artic_sound']
+    sig_idx['sensory_image'] = sig_idx['stim_image_LS'] - pre_artic #- sig_idx['pre_artic_image']
+    sig_idx['sensory_text'] = sig_idx['stim_text_LS'] - pre_artic #- sig_idx['pre_artic_text']
+    sig_idx['sensory_visual'] = sig_idx['stim_visual_LS'] - pre_artic #- sig_idx['pre_artic_visual']
+
+    ## Motor - Encoding
+    sig_idx['motor_sound'] = sig_idx['pre_artic_sound'] - encoding #- sig_idx['stim_sound_LS']
+    sig_idx['motor_image'] = sig_idx['pre_artic_image'] - encoding #- sig_idx['stim_image_LS']
+    sig_idx['motor_text'] = sig_idx['pre_artic_text'] - encoding #- sig_idx['stim_text_LS']
+    sig_idx['motor_visual'] = sig_idx['pre_artic_visual'] - encoding #- sig_idx['stim_visual_LS']
+
+    ## Encoding && Motor
+    sig_idx['SM_sound'] = sig_idx['stim_sound_LS'] & pre_artic #sig_idx['pre_artic_sound']
+    sig_idx['SM_image'] = sig_idx['stim_image_LS'] & pre_artic #sig_idx['pre_artic_image']
+    sig_idx['SM_text'] = sig_idx['stim_text_LS'] & pre_artic #sig_idx['pre_artic_text']
+    sig_idx['SM_visual'] = sig_idx['stim_visual_LS'] & pre_artic #sig_idx['pre_artic_visual']
+
+    ## Commons
+    sig_idx['sensory_common_AIT'] = sig_idx['sensory_sound'] & sig_idx['sensory_image'] & sig_idx['sensory_text']
+    sig_idx['motor_common_AIT'] = sig_idx['motor_sound'] & sig_idx['motor_image'] & sig_idx['motor_text']
+    sig_idx['SM_common_AIT'] = sig_idx['SM_sound'] & sig_idx['SM_image'] & sig_idx['SM_text']
+
+    sig_idx['sensory_common_AV'] = sig_idx['sensory_sound'] & sig_idx['sensory_visual']
+    sig_idx['motor_common_AV'] = sig_idx['motor_sound'] & sig_idx['motor_visual']
+    sig_idx['SM_common_AV'] = sig_idx['SM_sound'] & sig_idx['SM_visual']
+
+    # Uniques
+    sig_idx['SM_sound_AIT'] = sig_idx['SM_sound'] - sig_idx['SM_image'] - sig_idx['SM_text']
+    sig_idx['SM_image_AIT'] = sig_idx['SM_image'] - sig_idx['SM_sound'] - sig_idx['SM_text']
+    sig_idx['SM_text_AIT'] = sig_idx['SM_text'] - sig_idx['SM_sound'] - sig_idx['SM_image']
+    sig_idx['SM_sound_AV'] = sig_idx['SM_sound'] - sig_idx['SM_visual']
+    sig_idx['SM_visual_AV'] = sig_idx['SM_visual'] - sig_idx['SM_sound']
+
+    sig_idx['motor_sound_AIT'] = sig_idx['motor_sound'] - sig_idx['motor_image'] - sig_idx['motor_text']
+    sig_idx['motor_image_AIT'] = sig_idx['motor_image'] - sig_idx['motor_sound'] - sig_idx['motor_text']
+    sig_idx['motor_text_AIT'] = sig_idx['motor_text'] - sig_idx['motor_sound'] - sig_idx['motor_image']
+    sig_idx['motor_sound_AV'] = sig_idx['motor_sound'] - sig_idx['motor_visual']
+    sig_idx['motor_visual_AV'] = sig_idx['motor_visual'] - sig_idx['motor_sound']
+
+    sig_idx['sensory_sound_AIT'] = sig_idx['sensory_sound'] - sig_idx['sensory_image'] - sig_idx['sensory_text']
+    sig_idx['sensory_image_AIT'] = sig_idx['sensory_image'] - sig_idx['sensory_sound'] - sig_idx['sensory_text']
+    sig_idx['sensory_text_AIT'] = sig_idx['sensory_text'] - sig_idx['sensory_sound'] - sig_idx['sensory_image']
+    sig_idx['sensory_sound_AV'] = sig_idx['sensory_sound'] - sig_idx['sensory_visual']
+    sig_idx['sensory_visual_AV'] = sig_idx['sensory_visual'] - sig_idx['sensory_sound']
+
+    ## Delays ##
+    # All Delay
+    sig_idx['delay_sound'] = sig_idx['delay_sound_LS']
+    sig_idx['delay_image'] = sig_idx['delay_image_LS']
+    sig_idx['delay_text'] = sig_idx['delay_text_LS']
+    sig_idx['delay_visual'] = sig_idx['delay_visual_LS']
+
+    sig_idx['delay_all_AIT'] = sig_idx['delay_sound'] | sig_idx['delay_image'] | sig_idx['delay_text']
+    sig_idx['delay_all_AV'] = sig_idx['delay_sound'] | sig_idx['delay_visual']
+
+    # uniq delay
+    sig_idx['delay_sound_AIT'] = sig_idx['delay_sound'] - sig_idx['delay_image'] - sig_idx['delay_text']
+    sig_idx['delay_image_AIT'] = sig_idx['delay_image'] - sig_idx['delay_sound'] - sig_idx['delay_text']
+    sig_idx['delay_text_AIT'] = sig_idx['delay_text'] - sig_idx['delay_sound'] - sig_idx['delay_image']
+    sig_idx['delay_sound_AV'] = sig_idx['delay_sound'] - sig_idx['delay_visual']
+    sig_idx['delay_visual_AV'] = sig_idx['delay_visual'] - sig_idx['delay_sound']
+
+    # common delay
+    sig_idx['delay_common_AIT'] = sig_idx['delay_sound'] & sig_idx['delay_image'] & sig_idx['delay_text']
+    sig_idx['delay_common_AV'] = sig_idx['delay_sound'] & sig_idx['delay_visual']
+
+    # conjunction with other categories
+    sig_idx['delay_SM_sound_AV'] = sig_idx['delay_sound'] & sig_idx['SM_sound_AV']
+    sig_idx['delay_SM_common_A'] = sig_idx['delay_sound'] & sig_idx['SM_common_AV']
+    sig_idx['delay_motor_sound'] = sig_idx['delay_sound'] & sig_idx['motor_sound']
+    sig_idx['delay_sensory_sound'] = sig_idx['delay_sound'] & sig_idx['sensory_sound']
+    sig_idx['delay_sound_only'] = sig_idx['delay_sound'] - sig_idx['delay_SM_sound_AV']  - sig_idx['delay_SM_common_A'] - sig_idx['delay_motor_sound'] - sig_idx['delay_sensory_sound']
+
+    sig_idx['delay_SM_visual_AV'] = sig_idx['delay_visual'] & sig_idx['SM_visual_AV']
+    sig_idx['delay_SM_common_V'] = sig_idx['delay_visual'] & sig_idx['SM_common_AV']
+    sig_idx['delay_motor_visual'] = sig_idx['delay_visual'] & sig_idx['motor_visual']
+    sig_idx['delay_sensory_visual'] = sig_idx['delay_visual'] & sig_idx['sensory_visual']
+    sig_idx['delay_visual_only'] = sig_idx['delay_visual'] - sig_idx['delay_SM_visual_AV'] - sig_idx['delay_SM_common_V'] - sig_idx['delay_motor_visual'] - sig_idx['delay_sensory_visual']
+
+
+    # sensory & unique SM
+    sig_idx['stim_sound'] = sig_idx['sensory_sound_AIT'] | sig_idx['SM_sound_AIT']
+    sig_idx['stim_image'] = sig_idx['sensory_image_AIT'] | sig_idx['SM_image_AIT']
+    sig_idx['stim_text'] = sig_idx['sensory_text_AIT'] | sig_idx['SM_text_AIT']
+    # sig_idx['stim_visual'] = sig_idx['sensory_visual_AIT'] | sig_idx['SM_visual_AV']
+    return sig_idx
 
 
 

@@ -33,7 +33,7 @@ import h5py
 
 
 from group import load_arr_h5, get_sig_dict, save_sig, chs2atlas, format_chans, remove_wm
-from plotters import get_conjunctions
+from plotters import get_conjunctions, get_conjunctions_old
 import config as config
 import numpy as np
 
@@ -64,7 +64,8 @@ def reload_sig_idx(root, out_path, mask, combos, rm_wm=True):
     out_f = os.path.join(out_path, 'sig_indices.json')
     sig_idx = get_sig_dict(mask, combos)
 
-    sig = get_conjunctions(sig_idx)
+    # USING OLD CONJUNCTIONS FOR NOW
+    sig = get_conjunctions_old(sig_idx)
     save_sig(sig, out_f)
 
     sig_nowm = remove_wm(root, mask['stim_sound_LS'], sig)
@@ -229,7 +230,7 @@ old_combos=[
     ('stim_visual_LS', (1, 1.5), 'post_visual'),
 
     # regular ones, around stimulus presentation
-    ('stim_sound_LS', (0, 0.5), 'stim_sound_LS'),
+    ('stim_sound_LS', (0, 0.83), 'stim_sound_LS'),
     ('stim_image_LS', (0, 0.5), 'stim_image_LS'),
     ('stim_text_LS', (0, 0.5), 'stim_text_LS'),
     ('stim_visual_LS', (0, 0.5), 'stim_visual_LS'),
@@ -257,7 +258,7 @@ old_combos=[
 # delay: 1-1.25s relative to stim OFFset
 # go: 0.5s
 
-combos = [
+combos_notworking = [
     ('stim_sound_LS', (0, 0.83), 'stim_sound_LS'),
     ('stim_image_LS', (0, 1), 'stim_image_LS'),
     ('stim_text_LS', (0, 1), 'stim_text_LS'),
@@ -275,13 +276,21 @@ combos = [
     ('go_text_LS', (-1, 0), 'pre_go_text'),
     ('go_visual_LS', (-1, 0), 'pre_go_visual'),
 
-    ('go', (0.3, 0.5), 'post_go'),
+    ('resp', (-0.5, 0), 'pre_resp'),
+    ('go', (-1, 0), 'pre_go'),
+    ('go', (0, 0.5), 'post_go'),
 
     # after go cue
+    # ('go_sound_LS', (0, 0.2), 'post_go_sound'),
+    # ('go_image_LS', (0, 0.2), 'post_go_image'),
+    # ('go_text_LS', (0, 0.2), 'post_go_text'),
+    # ('go_visual_LS', (0, 0.2), 'post_go_visual'),
+
     ('go_sound_LS', (0.3, 0.5), 'post_go_sound'),
     ('go_image_LS', (0.3, 0.5), 'post_go_image'),
     ('go_text_LS', (0.3, 0.5), 'post_go_text'),
     ('go_visual_LS', (0.3, 0.5), 'post_go_visual'),
+
 
     # before resp onset
     ('resp_sound_LS', (-0.5, 0), 'pre_resp_sound'),
@@ -296,38 +305,56 @@ combos = [
     ('resp_visual_LS', (0, 0.5), 'post_resp_visual')
 
 ]
+combos = [
+    # special ones, before and after certain events
+    ('resp', (-0.5, 0), 'pre_resp'),
+    ('go', (-1, 0), 'pre_go'),
+    ('go', (0, 0.5), 'post_go'),
+    ('stim_sound_LS', (1, 1.5), 'post_aud'),
+    ('stim_image_LS', (1, 1.5), 'post_image'),
+    ('stim_text_LS', (1, 1.5), 'post_text'),
+    ('stim_visual_LS', (1, 1.5), 'post_visual'),
 
-temp_combos = [
+    # regular ones, around stimulus presentation
     ('stim_sound_LS', (0, 0.83), 'stim_sound_LS'),
     ('stim_image_LS', (0, 1), 'stim_image_LS'),
     ('stim_text_LS', (0, 1), 'stim_text_LS'),
     ('stim_visual_LS', (0, 1), 'stim_visual_LS'),
+    ('stim_sound_JL', (0, 0.83), 'stim_sound_JL'),
+    ('stim_image_JL', (0, 1), 'stim_image_JL'),
+    ('stim_text_JL', (0, 1), 'stim_text_JL'),
+    ('stim_visual_JL', (0, 1), 'stim_visual_JL'),
 
-    # shortest delays
-    ('stim_sound_LS', (0.83, 1.83), 'delay_sound_LS'),
-    ('stim_image_LS', (1, 2), 'delay_image_LS'),
-    ('stim_text_LS', (1, 2), 'delay_text_LS'),
-    ('stim_visual_LS', (1, 2), 'delay_visual_LS'),
+    # regular ones, around response
+    ('resp_sound_LS', (-0.5, 0.5), 'resp_sound_LS'),
+    ('resp_image_LS', (-0.5, 0.5), 'resp_image_LS'),
+    ('resp_text_LS', (-0.5, 0.5), 'resp_text_LS'),
+    ('resp_visual_LS', (-0.5, 0.5), 'resp_visual_LS'),
 
-    # before go cue
-    ('go', (-1, 0), 'pre_go'),
+    # strictly motor, before response
+    ('resp_sound_LS', (-0.5, 0), 'resp_sound_pre'),
+    ('resp_image_LS', (-0.5, 0), 'resp_image_pre'),
+    ('resp_text_LS', (-0.5, 0), 'resp_text_pre'),
+    ('resp_visual_LS', (-0.5, 0), 'resp_visual_pre')
+]
 
-    # after go cue, 300 ms after go cue onset to try and remove
-    # visual responses
-    ('go', (0.3, 0.5), 'post_go'),
 
-    # before resp onset
-    ('resp_sound_LS', (-0.5, 0), 'pre_resp_sound'),
-    ('resp_image_LS', (-0.5, 0), 'pre_resp_image'),
-    ('resp_text_LS', (-0.5, 0), 'pre_resp_text'),
-    ('resp_visual_LS', (-0.5, 0), 'pre_resp_visual'),
 
-    # after resp onset
-    ('resp_sound_LS', (0, 0.5), 'post_resp_sound'),
-    ('resp_image_LS', (0, 0.5), 'post_resp_image'),
-    ('resp_text_LS', (0, 0.5), 'post_resp_text'),
-    ('resp_visual_LS', (0, 0.5), 'post_resp_visual')
+combos_test = [
+    ("stim_sound_LS", (0, 0.8), "sound", "stim"),
+    ("stim_image_LS", (0, 1.0), "image", "stim"),
+    ("stim_text_LS",  (0, 1.0), "text",  "stim"),
+    ("stim_visual_LS",(0, 1.0), "visual","stim"),
 
+    ("go_sound_LS", (0, 0.2), "sound", "cue"),
+    ("go_image_LS", (0, 0.2), "image", "cue"),
+    ("go_text_LS",  (0, 0.2), "text",  "cue"),
+    ("go_visual_LS",(0, 0.2), "visual","cue"),
+
+    ("resp_sound_LS", (-0.5, 0), "sound", "motor"),
+    ("resp_image_LS", (-0.5, 0), "image", "motor"),
+    ("resp_text_LS",  (-0.5, 0), "text",  "motor"),
+    ("resp_visual_LS",(-0.5, 0), "visual","motor")
 ]
 
 
