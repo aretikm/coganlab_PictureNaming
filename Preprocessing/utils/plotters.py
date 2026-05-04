@@ -583,6 +583,7 @@ def delay_common_all(layout, data_orig, sig):
 
 def plot_wave(data_epo, sig_idx, cond, color, line_style=None, 
              fig=None, title=None, ylim=None, xlim=None, plot_individual=False, 
+             indiv_color='tab20',
              font_s=10, location='upper right', mask=None):
     ''' Function plots the mean waveform (plus SEM shading) for a specific condition using only the significant electrodes
     If plot_individual=True, also plots each channel's trace.
@@ -602,7 +603,7 @@ def plot_wave(data_epo, sig_idx, cond, color, line_style=None,
     if fig is None:
         fig, ax = plt.subplots(figsize=(10,4))
     else:
-        ax = plt.gca()
+        ax = fig
 
     times = data_epo.labels[1]
     times = [float(i) for i in times]
@@ -618,7 +619,11 @@ def plot_wave(data_epo, sig_idx, cond, color, line_style=None,
     # Plot individual traces if requested
     if plot_individual:
         sig_idx = list(sig_idx)
-        cmap = plt.get_cmap('tab20', len(sig_idx))
+        if indiv_color == 'tab20':
+            cmap = plt.get_cmap('tab20', len(sig_idx))
+        else:
+            cmap = plt.get_cmap(indiv_color)
+
         for idx, i in enumerate(sig_idx):
             bar_height = 0.02
             y_start = 0.99
@@ -681,7 +686,7 @@ def plot_wave(data_epo, sig_idx, cond, color, line_style=None,
 
     if len(outliers) != 0:
         return fig, outliers
-    return fig
+    return fig, ax
 
 
 def get_ylim(epo_list, sig):

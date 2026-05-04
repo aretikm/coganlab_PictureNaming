@@ -1415,7 +1415,7 @@ def get_conjunctions(sig_idx):
 
     # general ones
     encoding = sig_idx['stim_sound_LS'] | sig_idx['stim_image_LS'] | sig_idx['stim_text_LS']
-    pre_artic = sig_idx['pre_artic_sound'] | sig_idx['pre_artic_image'] | sig_idx['pre_artic_text']
+    pre_artic = sig_idx['pre_artic_sound'] | sig_idx['pre_artic_image'] | sig_idx['pre_artic_text'] | sig_idx['pre_artic_visual']
 
     ## Encoding - Motor
     sig_idx['sensory_sound'] = sig_idx['stim_sound_LS'] - pre_artic #- sig_idx['pre_artic_sound']
