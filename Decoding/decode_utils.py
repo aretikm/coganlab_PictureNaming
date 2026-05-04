@@ -1177,10 +1177,15 @@ def plot_tokens(data, y, elecs_used, tmin, tmax, title='', ax=None, figsize=(10,
 def get_group(roi):
     if roi == 'SM_common_AIT':
         return 'SM common'
-    elif 'SM_' in roi:
+    elif '_SM' in roi:
         return 'Unique SM'
-    else:
+    elif 'sensory' in roi:
         return 'Sensory'
+    elif roi == 'motor_common_AIT':
+        return 'Motor'
+    elif '_motor' in roi:
+        return 'Unique Motor'
+    
 
 def get_modality(epoch):
     if 'sound' in epoch:

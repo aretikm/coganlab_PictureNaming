@@ -65,7 +65,7 @@ def reload_sig_idx(root, out_path, mask, combos, rm_wm=True):
     sig_idx = get_sig_dict(mask, combos)
 
     # USING OLD CONJUNCTIONS FOR NOW
-    sig = get_conjunctions_old(sig_idx)
+    sig = get_conjunctions(sig_idx)
     save_sig(sig, out_f)
 
     sig_nowm = remove_wm(root, mask['stim_sound_LS'], sig)
@@ -258,7 +258,7 @@ old_combos=[
 # delay: 1-1.25s relative to stim OFFset
 # go: 0.5s
 
-combos_notworking = [
+combos = [
     ('stim_sound_LS', (0, 0.83), 'stim_sound_LS'),
     ('stim_image_LS', (0, 1), 'stim_image_LS'),
     ('stim_text_LS', (0, 1), 'stim_text_LS'),
@@ -305,38 +305,38 @@ combos_notworking = [
     ('resp_visual_LS', (0, 0.5), 'post_resp_visual')
 
 ]
-combos = [
-    # special ones, before and after certain events
-    ('resp', (-0.5, 0), 'pre_resp'),
-    ('go', (-1, 0), 'pre_go'),
-    ('go', (0, 0.5), 'post_go'),
-    ('stim_sound_LS', (1, 1.5), 'post_aud'),
-    ('stim_image_LS', (1, 1.5), 'post_image'),
-    ('stim_text_LS', (1, 1.5), 'post_text'),
-    ('stim_visual_LS', (1, 1.5), 'post_visual'),
+# combos = [
+#     # special ones, before and after certain events
+#     ('resp', (-0.5, 0), 'pre_resp'),
+#     ('go', (-1, 0), 'pre_go'),
+#     ('go', (0, 0.5), 'post_go'),
+#     ('stim_sound_LS', (1, 1.5), 'post_aud'),
+#     ('stim_image_LS', (1, 1.5), 'post_image'),
+#     ('stim_text_LS', (1, 1.5), 'post_text'),
+#     ('stim_visual_LS', (1, 1.5), 'post_visual'),
 
-    # regular ones, around stimulus presentation
-    ('stim_sound_LS', (0, 0.83), 'stim_sound_LS'),
-    ('stim_image_LS', (0, 1), 'stim_image_LS'),
-    ('stim_text_LS', (0, 1), 'stim_text_LS'),
-    ('stim_visual_LS', (0, 1), 'stim_visual_LS'),
-    ('stim_sound_JL', (0, 0.83), 'stim_sound_JL'),
-    ('stim_image_JL', (0, 1), 'stim_image_JL'),
-    ('stim_text_JL', (0, 1), 'stim_text_JL'),
-    ('stim_visual_JL', (0, 1), 'stim_visual_JL'),
+#     # regular ones, around stimulus presentation
+#     ('stim_sound_LS', (0, 0.83), 'stim_sound_LS'),
+#     ('stim_image_LS', (0, 1), 'stim_image_LS'),
+#     ('stim_text_LS', (0, 1), 'stim_text_LS'),
+#     ('stim_visual_LS', (0, 1), 'stim_visual_LS'),
+#     ('stim_sound_JL', (0, 0.83), 'stim_sound_JL'),
+#     ('stim_image_JL', (0, 1), 'stim_image_JL'),
+#     ('stim_text_JL', (0, 1), 'stim_text_JL'),
+#     ('stim_visual_JL', (0, 1), 'stim_visual_JL'),
 
-    # regular ones, around response
-    ('resp_sound_LS', (-0.5, 0.5), 'resp_sound_LS'),
-    ('resp_image_LS', (-0.5, 0.5), 'resp_image_LS'),
-    ('resp_text_LS', (-0.5, 0.5), 'resp_text_LS'),
-    ('resp_visual_LS', (-0.5, 0.5), 'resp_visual_LS'),
+#     # regular ones, around response
+#     ('resp_sound_LS', (-0.5, 0.5), 'resp_sound_LS'),
+#     ('resp_image_LS', (-0.5, 0.5), 'resp_image_LS'),
+#     ('resp_text_LS', (-0.5, 0.5), 'resp_text_LS'),
+#     ('resp_visual_LS', (-0.5, 0.5), 'resp_visual_LS'),
 
-    # strictly motor, before response
-    ('resp_sound_LS', (-0.5, 0), 'resp_sound_pre'),
-    ('resp_image_LS', (-0.5, 0), 'resp_image_pre'),
-    ('resp_text_LS', (-0.5, 0), 'resp_text_pre'),
-    ('resp_visual_LS', (-0.5, 0), 'resp_visual_pre')
-]
+#     # strictly motor, before response
+#     ('resp_sound_LS', (-0.5, 0), 'resp_sound_pre'),
+#     ('resp_image_LS', (-0.5, 0), 'resp_image_pre'),
+#     ('resp_text_LS', (-0.5, 0), 'resp_text_pre'),
+#     ('resp_visual_LS', (-0.5, 0), 'resp_visual_pre')
+# ]
 
 
 
