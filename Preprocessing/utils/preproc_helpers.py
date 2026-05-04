@@ -122,8 +122,8 @@ def zip_epochs(epochs):
     'visual' is split into 'Stimulus/image' and 'Stimulus/text' with appropriate names.
     """
     special_cases = {
-        'Cue': {'times': (-1, 1), 'name': 'start'},
-        'StartCue': {'times': (-2, 2), 'name': 'startcue'},
+        'StartCue': {'times': (-1, 1), 'name': 'start'},
+        'StartCue/': {'times': (-2, 2), 'name': 'startcue'},
         'GoCue':       {'times': (-2, 2), 'name': 'go'},
         'Response':     {'times': (-2, 2), 'name': 'resp'},
     }
@@ -654,9 +654,9 @@ if __name__ == "__main__":
     import config as config
     layout = get_data("PictureNaming", root=config.LAB_root)
     sub='D0077'
-    ep = ('Cue', 'StartCue')
+    ep = ('StartCue', 'StartCue/')
     epochs, t, names = zip(*(zip_epochs(ep)))
-    good = load_data_wrapper(layout, sub, car=True, mark_chans=False)
+    good = load_data_wrapper(layout, sub, deriv='clean', car=True, mark_chans=False)
     extract_gamma(layout, good, ep, sub)
 
     
