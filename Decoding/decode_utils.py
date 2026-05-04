@@ -443,7 +443,7 @@ def get_times(decode_type, window):
             case 'early':
                 tmin, tmax = 0, 0.5
             case 'late':
-                tmin, tmax = 0.5, 1
+                tmin, tmax = 1, 2
             case 'within':
                 tmin, tmax = 0, 1
             case 'cross':
@@ -460,7 +460,9 @@ def get_times(decode_type, window):
     elif decode_type == "SW":
         match note:
             case 'within':
-                tmin, tmax = -1, 2
+                tmin, tmax = -2, 1
+            case 'pre_resp':
+                tmin, tmax = -2, 1
             case 'resp':
                 tmin, tmax = -1, 2
             case 'condition':

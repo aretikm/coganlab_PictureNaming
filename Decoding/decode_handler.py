@@ -334,7 +334,7 @@ if __name__ == '__main__':
         else:
             run_cross_noalign(args)
 
-    elif args.case == 'within' or args.case == 'pre_resp':
+    elif args.case == 'within' or args.case == 'pre_resp' or args.case == 'late':
         logging.info('Within-Modality Decoding Selected')
         args.test_roi = None
         run_within(args)
