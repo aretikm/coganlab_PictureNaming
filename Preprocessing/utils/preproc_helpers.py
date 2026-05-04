@@ -122,7 +122,8 @@ def zip_epochs(epochs):
     'visual' is split into 'Stimulus/image' and 'Stimulus/text' with appropriate names.
     """
     special_cases = {
-        'StartCue': {'times': (-1, 1), 'name': 'start'},
+        'Cue': {'times': (-1, 1), 'name': 'start'},
+        'StartCue': {'times': (-2, 2), 'name': 'startcue'},
         'GoCue':       {'times': (-2, 2), 'name': 'go'},
         'Response':     {'times': (-2, 2), 'name': 'resp'},
     }
@@ -554,6 +555,11 @@ def run_gamma_perm_parallel(root, sub, base_epoch: str = 'start', base_time: tup
 
      # --- Save everything in one HDF5 file
     with h5py.File(h5_save_file, "w") as f:
+        grp = f.create_group("StartCue")
+        grp.create_dataset("raw_base", data=base_data, compression="gzip")
+        grp.attrs["base_epoch"] = base_epoch
+        grp.attrs["base_time"] = base_time
+
         for res in results:
             grp = f.create_group(res["cond"])
             grp.create_dataset("times", data=res["times"])
@@ -566,11 +572,12 @@ def run_gamma_perm_parallel(root, sub, base_epoch: str = 'start', base_time: tup
             grp.create_dataset("event_ids", data=res["event_ids"])
             grp.create_dataset("event_labels", data=res["event_labels"])
             grp.create_dataset("ch_names", data=ch_names)
-
+        
+    
     logging.info(f"{sub}: Gamma permutation results saved to {h5_save_file}")
 
 
-def extract_gamma(root, good, ep, sub, njobs: int = -1, save_dir=None):
+def extract_gamma(root, good, ep, sub, njobs: int = -1, save_dir=None, mode='a'):
     from ieeg.navigate import trial_ieeg, outliers_to_nan
     from ieeg.timefreq import gamma, utils
     import h5py
@@ -603,9 +610,9 @@ def extract_gamma(root, good, ep, sub, njobs: int = -1, save_dir=None):
     os.makedirs(save_dir, exist_ok=True)
     h5_file = os.path.join(save_dir, f"{sub}_gamma.h5")
 
-    with h5py.File(h5_file, "w") as f:
+    with h5py.File(h5_file, mode) as f:
         for name, trials in out.items():
-            grp = f.create_group(name)
+            grp = f.require_group(name)
             grp.create_dataset("data", data=trials.get_data().astype(np.float32),
                                 compression="gzip", chunks=True)
             grp.create_dataset("times", data=trials.times)
@@ -645,11 +652,11 @@ if __name__ == "__main__":
     from itertools import product
     from ieeg.io import get_data
     import config as config
-    # layout = get_data("PictureNaming", root=config.LAB_root)
+    layout = get_data("PictureNaming", root=config.LAB_root)
     sub='D0077'
-    ep = ('Stimulus')
+    ep = ('Cue', 'StartCue')
     epochs, t, names = zip(*(zip_epochs(ep)))
-    good = load_data_wrapper(layout, sub, deriv="cleanWMusc", car=True, mark_chans=False)
+    good = load_data_wrapper(layout, sub, car=True, mark_chans=False)
     extract_gamma(layout, good, ep, sub)
 
     

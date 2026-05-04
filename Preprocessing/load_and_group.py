@@ -83,6 +83,7 @@ def load_sig_idx(out_path, category=None):
             sig_idx = json.load(f)
     return sig_idx
 
+
 def get_roi_specific():
     ch_labels_roi,ch_labels_clean = chs2atlas(mask['stim_sound_LS'].labels[0])
     subjs_s, chans = format_chans(mask['stim_sound_LS'].labels[0], skip=False, split_on='-')
@@ -183,7 +184,7 @@ def process_subject_events(sub, deriv='cleanWMusc'):
 
 def test_print_files():
     h5_gamma = os.path.join(root, 'derivatives', 'gamma', 'D0077', 'D0077_gamma.h5')
-    h5_gamma_perm = os.path.join(root, 'derivatives', 'stats', 'D0077', 'D0077_gamma_perm.h5')
+    h5_file = os.path.join(root, 'derivatives', 'stats', 'D0077', 'D0077_gamma_perm.h5')
     name = 'stim_sound_JL'
     with h5py.File(h5_gamma, 'r') as f:
         print(f"Keys in {h5_gamma}: {list(f.keys())}")
@@ -196,8 +197,8 @@ def test_print_files():
         print(f"Event Labels in {name}: {event_labels}")
         print(f"Chan names: {ch_names}, total: {len(ch_names)}")
 
-    with h5py.File(h5_gamma_perm, 'r') as f:
-        print(f"Keys in {h5_gamma_perm}: {list(f.keys())}")
+    with h5py.File(h5_file, 'r') as f:
+        print(f"Keys in {h5_file}: {list(f.keys())}")
         events_perm = f[f"{name}/events"][:]
         print(f"Events in {name}: {events_perm}, {len(events_perm)} total, Unique of each trial type: {np.unique(events_perm, return_counts=True)}")
         event_ids_perm = f[f"{name}/event_ids"][:]
@@ -216,7 +217,7 @@ conds = ['stim_sound_LS', 'stim_image_LS','stim_text_LS', 'stim_visual_LS',
         'stim_sound_JL', 'stim_image_JL','stim_text_JL', 'stim_visual_JL',
         'resp_sound_LS', 'resp_image_LS','resp_text_LS', 'resp_visual_LS',
         'go_sound_LS', 'go_image_LS','go_text_LS', 'go_visual_LS',
-        'resp', 'go']
+        'resp', 'go', 'StartCue']
 
 
 old_combos=[

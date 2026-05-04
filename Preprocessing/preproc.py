@@ -56,36 +56,36 @@ def convert_sub_id(sub):
 
 def get_epoch_config(epoch_mode):
     if epoch_mode == 0:
-        return ('StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
+        return ('Cue', 'StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
     
     elif epoch_mode == 1: # SPLIT STIM, NOT RESPONSE
         epochs = tuple(
-            ["StartCue", "Response"] +
+            ["Cue", "StartCue", "Response"] +
             list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound'],
                                        ['ListenSpeak', 'JustListen'])))
         )
         return epochs
     
     elif epoch_mode == 2: # SPLIT RESPONSE
-        epochs = tuple(["StartCue", 'Response/image/ListenSpeak', 'Response/text/ListenSpeak', 'Response/sound/ListenSpeak', 'Response/visual/ListenSpeak'])
+        epochs = tuple(["Cue", 'StartCue', 'Response/image/ListenSpeak', 'Response/text/ListenSpeak', 'Response/sound/ListenSpeak', 'Response/visual/ListenSpeak'])
         return epochs
     
     elif epoch_mode == 3: # VISUAL - COMBINING IMAGE AND TEXT
-        return ('StartCue', 'Stimulus/visual/ListenSpeak')
+        return ('Cue', 'StartCue', 'Stimulus/visual/ListenSpeak')
     
     elif epoch_mode == 4: # ALL
         epochs = tuple(
-            ["StartCue", "Response", "GoCue"] +
+            ["Cue", 'StartCue', "Response", "GoCue"] +
             list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'Stimulus/visual'], ['ListenSpeak', 'JustListen']))) + 
             list(map("/".join, product(['Response/image', 'Response/text', 'Response/sound', 'Response/visual'], ['ListenSpeak']))) +
             list(map("/".join, product(['GoCue/image', 'GoCue/text', 'GoCue/sound', 'GoCue/visual'], ['ListenSpeak'])))
         )
         return epochs
     elif epoch_mode == 5: #just response, sound, and vis- for  muscle chan
-        return ("StartCue", 'Stimulus/image','Stimulus/sound', 'Response')
+        return ("Cue", 'Stimulus/image','Stimulus/sound', 'Response')
     
     elif epoch_mode==6:
-        return ("StartCue", "Response") #, "GoCue")
+        return ("Cue", "Response") #, "GoCue")
 
 
 TASKS_NEED_DATA = {'wavelet', 'multitaper', 'gamma', 'extract_gamma'}
