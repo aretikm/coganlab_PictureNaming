@@ -123,7 +123,6 @@ def zip_epochs(epochs):
     """
     special_cases = {
         'StartCue': {'times': (-1, 1), 'name': 'start'},
-        'StartCue/': {'times': (-2, 2), 'name': 'startcue'},
         'GoCue':       {'times': (-2, 2), 'name': 'go'},
         'Response':     {'times': (-2, 2), 'name': 'resp'},
     }
@@ -201,6 +200,11 @@ def zip_epochs(epochs):
             out_epochs.append(epoch)
             t_s.append((-2, 2))
             names.append(cond)
+        elif "Cue" in epoch:
+            t_s.append((-2, 2))
+            out_epochs.append(list(["StartCue/JustListen", "StartCue/ListenSpeak"]))
+            names.append("startcue")
+
     print(f"Epochs: {out_epochs}, Times: {t_s}, Conds: {names}")
     return zip(out_epochs, t_s, names)
 
@@ -555,10 +559,6 @@ def run_gamma_perm_parallel(root, sub, base_epoch: str = 'start', base_time: tup
 
      # --- Save everything in one HDF5 file
     with h5py.File(h5_save_file, "w") as f:
-        grp = f.create_group("StartCue")
-        grp.create_dataset("raw_base", data=base_data, compression="gzip")
-        grp.attrs["base_epoch"] = base_epoch
-        grp.attrs["base_time"] = base_time
 
         for res in results:
             grp = f.create_group(res["cond"])
@@ -575,6 +575,94 @@ def run_gamma_perm_parallel(root, sub, base_epoch: str = 'start', base_time: tup
         
     
     logging.info(f"{sub}: Gamma permutation results saved to {h5_save_file}")
+
+
+def run_gamma_perm_single(root, sub, cond, base_epoch: str = 'start', base_time: tuple = (-0.5, 0), plot: bool = False, njobs: int = -1, nperm: int = 1000):
+    from ieeg.calc import stats, scaling
+    import mne
+    import numpy as np
+    import h5py
+    from joblib import Parallel, delayed
+
+    if type(root) is not str:
+        root = root.root
+    logging.info(f"{sub}: Running Gamma perm for {cond}")
+    # logging.info(f"{sub}: Running Gamma (HDF5 precomputed)")
+    save_dir = os.path.join(root, 'derivatives', 'stats', sub)
+    os.makedirs(save_dir, exist_ok=True)
+    h5_save_file = os.path.join(save_dir, f"{sub}_gamma_perm.h5")
+
+    gamma_dir = os.path.join(root, 'derivatives', 'gamma', sub)
+    h5_gamma_file = os.path.join(gamma_dir, f"{sub}_gamma.h5")
+
+    # --- Load gamma HDF5
+    with h5py.File(h5_gamma_file, "r") as f:
+        cond_names = list(f.keys())
+        # baseline array
+        base_data = f[base_epoch]["data"][:]
+        times_full = f[base_epoch]["times"][:]
+        sfreq = f[base_epoch].attrs["sfreq"]
+
+        ch_names = np.array(f[base_epoch]["ch_names"][:], dtype="S")
+
+        if cond not in f:
+            raise ValueError(f"{cond} not found in {h5_gamma_file}")
+        if base_epoch not in f:
+            raise ValueError(f"{base_epoch} not found in {h5_gamma_file}")
+        
+        sig1 = f[cond]["data"][:]
+        times = f[cond]["times"][:]
+
+        events = f[cond]["events"][:]
+        event_ids = f[cond]["event_ids"][:]
+        event_labels = np.array(f[cond]["event_labels"][:], dtype="S")
+
+    logging.info(f"Cond names: {cond_names}")
+
+    
+    # crop baseline to -0.5 to 0 s
+    t0_idx = np.searchsorted(times_full, base_time[0])
+    t1_idx = np.searchsorted(times_full, base_time[1])
+    base = base_data[:, :, t0_idx:t1_idx]
+
+    logging.info(f"Base shape: {base.shape}\n{cond} shape: {sig1.shape}")
+
+    logging.info(f"{sub}: starting time perm")
+
+    # Permutation test
+    mask, p_act = stats.time_perm_cluster(
+        sig1, base, p_thresh=0.05, axis=0, n_perm=nperm, n_jobs=1, ignore_adjacency=1
+    )
+
+    # Rescale measures
+    power = rescale_array(sig1, base, mode='mean')   # assumes helper for arrays 
+    zscore = rescale_array(sig1, base, mode='zscore') # SHOULD BE USING THIS TO CHECK FOR SIGNIFICANT CHANNELS?
+    percent = rescale_array(sig1, base, mode='percent')
+
+    # --- Run in parallel
+    # results = Parallel(n_jobs=njobs)(
+    #     delayed(process_epoch)(name)
+    #     for name in cond_names
+    # )
+    # results = [r for r in results if r is not None]
+
+     # --- Save everything in one HDF5 file
+    with h5py.File(h5_save_file, "a") as f:
+        grp = f.create_group(cond)
+        grp.create_dataset("times", data=times)
+        grp.create_dataset("mask", data=mask, compression="gzip")
+        grp.create_dataset("power", data=power, compression="gzip")
+        grp.create_dataset("zscore", data=zscore, compression="gzip")
+        grp.create_dataset("percent", data=percent, compression="gzip")
+        grp.create_dataset("pvals", data=p_act.astype(np.float32), compression="gzip")
+        grp.create_dataset("events", data=events)
+        grp.create_dataset("event_ids", data=event_ids)
+        grp.create_dataset("event_labels", data=event_labels)
+        grp.create_dataset("ch_names", data=ch_names)
+        
+    
+    logging.info(f"{sub}: Gamma permutation results saved to {h5_save_file}")
+
 
 
 def extract_gamma(root, good, ep, sub, njobs: int = -1, save_dir=None, mode='a'):
@@ -612,18 +700,32 @@ def extract_gamma(root, good, ep, sub, njobs: int = -1, save_dir=None, mode='a')
 
     with h5py.File(h5_file, mode) as f:
         for name, trials in out.items():
-            grp = f.require_group(name)
-            grp.create_dataset("data", data=trials.get_data().astype(np.float32),
-                                compression="gzip", chunks=True)
-            grp.create_dataset("times", data=trials.times)
-            grp.create_dataset("ch_names", data=np.array(trials.info["ch_names"], dtype="S"))
-            grp.create_dataset("events", data=trials.events[:,2])
-            grp.create_dataset("event_ids", data=np.array(list(trials.event_id.values())))
-            grp.create_dataset("event_labels", data=np.array([str(k) for k in trials.event_id.keys()], dtype="S"))
-            grp.attrs["sfreq"] = trials.info["sfreq"]
-            grp.attrs["n_channels"] = trials.info["nchan"]
+            try:
+                grp = f.require_group(name)
+                grp.create_dataset("data", data=trials.get_data().astype(np.float32),
+                                    compression="gzip", chunks=True)
+                grp.create_dataset("times", data=trials.times)
+                grp.create_dataset("ch_names", data=np.array(trials.info["ch_names"], dtype="S"))
+                grp.create_dataset("events", data=trials.events[:,2])
+                grp.create_dataset("event_ids", data=np.array(list(trials.event_id.values())))
+                grp.create_dataset("event_labels", data=np.array([str(k) for k in trials.event_id.keys()], dtype="S"))
+                grp.attrs["sfreq"] = trials.info["sfreq"]
+                grp.attrs["n_channels"] = trials.info["nchan"]
+            except ValueError as e:
+                logging.error(f"ERROR data already stored, not saving {name} for {sub}: {e}")
     logging.info(f"{sub}: Gamma saved to {h5_file}")
 
+
+def add_start_cue(layout, good, sub):
+    import preproc_helpers as ph
+    ep = ('StartCue', 'Cue')
+    epochs, t, names = zip(*(ph.zip_epochs(ep)))
+
+    print(f"Processing {sub}...")
+    ph.extract_gamma(layout, good, ep, sub)
+    print(f"Extracted gamma for {sub}... Now gamma perm")
+    ph.run_gamma_perm_single(layout.root, sub, 'startcue')
+    print(f"Done with {sub}.")    
 
 
 def plot_gamma_mask(mask, epoch_mask, gamma_dir, fname):
@@ -652,11 +754,12 @@ if __name__ == "__main__":
     from itertools import product
     from ieeg.io import get_data
     import config as config
-    layout = get_data("PictureNaming", root=config.LAB_root)
+    # layout = get_data("PictureNaming", root=config.LAB_root)
     sub='D0077'
-    ep = ('StartCue', 'StartCue/')
+    ep = ('StartCue', 'Cue')
     epochs, t, names = zip(*(zip_epochs(ep)))
-    good = load_data_wrapper(layout, sub, deriv='clean', car=True, mark_chans=False)
-    extract_gamma(layout, good, ep, sub)
+    # good = load_data_wrapper(layout, sub, deriv='clean', car=True, mark_chans=False)
+    root = '/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS'
+    run_gamma_perm_single(root, sub, 'startcue')
 
     

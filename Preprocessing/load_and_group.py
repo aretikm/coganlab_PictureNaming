@@ -180,30 +180,50 @@ def process_subject_events(sub, deriv='cleanWMusc'):
                 add_events_to_file(h5_gamma_perm, key, events, event_ids, event_labels)
             except Exception as e:
                 print(f"Could not add events for {key} in {sub}: {e}")
-                
 
-def test_print_files():
-    h5_gamma = os.path.join(root, 'derivatives', 'gamma', 'D0077', 'D0077_gamma.h5')
-    h5_file = os.path.join(root, 'derivatives', 'stats', 'D0077', 'D0077_gamma_perm.h5')
-    name = 'stim_sound_JL'
+def add_start_cue(layout, subs):
+    import preproc_helpers as ph
+    ep = ('StartCue', 'Cue')
+    epochs, t, names = zip(*(ph.zip_epochs(ep)))
+
+    for sub in subs:
+        print(f"Processing {sub}...")
+        good = ph.load_data_wrapper(layout, sub, deriv='clean', car=True, mark_chans=False)
+        ph.extract_gamma(layout, good, ep, sub)
+        print(f"Extracted gamma for {sub}... Now gamma perm")
+        ph.run_gamma_perm_single(layout.root, sub, 'startcue')
+        print(f"Done with {sub}.")      
+
+def test_print_files(sub):
+    h5_gamma = os.path.join(root, 'derivatives', 'gamma', sub, f'{sub}_gamma.h5')
+    h5_file = os.path.join(root, 'derivatives', 'stats', sub, f'{sub}_gamma_perm.h5')
+    name = 'startcue'
     with h5py.File(h5_gamma, 'r') as f:
-        print(f"Keys in {h5_gamma}: {list(f.keys())}")
-        events = f[f"{name}/events"][:]
-        event_ids = f[f"{name}/event_ids"][:]
-        event_labels = f[f"{name}/event_labels"][:]
-        ch_names = f[f'{name}/ch_names'][:]
-        print(f"Events in {name}: {events}, {len(events)} total")
-        print(f"Event IDs in {name}: {event_ids}")
-        print(f"Event Labels in {name}: {event_labels}")
-        print(f"Chan names: {ch_names}, total: {len(ch_names)}")
+        # print(f"Keys in {h5_gamma}: {list(f.keys())}")
+        # events = f[f"{name}/events"][:]
+        # event_ids = f[f"{name}/event_ids"][:]
+        # event_labels = f[f"{name}/event_labels"][:]
+        # ch_names = f[f'{name}/ch_names'][:]
+        # print(f"Events in {name}: {events}, {len(events)} total")
+        # print(f"Event IDs in {name}: {event_ids}")
+        # print(f"Event Labels in {name}: {event_labels}")
+        # print(f"Chan names: {ch_names}, total: {len(ch_names)}")
+        try:
+            events = f[f"{name}/data"][:]
+            print(f"Data shape for {sub}: {events.shape}")
+        except Exception as e:
+            print(f"Could not read data for {name} in {sub}")
 
-    with h5py.File(h5_file, 'r') as f:
-        print(f"Keys in {h5_file}: {list(f.keys())}")
-        events_perm = f[f"{name}/events"][:]
-        print(f"Events in {name}: {events_perm}, {len(events_perm)} total, Unique of each trial type: {np.unique(events_perm, return_counts=True)}")
-        event_ids_perm = f[f"{name}/event_ids"][:]
-        event_labels_perm = f[f"{name}/event_labels"][:]
- 
+
+
+    # with h5py.File(h5_file, 'r') as f:
+    #     print(f"Keys in {h5_file}: {list(f.keys())}")
+    #     events_perm = f[f"{name}/events"][:]
+    #     print(f"Events in {name}: {events_perm}, {len(events_perm)} total, Unique of each trial type: {np.unique(events_perm, return_counts=True)}")
+    #     print(len(f[f"{name}/ch_names"][:]))
+    #     event_ids_perm = f[f"{name}/event_ids"][:]
+    #     event_labels_perm = f[f"{name}/event_labels"][:]
+
 
 
 out_path = os.path.join(root, 'derivatives', 'stats', 'group')
@@ -361,8 +381,19 @@ combos_test = [
 
 if __name__ == '__main__':
     # reload_data(root, subjects, conds, out_path, time=(-2,2))
-    mask = load_stats(out_path, 'mask')
-    reload_sig_idx(root, out_path, mask, combos)
+    # mask = load_stats(out_path, 'mask')
+    # reload_sig_idx(root, out_path, mask, combos)
     # get_roi_specific()
+
+    from ieeg.io import get_data
+    import config as config
+    subs =['D0084', 'D0085', 'D0086', 'D0088', 'D0090', 
+            'D0093', 'D0094', 'D0096', 'D0100', 'D0101', 'D0102', 'D0105', 'D0106', 
+            'D0107', 'D0108', 'D0119', 'D0121', 'D0122', 'D0123', 'D0125',
+            'D0092', 'D0118', 'D0126', 'D0130', 'D0131', 'D0134', 'D0137', 'D0138', 'D0139']
+    layout = get_data("PictureNaming", root=config.LAB_root)
+    add_start_cue(layout, subs)
+
+
 
 # reload_sig_idx(out_path, mask, combos)
