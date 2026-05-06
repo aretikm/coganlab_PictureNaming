@@ -241,7 +241,7 @@ conds = ['stim_sound_LS', 'stim_image_LS','stim_text_LS', 'stim_visual_LS',
         'stim_sound_JL', 'stim_image_JL','stim_text_JL', 'stim_visual_JL',
         'resp_sound_LS', 'resp_image_LS','resp_text_LS', 'resp_visual_LS',
         'go_sound_LS', 'go_image_LS','go_text_LS', 'go_visual_LS',
-        'resp', 'go', 'StartCue']
+        'resp', 'go']
 
 
 old_combos=[
