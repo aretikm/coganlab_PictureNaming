@@ -81,6 +81,10 @@ def load_sig_idx(out_path, category=None):
     elif category:
         with open(os.path.join(out_path, f'sig_indices_{category}.json'), 'r') as f:
             sig_idx = json.load(f)
+
+    for key, value in sig_idx.items():
+        sig_idx[key] = set(value)
+        
     return sig_idx
 
 

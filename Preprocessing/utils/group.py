@@ -254,6 +254,19 @@ def save_sig(all_sig, save_path):
     print(f"Saved {len(serializable.keys())} significant indices to {save_path}")
 
 
+def get_rois(all_sig, ch_labels_roi, save_path):
+    import json
+    import os
+    # save_path = os.path.join(root, 'derivatives', 'stats', 'group', 'sig_indices_rois.json')
+    roi_dict = {roi: [] for roi in np.unique(list(ch_labels_roi.values()))}
+
+    for i, (ch, roi) in enumerate(ch_labels_roi.items()):
+        roi_dict[roi].append(i)
+    with open(save_path, 'w') as f:
+        json.dump(roi_dict, f, indent=2)
+    print(f"Saved {len(roi_dict.keys())} significant indices to {save_path}")
+
+
 def replace_value(id, x, skip=True):
     ''' Replaces channel names
     
@@ -1250,23 +1263,23 @@ def get_conjunctions_old(sig):
     sig['stim_visual'] = sig['stim_visual_LS']
 
     ##### SENSORIMOTOR #####
-    sig['pre_artic'] = sig['post_go'] & sig['pre_resp'] # pre articulation. period after go cue and before response onset
-    sig['sound_SM'] = sig['stim_sound_LS'] & sig['pre_artic'] # sound sensorimotor
-    sig['image_SM'] = sig['stim_image_LS'] & sig['pre_artic'] # image sensorimotor
-    sig['text_SM'] = sig['stim_text_LS'] & sig['pre_artic'] # text sensorimotor
+    sig['pre_artic'] = sig['post_go'] & sig['pre_resp'] # pre articulation. (0,0.5) after go cue and (-0.5,0) before response onset
+    sig['sound_SM'] = sig['stim_sound_LS'] & sig['pre_artic'] # sound sensorimotor, active during aud stimulus and pre_artic
+    sig['image_SM'] = sig['stim_image_LS'] & sig['pre_artic'] # image sensorimotor, active during image stimulus and pre_artic
+    sig['text_SM'] = sig['stim_text_LS'] & sig['pre_artic'] # text sensorimotor, active during text stimulus and pre_artic
     sig['visual_SM'] = sig['stim_visual_LS'] & sig['pre_artic'] # visual sensorimotor, where visual is text and image
 
     ##### SENSORY #####
-    sig['sensory_sound'] = sig['stim_sound_LS'] - sig['sound_SM'] - sig['resp_sound_pre'] 
-    sig['sensory_image'] = sig['stim_image_LS'] - sig['image_SM'] - sig['resp_image_pre']
-    sig['sensory_text'] = sig['stim_text_LS']  - sig['text_SM'] - sig['resp_text_pre']
+    sig['sensory_sound'] = sig['stim_sound_LS'] - sig['sound_SM'] - sig['resp_sound_pre'] # active during sound stimulus but not before response in auditory trials
+    sig['sensory_image'] = sig['stim_image_LS'] - sig['image_SM'] - sig['resp_image_pre'] # active during image stimulus but not before response in image trials
+    sig['sensory_text'] = sig['stim_text_LS']  - sig['text_SM'] - sig['resp_text_pre'] # active during text stimulus but not before response in text trials
     sig['sensory_visual'] = sig['stim_visual_LS'] - sig['visual_SM'] #- sig['resp_visual_pre']
 
     #### MOTOR ####
-    sig['motor_sound'] = sig['resp_sound_pre'] - sig['stim_sound'] - sig['stim_text']
-    sig['motor_image'] = sig['resp_image_pre'] - sig['stim_image'] - sig['stim_sound'] - sig['stim_text']
-    sig['motor_text'] = sig['resp_text_pre'] - sig['stim_text'] - sig['stim_sound']
-    sig['motor_visual'] = sig['resp_visual_pre'] - sig['stim_visual'] - sig['stim_sound'] - sig['stim_text']
+    sig['motor_sound'] = sig['resp_sound_pre'] - sig['stim_sound'] - sig['stim_text'] - sig['stim_image'] - sig['stim_visual']# active before response in auditory trials but not during image, sound, or text stimulus
+    sig['motor_image'] = sig['resp_image_pre'] - sig['stim_image'] - sig['stim_sound'] - sig['stim_text'] - sig['stim_visual']# active before response in image trials but not during image, sound, or text stimulus
+    sig['motor_text'] = sig['resp_text_pre'] - sig['stim_text'] - sig['stim_sound'] - sig['stim_image'] - sig['stim_visual']# active before response in text trials but not during image, sound, or text stimulus
+    sig['motor_visual'] = sig['resp_visual_pre'] - sig['stim_visual'] - sig['stim_sound'] - sig['stim_text'] - sig['stim_image']# active before response in visual trials but not during image, sound, or text stimulus
 
     #### TRIAL ####
     sig['sound_trial'] = sig['stim_sound_LS'] & sig['resp_sound_LS']
@@ -1286,7 +1299,7 @@ def get_conjunctions_old(sig):
     sig['stim_sound_AIT'] = sig['stim_sound_LS'].difference(sig['stim_image_LS'], sig['stim_text_LS'])
     sig['stim_image_AIT'] = sig['stim_image_LS'].difference(sig['stim_sound_LS'], sig['stim_text_LS'])
     sig['stim_text_AIT'] = sig['stim_text_LS'].difference(sig['stim_sound_LS'], sig['stim_image_LS'])
-    
+
     # SENSORIMOTOR #
     sig['sound_SM_AIT'] = sig['sound_SM'].difference(sig['image_SM'], sig['text_SM'])
     sig['image_SM_AIT'] = sig['image_SM'].difference(sig['sound_SM'], sig['text_SM'])
@@ -1350,6 +1363,9 @@ def get_conjunctions_old(sig):
     sig['motor_all_AV'] = sig['motor_sound'] | sig['motor_visual']
     sig['motor_all_AIT'] = sig['motor_sound'] | sig['motor_text'] | sig['motor_image']
 
+    sig['sensory_all_AV'] = sig['sensory_visual'] | sig['sensory_sound']
+    sig['sensory_all_AIT'] = sig['sensory_sound'] | sig['sensory_image'] | sig['sensory_text']
+
     sig['delay_all_AIT'] = sig['sound_delay'] | sig['image_delay'] | sig['text_delay']
     sig['delay_all_AV'] = sig['sound_delay'] | sig['visual_delay']
 
@@ -1385,7 +1401,7 @@ def get_conjunctions_old(sig):
     sig['delay_SM_visual_V'] = sig['visual_delay'] & sig['visual_SM_AV']
     sig['delay_SM_common_V'] = sig['visual_delay'] & sig['SM_common_AV'] 
     sig['delay_visual_only_v'] = sig['visual_delay'].difference(sig['delay_SM_visual_V'], sig['delay_SM_common_V'], sig['delay_motor_visual'], sig['delay_sensory_visual'])
-    
+
     sig['pre_motor_sound'] = sig['resp_sound_pre'] - sig['sensory_sound'] - sig['sensory_text']
     sig['pre_motor_image'] = sig['resp_image_pre'] - sig['sensory_image'] - sig['stim_text_LS'] - sig['sensory_sound']
     sig['pre_motor_text'] = sig['resp_text_pre'] - sig['sensory_text'] - sig['sensory_sound']
