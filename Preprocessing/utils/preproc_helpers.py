@@ -717,14 +717,14 @@ def extract_gamma(root, good, ep, sub, njobs: int = -1, save_dir=None, mode='a')
 
 
 def add_start_cue(layout, good, sub):
-    import preproc_helpers as ph
+    # import preproc_helpers as ph
     ep = ('StartCue', 'Cue')
-    epochs, t, names = zip(*(ph.zip_epochs(ep)))
+    epochs, t, names = zip(*(zip_epochs(ep)))
 
     print(f"Processing {sub}...")
-    ph.extract_gamma(layout, good, ep, sub)
+    extract_gamma(layout, good, ep, sub)
     print(f"Extracted gamma for {sub}... Now gamma perm")
-    ph.run_gamma_perm_single(layout.root, sub, 'startcue')
+    run_gamma_perm_single(layout.root, sub, 'startcue')
     print(f"Done with {sub}.")    
 
 
