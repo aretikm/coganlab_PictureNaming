@@ -254,14 +254,21 @@ def save_sig(all_sig, save_path):
     print(f"Saved {len(serializable.keys())} significant indices to {save_path}")
 
 
-def get_rois(all_sig, ch_labels_roi, save_path):
+def get_rois(data, ch_labels_roi, save_path):
     import json
     import os
     # save_path = os.path.join(root, 'derivatives', 'stats', 'group', 'sig_indices_rois.json')
     roi_dict = {roi: [] for roi in np.unique(list(ch_labels_roi.values()))}
 
-    for i, (ch, roi) in enumerate(ch_labels_roi.items()):
+    
+    chans = data.labels[0]
+
+    for i, ch in enumerate(chans):
+        roi = ch_labels_roi.get(ch, 'unknown')
         roi_dict[roi].append(i)
+
+    # for i, (ch, roi) in enumerate(ch_labels_roi.items()):
+    #     roi_dict[roi].append(i)
     with open(save_path, 'w') as f:
         json.dump(roi_dict, f, indent=2)
     print(f"Saved {len(roi_dict.keys())} significant indices to {save_path}")
@@ -1434,10 +1441,10 @@ def get_conjunctions(sig_idx):
     pre_artic = sig_idx['pre_artic_sound'] | sig_idx['pre_artic_image'] | sig_idx['pre_artic_text'] | sig_idx['pre_artic_visual']
 
     ## Encoding - Motor
-    sig_idx['sensory_sound'] = sig_idx['stim_sound_LS'] - pre_artic #- sig_idx['pre_artic_sound']
-    sig_idx['sensory_image'] = sig_idx['stim_image_LS'] - pre_artic #- sig_idx['pre_artic_image']
-    sig_idx['sensory_text'] = sig_idx['stim_text_LS'] - pre_artic #- sig_idx['pre_artic_text']
-    sig_idx['sensory_visual'] = sig_idx['stim_visual_LS'] - pre_artic #- sig_idx['pre_artic_visual']
+    sig_idx['sensory_sound'] = sig_idx['stim_sound_LS'] - sig_idx['pre_artic_sound']# - pre_artic #
+    sig_idx['sensory_image'] = sig_idx['stim_image_LS'] - sig_idx['pre_artic_image']# - pre_artic #
+    sig_idx['sensory_text'] = sig_idx['stim_text_LS'] - sig_idx['pre_artic_text']# pre_artic #
+    sig_idx['sensory_visual'] = sig_idx['stim_visual_LS'] - sig_idx['pre_artic_visual']# pre_artic #
 
     ## Motor - Encoding
     sig_idx['motor_sound'] = sig_idx['pre_artic_sound'] - encoding #- sig_idx['stim_sound_LS']
@@ -1545,10 +1552,10 @@ def get_conjunctions_test(sig_idx):
     pre_artic = sig_idx['pre_artic_sound'] | sig_idx['pre_artic_image'] | sig_idx['pre_artic_text']
 
     ## Encoding - Motor
-    sig_idx['sensory_sound'] = sig_idx['stim_sound_LS'] - pre_artic #- sig_idx['pre_artic_sound']
-    sig_idx['sensory_image'] = sig_idx['stim_image_LS'] - pre_artic #- sig_idx['pre_artic_image']
-    sig_idx['sensory_text'] = sig_idx['stim_text_LS'] - pre_artic #- sig_idx['pre_artic_text']
-    sig_idx['sensory_visual'] = sig_idx['stim_visual_LS'] - pre_artic #- sig_idx['pre_artic_visual']
+    sig_idx['sensory_sound'] = sig_idx['stim_sound_LS'] - sig_idx['pre_artic_sound']# - pre_artic #
+    sig_idx['sensory_image'] = sig_idx['stim_image_LS'] - sig_idx['pre_artic_image']# - pre_artic #
+    sig_idx['sensory_text'] = sig_idx['stim_text_LS'] - sig_idx['pre_artic_text']# pre_artic #
+    sig_idx['sensory_visual'] = sig_idx['stim_visual_LS'] - sig_idx['pre_artic_visual']# pre_artic #
 
     ## Motor - Encoding
     sig_idx['motor_sound'] = sig_idx['pre_artic_sound'] - encoding #- sig_idx['stim_sound_LS']

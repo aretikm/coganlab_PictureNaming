@@ -84,7 +84,7 @@ def load_sig_idx(out_path, category=None):
 
     for key, value in sig_idx.items():
         sig_idx[key] = set(value)
-        
+
     return sig_idx
 
 
