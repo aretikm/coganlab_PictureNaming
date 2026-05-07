@@ -716,6 +716,53 @@ def extract_gamma(root, good, ep, sub, njobs: int = -1, save_dir=None, mode='a')
     logging.info(f"{sub}: Gamma saved to {h5_file}")
 
 
+def extract_gamma_continuous(layout, raw, sub, njobs: int = -1):
+    from ieeg.navigate import trial_ieeg, outliers_to_nan
+    from ieeg.timefreq import gamma, utils
+    import h5py
+    import numpy as np
+    from ieeg.calc.scaling import rescale
+    import mne
+    from einops import rearrange
+    from ieeg.io import save_derivative
+
+    gamma.extract(raw, copy=False, n_jobs=-1)
+    raw._data = raw._data.astype(np.float64)
+
+    raw.resample(sfreq=100, n_jobs=-1)
+
+    events, event_id = mne.events_from_annotations(raw)
+    baseline_events = [
+        e for e in event_id.keys()
+        if e.startswith('StartCue/')
+    ]
+    # baseline epoch, fixed time window (-0.5s to 0s), adding extra 0.5s padding
+    baseline_epoch = trial_ieeg(
+        raw,
+        event=baseline_events,
+        times=[-0.5, 0],
+        preload=True,
+    )
+
+    n_trials, n_channels, n_time = baseline_epoch._data.shape
+    logger.info("Baseline epoch shape: %s", baseline_epoch._data.shape)
+    baseline_data = rearrange(baseline_epoch._data, "n_trials n_channels n_time -> n_channels (n_trials n_time)")
+    logger.info("Baseline data shape: %s", baseline_data.shape)
+
+    rescale(raw._data, baseline_data, mode='zscore', copy=False)
+
+    raw._data = raw._data.astype(np.float32)
+
+    save_derivative(
+        raw,
+        layout,
+        "continuousHG",
+        True,
+        format='BrainVision',
+    )
+    return
+
+
 def add_start_cue(layout, good, sub):
     # import preproc_helpers as ph
     ep = ('StartCue', 'Cue')
