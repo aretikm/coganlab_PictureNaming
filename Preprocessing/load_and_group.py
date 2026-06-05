@@ -69,7 +69,7 @@ def reload_sig_idx(root, out_path, mask, combos, rm_wm=True):
     save_sig(sig, out_f)
 
     sig_nowm = remove_wm(root, mask['stim_sound_LS'], sig)
-    save_sig(sig_nowm, os.path.join(out_path, 'sig_indices_nowm.json'))
+    save_sig(sig_nowm, os.path.join(out_path, 'sig_indices_v2_nowm.json'))
     print('Done')
 
 
@@ -283,7 +283,7 @@ old_combos=[
 # delay: 1-1.25s relative to stim OFFset
 # go: 0.5s
 
-# combos = [
+# combos_v2 = [
 #     ('stim_sound_LS', (0, 0.83), 'stim_sound_LS'),
 #     ('stim_image_LS', (0, 1), 'stim_image_LS'),
 #     ('stim_text_LS', (0, 1), 'stim_text_LS'),
@@ -318,10 +318,10 @@ old_combos=[
 
 
 #     # before resp onset
-#     ('resp_sound_LS', (-0.5, 0), 'pre_resp_sound'),
-#     ('resp_image_LS', (-0.5, 0), 'pre_resp_image'),
-#     ('resp_text_LS', (-0.5, 0), 'pre_resp_text'),
-#     ('resp_visual_LS', (-0.5, 0), 'pre_resp_visual'),
+#     ('resp_sound_LS', (-0.25, 0), 'pre_resp_sound'),
+#     ('resp_image_LS', (-0.25, 0), 'pre_resp_image'),
+#     ('resp_text_LS', (-0.25, 0), 'pre_resp_text'),
+#     ('resp_visual_LS', (-0.25, 0), 'pre_resp_visual'),
 
 #     # after resp onset
 #     ('resp_sound_LS', (0, 0.5), 'post_resp_sound'),
@@ -330,7 +330,7 @@ old_combos=[
 #     ('resp_visual_LS', (0, 0.5), 'post_resp_visual')
 
 # ]
-combos = [
+combos_v1 = [
     # special ones, before and after certain events
     ('resp', (-0.5, 0), 'pre_resp'),
     ('go', (-1, 0), 'pre_go'),

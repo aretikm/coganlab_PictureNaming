@@ -104,7 +104,7 @@ def load_roi_data(
         fs = 100
     else:
         raise ValueError('Check shape of input data. Currently calculating timing from -0.5s to 1.5s data, -1s to 4s data, -2 to 2s, or -1s to 2s data only.')
-    
+
     start_idx = int(fs * (tmin - t_start))  # Start at tmin seconds
     end_idx = int(fs * (tmax - t_start))    # End at tmax seconds
     data = data[... , start_idx:end_idx]
@@ -251,7 +251,7 @@ def drop_bad_channels(X, threshold=0.5):
     
     n_trials = X.shape[0]
     bad_trial_mask = np.isnan(X).any(axis=2) # (should output trials x channels)
-    
+
     frac_bad_trials = bad_trial_mask.sum(axis=0) / n_trials
     keep_mask = frac_bad_trials <= threshold
     n_dropped = np.sum(~keep_mask)
@@ -285,7 +285,7 @@ def drop_bad_trials(X, threshold=0.5):
     keep_mask = frac_bad_channels <= threshold
     n_dropped = np.sum(~keep_mask)
     logging.info(f"Dropped {n_dropped} trials")
-    
+
     X_clean = X[keep_mask, :, :]
     return X_clean, keep_mask
 

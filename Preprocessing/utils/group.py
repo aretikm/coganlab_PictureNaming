@@ -1431,27 +1431,27 @@ def get_conjunctions(sig_idx):
     # make for each modality
     # Post go is 0.3-0.5 to remove early visual responses
     # pre_artic = sig_idx['post_go'] & sig_idx['pre_resp_all']
-    sig_idx['pre_artic_sound'] = sig_idx['post_go_sound'] & sig_idx['pre_resp_sound']
-    sig_idx['pre_artic_image'] = sig_idx['post_go_image'] & sig_idx['pre_resp_image']
-    sig_idx['pre_artic_text'] = sig_idx['post_go_text'] & sig_idx['pre_resp_text']
-    sig_idx['pre_artic_visual'] = sig_idx['post_go_visual'] & sig_idx['pre_resp_visual']
+    sig_idx['pre_artic_sound'] = sig_idx['pre_resp_sound'] # & sig_idx['post_go_sound'] 
+    sig_idx['pre_artic_image'] = sig_idx['pre_resp_image'] # & sig_idx['post_go_image'] &
+    sig_idx['pre_artic_text'] = sig_idx['pre_resp_text'] # & sig_idx['post_go_text'] 
+    sig_idx['pre_artic_visual'] = sig_idx['pre_resp_visual'] # & sig_idx['post_go_visual'] 
 
     # general ones
-    encoding = sig_idx['stim_sound_LS'] | sig_idx['stim_image_LS'] | sig_idx['stim_text_LS']
+    encoding = sig_idx['stim_sound_LS'] | sig_idx['stim_image_LS'] | sig_idx['stim_text_LS'] | sig_idx['stim_visual_LS']
     pre_artic = sig_idx['pre_artic_sound'] | sig_idx['pre_artic_image'] | sig_idx['pre_artic_text'] | sig_idx['pre_artic_visual']
 
     ## Encoding - Motor
-    sig_idx['sensory_sound'] = sig_idx['stim_sound_LS'] - sig_idx['pre_artic_sound']# - pre_artic #
-    sig_idx['sensory_image'] = sig_idx['stim_image_LS'] - sig_idx['pre_artic_image']# - pre_artic #
-    sig_idx['sensory_text'] = sig_idx['stim_text_LS'] - sig_idx['pre_artic_text']# pre_artic #
-    sig_idx['sensory_visual'] = sig_idx['stim_visual_LS'] - sig_idx['pre_artic_visual']# pre_artic #
+    sig_idx['sensory_sound'] = sig_idx['stim_sound_LS'] - pre_artic #sig_idx['pre_artic_sound'] #
+    sig_idx['sensory_image'] = sig_idx['stim_image_LS'] - pre_artic #sig_idx['pre_artic_image']# - pre_artic #
+    sig_idx['sensory_text'] = sig_idx['stim_text_LS'] - pre_artic # sig_idx['pre_artic_text']# pre_artic #
+    sig_idx['sensory_visual'] = sig_idx['stim_visual_LS'] - pre_artic # sig_idx['pre_artic_visual']# pre_artic #
 
     ## Motor - Encoding
-    sig_idx['motor_sound'] = sig_idx['pre_artic_sound'] - encoding #- sig_idx['stim_sound_LS']
-    sig_idx['motor_image'] = sig_idx['pre_artic_image'] - encoding #- sig_idx['stim_image_LS']
-    sig_idx['motor_text'] = sig_idx['pre_artic_text'] - encoding #- sig_idx['stim_text_LS']
-    sig_idx['motor_visual'] = sig_idx['pre_artic_visual'] - encoding #- sig_idx['stim_visual_LS']
-    
+    sig_idx['motor_sound'] = sig_idx['pre_artic_sound'] - encoding #sig_idx['stim_sound_LS'] #encoding 
+    sig_idx['motor_image'] = sig_idx['pre_artic_image'] - encoding # sig_idx['stim_image_LS']
+    sig_idx['motor_text'] = sig_idx['pre_artic_text'] - encoding # sig_idx['stim_text_LS']
+    sig_idx['motor_visual'] = sig_idx['pre_artic_visual'] - encoding # sig_idx['stim_visual_LS']
+
     ## Encoding && Motor
     sig_idx['SM_sound'] = sig_idx['stim_sound_LS'] & sig_idx['pre_artic_sound']
     sig_idx['SM_image'] = sig_idx['stim_image_LS'] & sig_idx['pre_artic_image']

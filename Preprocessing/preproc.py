@@ -118,21 +118,19 @@ def run_preprocessing(args):
         from bids import BIDSLayout  # pybids
         PN_path = os.path.join(config.LAB_root, 'BIDS-1.3_PictureNaming', 'BIDS')
         layout = BIDSLayout(PN_path, derivatives=False)
+        args.good = None  # won't be used
         print(layout)
     elif any(task in TASKS_NEED_DATA for task in task_list):
         layout = get_data("PictureNaming", root=config.LAB_root)
         logging.info(layout)
+        logging.info(f"{sub}: Loading clean data (needed for tasks: {task_list})")
+        args.good = ph.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=args.mark_chans)
+        
     else:
         root = os.path.join(config.LAB_root, 'BIDS-1.3_PictureNaming', 'BIDS')
         logging.info('Using root: ' + root)
         layout = root
-    
-    # Preload "good" only if needed
-    if any(task in TASKS_NEED_DATA for task in task_list):
-        logging.info(f"{sub}: Loading clean data (needed for tasks: {task_list})")
-        args.good = ph.load_data_wrapper(layout, sub, deriv="clean", car=True, mark_chans=args.mark_chans)
-    else:
-        args.good = None  # won't be used
+        args.good = None  # won't be used      
 
     # Validate tasks
     invalid_tasks = set(task_list) - set(TASK_DISPATCH.keys())

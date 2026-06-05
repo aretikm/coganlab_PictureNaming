@@ -123,8 +123,8 @@ def zip_epochs(epochs):
     """
     special_cases = {
         'StartCue': {'times': (-1, 1), 'name': 'start'},
-        'GoCue':       {'times': (-2, 2), 'name': 'go'},
-        'Response':     {'times': (-2, 2), 'name': 'resp'},
+        'GoCue':       {'times': (-4, 4), 'name': 'go'},
+        'Response':     {'times': (-4, 4), 'name': 'resp'},
     }
     out_epochs, t_s, names = [], [], []
     for epoch in epochs:
@@ -142,7 +142,7 @@ def zip_epochs(epochs):
                 out_epochs.append(list(['Stimulus/image/JustListen', 'Stimulus/text/JustListen']))
             else:
                 out_epochs.append(list(['Stimulus/image/ListenSpeak', 'Stimulus/text/ListenSpeak']))            
-            t_s.append((-2, 5))
+            t_s.append((-4, 5))
             names.append(cond)
         elif 'visual' in epoch and 'Response' in epoch:
             # Maybe split later
@@ -153,7 +153,7 @@ def zip_epochs(epochs):
                 out_epochs.append(list(['Response/image/JustListen', 'Response/text/JustListen']))
             else:
                 out_epochs.append(list(['Response/image/ListenSpeak', 'Response/text/ListenSpeak']))            
-            t_s.append((-2, 2))
+            t_s.append((-4, 4))
             names.append(cond)
         elif 'visual' in epoch and 'GoCue' in epoch:
             # Maybe split later
@@ -164,7 +164,7 @@ def zip_epochs(epochs):
                 out_epochs.append(list(['GoCue/image/JustListen', 'GoCue/text/JustListen']))
             else:
                 out_epochs.append(list(['GoCue/image/ListenSpeak', 'GoCue/text/ListenSpeak']))            
-            t_s.append((-2, 2))
+            t_s.append((-4, 4))
             names.append(cond)
         elif "Stimulus" in epoch:
             n = epoch.split('/')[1]
@@ -178,7 +178,7 @@ def zip_epochs(epochs):
             else:
                 out_epochs.append(list([f'Stimulus/{n}/JustListen', f'Stimulus/{n}/ListenSpeak']))
             
-            t_s.append((-2, 5))
+            t_s.append((-4, 5))
             names.append(cond)
         elif "Response" in epoch:
             n = epoch.split('/')[1]
@@ -188,7 +188,7 @@ def zip_epochs(epochs):
             elif 'ListenSpeak' in epoch:
                 cond += '_LS'
             out_epochs.append(epoch)
-            t_s.append((-2, 2))
+            t_s.append((-4, 4))
             names.append(cond)
         elif "GoCue" in epoch:
             n = epoch.split('/')[1]
@@ -198,10 +198,10 @@ def zip_epochs(epochs):
             elif 'ListenSpeak' in epoch:
                 cond += '_LS'
             out_epochs.append(epoch)
-            t_s.append((-2, 2))
+            t_s.append((-4, 4))
             names.append(cond)
         elif "Cue" in epoch:
-            t_s.append((-2, 2))
+            t_s.append((-4, 4))
             out_epochs.append(list(["StartCue/JustListen", "StartCue/ListenSpeak"]))
             names.append("startcue")
 
