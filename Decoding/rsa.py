@@ -24,7 +24,7 @@ sys.path.append(utils)
 sys.path.append(analysis)
 
 
-TIME_WIN = (-3,3)
+TIME_WIN = (-2,2)
 
 # ============================================================
 # BOOTSTRAP FUNCTION
@@ -207,11 +207,11 @@ conds = [
     # ('motor_common_AV', 'stim_sound_LS', "Motor Common in Visual RDM"),
     # ('motor_common_AV', 'stim_visual_LS', "Motor Common in Visual RDM"),
 
-    ('sound_sensory_AIT', 'resp_sound_LS', "Sensory Sound RDM"),
+    # ('sound_sensory_AIT', 'resp_sound_LS', "Sensory Sound RDM"),
     # ('image_sensory_AIT', 'resp_image_LS', "Sensory Image RDM"),
     # ('text_sensory_AIT', 'resp_text_LS', "Sensory Text RDM"),
-    # ('sensory_common_AIT', 'resp_sound_LS', "Sensory Common in Sound RDM"),
-    # ('sensory_common_AIT', 'resp_image_LS', "Sensory Common in Image RDM"),
+    ('sensory_common_AIT', 'resp_sound_LS', "Sensory Common in Sound RDM"),
+    ('sensory_common_AIT', 'resp_image_LS', "Sensory Common in Image RDM"),
     # ('sensory_common_AIT', 'resp_text_LS', "Sensory Common in Text RDM"),
 
     # ('sound_sensory_AV', 'resp_sound_LS', "Sensory Sound RDM"),
@@ -219,8 +219,8 @@ conds = [
     # ('sensory_common_AV', 'resp_sound_LS', "Sensory Common in RDM"),
     # ('sensory_common_AV', 'resp_visual_LS', "Sensory Common in RDM"),
 
-    # ('SM_common_AIT', 'resp_sound_LS', "SM Common in Sound RDM"),
-    # ('SM_common_AIT', 'resp_image_LS', "SM Common in Image RDM"),
+    ('SM_common_AIT', 'resp_sound_LS', "SM Common in Sound RDM"),
+    ('SM_common_AIT', 'resp_image_LS', "SM Common in Image RDM"),
     # ('SM_common_AIT', 'resp_text_LS', "SM Common in Text RDM"),
     # ('sound_SM_AIT', 'resp_sound_LS', "SM Sound in Sound RDM"),
     # ('image_SM_AIT', 'resp_image_LS', "SM Image in Image RDM"),
@@ -231,8 +231,8 @@ conds = [
     # ('SM_common_AV', 'resp_sound_LS', "Sensory Sound RDM"),
     # ('SM_common_AV', 'resp_visual_LS', "SM Common in Visual RDM"),
 
-    # ('motor_common_AIT', 'resp_sound_LS', "Motor Common in Sound RDM"),
-    # ('motor_common_AIT', 'resp_image_LS', "Motor Common in Image RDM"),
+    ('motor_common_AIT', 'resp_sound_LS', "Motor Common in Sound RDM"),
+    ('motor_common_AIT', 'resp_image_LS', "Motor Common in Image RDM"),
     # ('motor_common_AIT', 'resp_text_LS', "Motor Common in Text RDM"),
 
     # ('sound_motor_AIT', 'resp_sound_LS', "Motor Sound in Sound RDM"),
@@ -271,22 +271,6 @@ print(time_windows)
 
 
 if __name__ == "__main__":
-
-    # results = Parallel(
-    #     n_jobs=-1,
-    #     backend="loky",
-    #     verbose=0
-    # )(
-    #     delayed(process_roi_epoch)(
-    #         roi,
-    #         epoch,
-    #         title,
-    #         root,
-    #         time_windows,
-    #         100
-    #     )
-    #     for roi, epoch, title in tqdm(conds, desc="Combos")
-    # )
 
     results = [process_roi_epoch(roi, epoch, title, root, time_windows, 100) for roi, epoch, title in tqdm(conds, desc="Combos")]
 
