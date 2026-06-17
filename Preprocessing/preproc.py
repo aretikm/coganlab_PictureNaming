@@ -53,48 +53,67 @@ def convert_sub_id(sub):
     
     return f"D{int(num_part):04d}"
 
-
 def get_epoch_config(epoch_mode):
     if epoch_mode == 0:
-        return ('Cue', 'StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'GoCue/ListenSpeak', 'Response')
-    
-    elif epoch_mode == 1: # SPLIT STIM, NOT RESPONSE
+        return ('Cue', 'StartCue', 'Stimulus/image', 'Stimulus/text', 'Stimulus/sound',
+                'StimulusOffset/image', 'StimulusOffset/text', 'StimulusOffset/sound',
+                'GoCue/ListenSpeak', 'Response')
+
+    elif epoch_mode == 1:  # SPLIT STIM, NOT RESPONSE
         epochs = tuple(
             ["Cue", "StartCue", "Response"] +
-            list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound'],
-                                       ['ListenSpeak', 'JustListen'])))
+            list(map("/".join, product(
+                ['Stimulus/image', 'Stimulus/text', 'Stimulus/sound',
+                 'StimulusOffset/image', 'StimulusOffset/text', 'StimulusOffset/sound'],
+                ['ListenSpeak', 'JustListen']
+            )))
         )
         return epochs
-    
-    elif epoch_mode == 2: # SPLIT RESPONSE
-        epochs = tuple(["Cue", 'StartCue', 'Response/image/ListenSpeak', 'Response/text/ListenSpeak', 'Response/sound/ListenSpeak', 'Response/visual/ListenSpeak'])
+
+    elif epoch_mode == 2:  # SPLIT RESPONSE
+        epochs = tuple(["Cue", 'StartCue',
+                         'Response/image/ListenSpeak', 'Response/text/ListenSpeak',
+                         'Response/sound/ListenSpeak', 'Response/visual/ListenSpeak'])
         return epochs
-    
-    elif epoch_mode == 3: # VISUAL - COMBINING IMAGE AND TEXT
-        return ('Cue', 'StartCue', 'Stimulus/visual/ListenSpeak')
-    
-    elif epoch_mode == 4: # ALL
+
+    elif epoch_mode == 3:  # VISUAL - COMBINING IMAGE AND TEXT
+        return ('Cue', 'StartCue',
+                'Stimulus/visual/ListenSpeak', 'StimulusOffset/visual/ListenSpeak')
+
+    elif epoch_mode == 4:  # ALL
         epochs = tuple(
             ["Cue", 'StartCue', "Response", "GoCue"] +
-            list(map("/".join, product(['Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'Stimulus/visual'], ['ListenSpeak', 'JustListen']))) + 
-            list(map("/".join, product(['Response/image', 'Response/text', 'Response/sound', 'Response/visual'], ['ListenSpeak']))) +
-            list(map("/".join, product(['GoCue/image', 'GoCue/text', 'GoCue/sound', 'GoCue/visual'], ['ListenSpeak'])))
+            list(map("/".join, product(
+                ['Stimulus/image', 'Stimulus/text', 'Stimulus/sound', 'Stimulus/visual',
+                 'StimulusOffset/image', 'StimulusOffset/text', 'StimulusOffset/sound', 'StimulusOffset/visual'],
+                ['ListenSpeak', 'JustListen']
+            ))) +
+            list(map("/".join, product(
+                ['Response/image', 'Response/text', 'Response/sound', 'Response/visual'],
+                ['ListenSpeak']
+            ))) +
+            list(map("/".join, product(
+                ['GoCue/image', 'GoCue/text', 'GoCue/sound', 'GoCue/visual'],
+                ['ListenSpeak']
+            )))
         )
         return epochs
-    elif epoch_mode == 5: #just response, sound, and vis- for  muscle chan
-        return ("Cue", 'Stimulus/image','Stimulus/sound', 'Response')
-    
-    elif epoch_mode==6:
-        return ("Cue", "Response") #, "GoCue")
+
+    elif epoch_mode == 5:  # just response, sound, and vis - for muscle chan
+        return ("Cue", 'Stimulus/image', 'Stimulus/sound', 'Response')
+
+    elif epoch_mode == 6:
+        return ("Cue", "Response")
 
 
-TASKS_NEED_DATA = {'wavelet', 'multitaper', 'gamma', 'extract_gamma', 'add_start', 'extract_gamma_continuous'}
+TASKS_NEED_DATA = {'wavelet', 'multitaper', 'gamma', 'extract_gamma', 'add_start', 'extract_gamma_continuous', 'extract_gamma_stimoffset'}
 TASKS_NEED_LAYOUT = {'line'}
 
 TASK_DISPATCH = {
     'line': lambda layout, sub, args, epochs: ph.line_filter_wrapper(layout, sub, good=None),
     'wavelet': lambda layout, sub, args, epochs: ph.run_wavelet_spec(layout, sub, good=args.good, ep=epochs, plot=args.plot),
     'extract_gamma': lambda layout, sub, args, epochs: ph.extract_gamma(layout, good=args.good, ep=epochs, sub=sub, njobs=args.njobs),
+    'extract_gamma_stimoffset': lambda layout, sub, args, epochs: ph.extract_gamma_stimoffset(layout, args.good, sub, njobs=args.njobs),
     'extract_gamma_continuous': lambda layout, sub, args, epochs: ph.extract_gamma_continuous(layout, raw=args.good, sub=sub, njobs=args.njobs),
     'multitaper': lambda layout, sub, args, epochs: ph.run_multitaper_spec(layout, sub, good=args.good, ep=epochs, plot=args.plot),
     'gamma': lambda layout, sub, args, epochs: ph.run_gamma_perm(layout, sub, good=args.good, ep=epochs),

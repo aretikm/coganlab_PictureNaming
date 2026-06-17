@@ -283,53 +283,53 @@ old_combos=[
 # delay: 1-1.25s relative to stim OFFset
 # go: 0.5s
 
-# combos_v2 = [
-#     ('stim_sound_LS', (0, 0.83), 'stim_sound_LS'),
-#     ('stim_image_LS', (0, 1), 'stim_image_LS'),
-#     ('stim_text_LS', (0, 1), 'stim_text_LS'),
-#     ('stim_visual_LS', (0, 1), 'stim_visual_LS'),
+combos_v2 = [
+    ('stim_sound_LS', (0, 0.83), 'stim_sound_LS'),
+    ('stim_image_LS', (0, 1), 'stim_image_LS'),
+    ('stim_text_LS', (0, 1), 'stim_text_LS'),
+    ('stim_visual_LS', (0, 1), 'stim_visual_LS'),
 
-#     # shortest delays
-#     ('stim_sound_LS', (0.83, 1.83), 'delay_sound_LS'),
-#     ('stim_image_LS', (1, 2), 'delay_image_LS'),
-#     ('stim_text_LS', (1, 2), 'delay_text_LS'),
-#     ('stim_visual_LS', (1, 2), 'delay_visual_LS'),
+    # shortest delays
+    ('stim_sound_LS', (0.83, 1.83), 'delay_sound_LS'),
+    ('stim_image_LS', (1, 2), 'delay_image_LS'),
+    ('stim_text_LS', (1, 2), 'delay_text_LS'),
+    ('stim_visual_LS', (1, 2), 'delay_visual_LS'),
 
-#     # before go cue
-#     ('go_sound_LS', (-1, 0), 'pre_go_sound'),
-#     ('go_image_LS', (-1, 0), 'pre_go_image'),
-#     ('go_text_LS', (-1, 0), 'pre_go_text'),
-#     ('go_visual_LS', (-1, 0), 'pre_go_visual'),
+    # before go cue
+    ('go_sound_LS', (-1, 0), 'pre_go_sound'),
+    ('go_image_LS', (-1, 0), 'pre_go_image'),
+    ('go_text_LS', (-1, 0), 'pre_go_text'),
+    ('go_visual_LS', (-1, 0), 'pre_go_visual'),
 
-#     ('resp', (-0.5, 0), 'pre_resp'),
-#     ('go', (-1, 0), 'pre_go'),
-#     ('go', (0, 0.5), 'post_go'),
+    ('resp', (-0.5, 0), 'pre_resp'),
+    ('go', (-1, 0), 'pre_go'),
+    ('go', (0, 0.5), 'post_go'),
 
-#     # after go cue
-#     # ('go_sound_LS', (0, 0.2), 'post_go_sound'),
-#     # ('go_image_LS', (0, 0.2), 'post_go_image'),
-#     # ('go_text_LS', (0, 0.2), 'post_go_text'),
-#     # ('go_visual_LS', (0, 0.2), 'post_go_visual'),
+    # after go cue
+    # ('go_sound_LS', (0, 0.2), 'post_go_sound'),
+    # ('go_image_LS', (0, 0.2), 'post_go_image'),
+    # ('go_text_LS', (0, 0.2), 'post_go_text'),
+    # ('go_visual_LS', (0, 0.2), 'post_go_visual'),
 
-#     ('go_sound_LS', (0.3, 0.5), 'post_go_sound'),
-#     ('go_image_LS', (0.3, 0.5), 'post_go_image'),
-#     ('go_text_LS', (0.3, 0.5), 'post_go_text'),
-#     ('go_visual_LS', (0.3, 0.5), 'post_go_visual'),
+    ('go_sound_LS', (0.3, 0.5), 'post_go_sound'),
+    ('go_image_LS', (0.3, 0.5), 'post_go_image'),
+    ('go_text_LS', (0.3, 0.5), 'post_go_text'),
+    ('go_visual_LS', (0.3, 0.5), 'post_go_visual'),
 
 
-#     # before resp onset
-#     ('resp_sound_LS', (-0.25, 0), 'pre_resp_sound'),
-#     ('resp_image_LS', (-0.25, 0), 'pre_resp_image'),
-#     ('resp_text_LS', (-0.25, 0), 'pre_resp_text'),
-#     ('resp_visual_LS', (-0.25, 0), 'pre_resp_visual'),
+    # before resp onset
+    ('resp_sound_LS', (-0.25, 0), 'pre_resp_sound'),
+    ('resp_image_LS', (-0.25, 0), 'pre_resp_image'),
+    ('resp_text_LS', (-0.25, 0), 'pre_resp_text'),
+    ('resp_visual_LS', (-0.25, 0), 'pre_resp_visual'),
 
-#     # after resp onset
-#     ('resp_sound_LS', (0, 0.5), 'post_resp_sound'),
-#     ('resp_image_LS', (0, 0.5), 'post_resp_image'),
-#     ('resp_text_LS', (0, 0.5), 'post_resp_text'),
-#     ('resp_visual_LS', (0, 0.5), 'post_resp_visual')
+    # after resp onset
+    ('resp_sound_LS', (0, 0.5), 'post_resp_sound'),
+    ('resp_image_LS', (0, 0.5), 'post_resp_image'),
+    ('resp_text_LS', (0, 0.5), 'post_resp_text'),
+    ('resp_visual_LS', (0, 0.5), 'post_resp_visual')
 
-# ]
+]
 combos_v1 = [
     # special ones, before and after certain events
     ('resp', (-0.5, 0), 'pre_resp'),

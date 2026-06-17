@@ -365,13 +365,15 @@ class WithinModalityDecoder(BaseDecoder):
         '''
         
         from ieeg.calc.oversample import MinimumNaNSplit
+        from sklearn.model_selection import StratifiedKFold
         from sklearn.metrics import accuracy_score
         from decode_utils import sample_fold
         
         X = np.asarray(X)
         y = np.asarray(y)
 
-        cv = MinimumNaNSplit(n_splits=self.n_splits, n_repeats=1)
+        # cv = MinimumNaNSplit(n_splits=self.n_splits, n_repeats=1)
+        cv = StratifiedKFold(n_splits=10)
         splits = list(cv.split(X, y))
         preds = []
         y_trues = []
@@ -627,143 +629,301 @@ class CrossModalityDecoder(BaseDecoder):
         X1_cca, X2_cca = self.transform(X1, X2)
         return X1_cca, X2_cca
 
+    # def run_cv(self, X1, y1, X2, y2, shuf=False):
+    #     '''Fit the decoder using cross-validation.
+
+    #     Parameters
+    #     ----------
+    #     X1, X2 : ndarray, shape (n_trials, n_channels, n_time)
+    #         Neural input data for training.
+
+    #     y1, y2 : ndarray, shape (n_trials,)
+    #         Labels for each trial.
+
+    #     Returns
+    #     -------
+    #     scores : list of float
+    #         List of accuracy scores for each fold.
+    #     '''
+    #     from ieeg.calc.oversample import MinimumNaNSplit
+    #     from sklearn.metrics import accuracy_score
+    #     from decode_utils import sample_fold, stratified_half_split, balance_datasets
+    #     from sklearn.model_selection import StratifiedKFold
+
+    #     X1, y1, X2, y2 = balance_datasets(X1, y1, X2, y2)
+
+    #     # cv = MinimumNaNSplit(n_splits=self.n_splits, n_repeats=1)
+    #     cv = StratifiedKFold(n_splits=self.n_splits)
+    #     splits = list(cv.split(X1, y1))
+    #     preds = []
+    #     y_trues = []
+    #     fold_accs = []
+    #     best_params = []
+        
+    #     # Standard Scaling on each dataset
+    #     scaler1 = StandardScaler()
+    #     scaler2 = StandardScaler()
+        
+    #     X1_scaled = rearrange(X1, 'o c t -> o (c t)')
+    #     X1_s = scaler1.fit_transform(X1_scaled)
+    #     X2_scaled = rearrange(X2, 'o c t -> o (c t)')
+    #     X2_s = scaler2.fit_transform(X2_scaled)
+
+    #     X1 = rearrange(X1_s, 'o (c t) -> o c t', t = X1.shape[-1])
+    #     X2 = rearrange(X2_s, 'o (c t) -> o c t', t=X2.shape[-1])
+
+    #     def one_fold(tr, te):
+    #         # split into training and testing
+    #         X1_tr, X1_te, y1_tr, y1_te = sample_fold(X1, y1, tr, te)
+    #         X2_tr, X2_te, y2_tr, y2_te = sample_fold(X2, y2, tr, te)
+
+    #         # split training into align and train
+    #         X1_align, y1_align, X1_tr_split, y1_tr_split = stratified_half_split(X1_tr, y1_tr)
+    #         X2_align, y2_align, X2_tr_split, y2_tr_split = stratified_half_split(X2_tr, y2_tr)
+
+    #         # Align with CCA
+    #         self.cca = clone(self.cca) if self.cca is not None else None # reset alignment
+    #         try:
+    #             X1_pca, X2_pca = self.align(X1_align, y1_align, X2_align, y2_align)
+    #         except np.linalg.LinAlgError:
+    #             print(f"SVD failed, skipping fold")
+    #             # return NaNs for this fold
+    #             n_test = len(te)
+    #             if self.metadata.get("mode") == "sliding_window":
+    #                 nan_pred = np.full((self.metadata["n_windows"], n_test), np.nan)
+    #                 nan_acc = np.full(self.metadata["n_windows"], np.nan)
+    #             else:
+    #                 nan_pred = np.full(n_test, np.nan)
+    #                 nan_acc = np.nan
+
+    #             nan_y = np.full(n_test, np.nan)
+
+    #             return nan_pred, nan_y, nan_acc, self.metadata, {}
+
+    #         # X1_pca, X2_pca = self.align(X1_align, y1_align, X2_align, y2_align)
+
+    #         # Transform training and testing splits
+    #         X1_tr_cca, _ = self.transform(X1_tr_split, X2_tr_split)
+    #         _, X2_te_cca = self.transform(X1_te, X2_te)
+
+    #         # if getting empirical baseline by shuffling labels:
+    #         if shuf:
+    #             y1_tr_split = np.random.permutation(y1_tr_split)
+
+    #         # Adding grid search before fitting and predicting to find 
+    #         # best parameters
+    #         fold_best_params = None
+    #         if self.param_grid is not None:
+                
+    #             grid = GridSearchCV(
+    #                 estimator=self.estimator,
+    #                 param_grid=self.param_grid,
+    #                 cv=self.cv_grid,
+    #                 scoring=self.grid_scoring,
+    #                 n_jobs=self.n_jobs
+    #             )
+    #             X1_tr_grid = rearrange(X1_tr_cca, 'o c t -> o (c t)')
+    #             grid.fit(X1_tr_grid, y1_tr_split)
+    #             fold_best_params = grid.best_params_
+    #             self.estimator = clone(grid.best_estimator_)
+
+    #         # Use BaseDecoder's fit and predict to handle sliding window
+    #         BaseDecoder.fit(self, X1_tr_cca, y1_tr_split)
+    #         pred = BaseDecoder.predict(self, X2_te_cca)
+
+    #         # get scores
+    #         if self.metadata.get("mode") == "sliding_window":
+    #             score = np.array([accuracy_score(y2_te, pred[i]) 
+    #                             for i in range(pred.shape[0])])
+    #         else:
+    #             score = accuracy_score(y2_te, pred)
+            
+    #         return pred, y2_te, score, self.metadata, fold_best_params
+
+    #     # Run cross-validation with progress bar
+    #     results = Parallel(n_jobs=self.n_jobs)(
+    #         delayed(one_fold)(tr, te) for tr, te in splits
+    #     )
+    #     # results = [one_fold(tr, te) for tr, te in tqdm(splits, desc="CV folds")]
+
+    #     results = [r for r in results if r is not None]
+
+    #     for pred, y_te, acc, metadata, fold_best_params in results:
+    #         preds.append(pred)
+    #         y_trues.append(y_te)
+    #         fold_accs.append(acc)
+    #         best_params.append(fold_best_params)
+        
+    #     if not results:
+    #         raise RuntimeError("All CV folds failed.")
+
+    #     self.preds_ = np.array(preds)
+    #     self.y_true_ = np.array(y_trues)
+    #     self.fold_accs_ = np.array(fold_accs)
+    #     self.metadata = metadata
+    #     self.metadata['best_params'] = best_params
+
+    #     if self.metadata.get("mode") == "sliding_window":
+    #         self.accuracy = np.mean(fold_accs, axis=0)  # mean accuracy per window
+    #     else:
+    #         self.accuracy = np.mean(fold_accs)
+
+    #     return self.accuracy
     def run_cv(self, X1, y1, X2, y2, shuf=False):
-        '''Fit the decoder using cross-validation.
-
-        Parameters
-        ----------
-        X1, X2 : ndarray, shape (n_trials, n_channels, n_time)
-            Neural input data for training.
-
-        y1, y2 : ndarray, shape (n_trials,)
-            Labels for each trial.
-
-        Returns
-        -------
-        scores : list of float
-            List of accuracy scores for each fold.
-        '''
-        from ieeg.calc.oversample import MinimumNaNSplit
         from sklearn.metrics import accuracy_score
         from decode_utils import sample_fold, stratified_half_split, balance_datasets
+        from sklearn.model_selection import StratifiedKFold
 
         X1, y1, X2, y2 = balance_datasets(X1, y1, X2, y2)
-
-        cv = MinimumNaNSplit(n_splits=self.n_splits, n_repeats=1)
+        cv = StratifiedKFold(n_splits=self.n_splits, shuffle=True)
         splits = list(cv.split(X1, y1))
-        preds = []
-        y_trues = []
-        fold_accs = []
-        best_params = []
-        
-        # Standard Scaling on each dataset
-        scaler1 = StandardScaler()
-        scaler2 = StandardScaler()
-        
-        X1_scaled = rearrange(X1, 'o c t -> o (c t)')
-        X1_s = scaler1.fit_transform(X1_scaled)
-        X2_scaled = rearrange(X2, 'o c t -> o (c t)')
-        X2_s = scaler2.fit_transform(X2_scaled)
+        preds, y_trues, fold_accs, best_params = [], [], [], []
 
-        X1 = rearrange(X1_s, 'o (c t) -> o c t', t = X1.shape[-1])
-        X2 = rearrange(X2_s, 'o (c t) -> o c t', t=X2.shape[-1])
+        # def one_fold(tr, te):
+        #     # split into train and test
+        #     X1_tr, X1_te, y1_tr, y1_te = sample_fold(X1, y1, tr, te)
+        #     X2_tr, X2_te, y2_tr, y2_te = sample_fold(X2, y2, tr, te)
 
+        #     # ── 1. Scale per modality, fit on train only ──────────────────
+        #     scaler1, scaler2 = StandardScaler(), StandardScaler()
+        #     X1_tr_f = scaler1.fit_transform(rearrange(X1_tr, 'o c t -> (o t) c'))
+        #     X1_te_f = scaler1.transform(rearrange(X1_te,    'o c t -> (o t) c'))
+        #     X2_tr_f = scaler2.fit_transform(rearrange(X2_tr, 'o c t -> (o t) c'))
+        #     X2_te_f = scaler2.transform(rearrange(X2_te,    'o c t -> (o t) c'))
+
+        #     n_t = X1_tr.shape[-1]
+        #     X1_tr = rearrange(X1_tr_f, '(o t) c -> o c t', t=n_t)
+        #     X1_te = rearrange(X1_te_f, '(o t) c -> o c t', t=n_t)
+        #     X2_tr = rearrange(X2_tr_f, '(o t) c -> o c t', t=X2_tr.shape[-1])
+        #     X2_te = rearrange(X2_te_f, '(o t) c -> o c t', t=X2_te.shape[-1])
+
+        #     # ── 2. Three-way split: align / train / test ──────────────────
+        #     X1_align, y1_align, X1_tr_split, y1_tr_split = stratified_half_split(X1_tr, y1_tr)
+        #     X2_align, y2_align, X2_tr_split, y2_tr_split = stratified_half_split(X2_tr, y2_tr)
+
+        #     # ── 3. Shuffle BEFORE alignment if getting baseline ───────────
+        #     if shuf:
+        #         y1_align    = np.random.permutation(y1_align)
+        #         y1_tr_split = np.random.permutation(y1_tr_split)
+
+        #     # ── 4. PCA with hard cap before CCA ───────────────────────────
+        #     # Rule: n_pca << n_align_trials to prevent CCA overfitting
+        #     n_align = X1_align.shape[0]
+        #     n_pca = min(5, n_align // 5)  # very conservative
+        #     n_cca = max(1, n_pca - 1)
+
+        #     self.pca1 = PCA(n_components=n_pca)
+        #     self.pca2 = PCA(n_components=n_pca)
+
+        #     X1_align_f = self.pca1.fit_transform(rearrange(X1_align, 'o c t -> (o t) c'))
+        #     X2_align_f = self.pca2.fit_transform(rearrange(X2_align, 'o c t -> (o t) c'))
+
+        #     # ── 5. Fit CCA on alignment data ──────────────────────────────
+        #     self.cca = clone(self.cca) if self.cca is not None else None
+        #     self.cca.n_components = n_cca
+        #     try:
+        #         self.cca.fit(X1_align_f, X2_align_f)
+        #     except np.linalg.LinAlgError:
+        #         print("SVD failed, skipping fold")
+        #         n_test = len(te)
+        #         nan_pred = np.full(n_test, np.nan)
+        #         return nan_pred, np.full(n_test, np.nan), np.nan, self.metadata, {}
+
+        #     # ── 6. Transform train and test splits ────────────────────────
+        #     X1_tr_cca, _ = self.transform(X1_tr_split, X2_tr_split)
+        #     _, X2_te_cca = self.transform(X1_te, X2_te)
+
+        #     # ── 7. Fit and predict ────────────────────────────────────────
+        #     BaseDecoder.fit(self, X1_tr_cca, y1_tr_split)
+        #     pred = BaseDecoder.predict(self, X2_te_cca)
+
+        #     if self.metadata.get("mode") == "sliding_window":
+        #         score = np.array([accuracy_score(y2_te, pred[i])
+        #                         for i in range(pred.shape[0])])
+        #     else:
+        #         score = accuracy_score(y2_te, pred)
+
+        #     return pred, y2_te, score, self.metadata, None
         def one_fold(tr, te):
-            # split into training and testing
+            # split into train and test
             X1_tr, X1_te, y1_tr, y1_te = sample_fold(X1, y1, tr, te)
             X2_tr, X2_te, y2_tr, y2_te = sample_fold(X2, y2, tr, te)
 
-            # split training into align and train
-            X1_align, y1_align, X1_tr_split, y1_tr_split = stratified_half_split(X1_tr, y1_tr)
-            X2_align, y2_align, X2_tr_split, y2_tr_split = stratified_half_split(X2_tr, y2_tr)
+            # ── 1. Scale per modality, fit on train only ──────────────────
+            scaler1, scaler2 = StandardScaler(), StandardScaler()
+            X1_tr_f = scaler1.fit_transform(rearrange(X1_tr, 'o c t -> (o t) c'))
+            X1_te_f = scaler1.transform(rearrange(X1_te,    'o c t -> (o t) c'))
+            X2_tr_f = scaler2.fit_transform(rearrange(X2_tr, 'o c t -> (o t) c'))
+            X2_te_f = scaler2.transform(rearrange(X2_te,    'o c t -> (o t) c'))
 
-            # Align with CCA
-            self.cca = clone(self.cca) if self.cca is not None else None # reset alignment
+            n_t = X1_tr.shape[-1]
+            X1_tr = rearrange(X1_tr_f, '(o t) c -> o c t', t=n_t)
+            X1_te = rearrange(X1_te_f, '(o t) c -> o c t', t=n_t)
+            X2_tr = rearrange(X2_tr_f, '(o t) c -> o c t', t=X2_tr.shape[-1])
+            X2_te = rearrange(X2_te_f, '(o t) c -> o c t', t=X2_te.shape[-1])
+
+            # ── 2. Shuffle BEFORE alignment if getting baseline ───────────
+            if shuf:
+                y1_tr = np.random.permutation(y1_tr)
+
+            # ── 3. PCA with hard cap before CCA ───────────────────────────
+            n_align = X1_tr.shape[0]
+            n_pca = min(5, n_align // 5)
+            n_cca = max(1, n_pca - 1)
+
+            self.pca1 = PCA(n_components=n_pca)
+            self.pca2 = PCA(n_components=n_pca)
+
+            X1_tr_pca = self.pca1.fit_transform(rearrange(X1_tr, 'o c t -> (o t) c'))
+            X2_tr_pca = self.pca2.fit_transform(rearrange(X2_tr, 'o c t -> (o t) c'))
+
+            # ── 4. Fit CCA on all training data ───────────────────────────
+            self.cca = clone(self.cca) if self.cca is not None else None
+            self.cca.n_components = n_cca
             try:
-                X1_pca, X2_pca = self.align(X1_align, y1_align, X2_align, y2_align)
+                self.cca.fit(X1_tr_pca, X2_tr_pca)
             except np.linalg.LinAlgError:
-                print(f"SVD failed, skipping fold")
-                # return NaNs for this fold
+                print("SVD failed, skipping fold")
                 n_test = len(te)
-                if self.metadata.get("mode") == "sliding_window":
-                    nan_pred = np.full((self.metadata["n_windows"], n_test), np.nan)
-                    nan_acc = np.full(self.metadata["n_windows"], np.nan)
-                else:
-                    nan_pred = np.full(n_test, np.nan)
-                    nan_acc = np.nan
+                nan_pred = np.full(n_test, np.nan)
+                return nan_pred, np.full(n_test, np.nan), np.nan, self.metadata, {}
 
-                nan_y = np.full(n_test, np.nan)
-
-                return nan_pred, nan_y, nan_acc, self.metadata, {}
-
-            # X1_pca, X2_pca = self.align(X1_align, y1_align, X2_align, y2_align)
-
-            # Transform training and testing splits
-            X1_tr_cca, _ = self.transform(X1_tr_split, X2_tr_split)
+            # ── 5. Transform train and test ───────────────────────────────
+            X1_tr_cca, _ = self.transform(X1_tr, X2_tr)
             _, X2_te_cca = self.transform(X1_te, X2_te)
 
-            # if getting empirical baseline by shuffling labels:
-            if shuf:
-                y1_tr_split = np.random.permutation(y1_tr_split)
-
-            # Adding grid search before fitting and predicting to find 
-            # best parameters
-            fold_best_params = None
-            if self.param_grid is not None:
-                
-                grid = GridSearchCV(
-                    estimator=self.estimator,
-                    param_grid=self.param_grid,
-                    cv=self.cv_grid,
-                    scoring=self.grid_scoring,
-                    n_jobs=self.n_jobs
-                )
-                X1_tr_grid = rearrange(X1_tr_cca, 'o c t -> o (c t)')
-                grid.fit(X1_tr_grid, y1_tr_split)
-                fold_best_params = grid.best_params_
-                self.estimator = clone(grid.best_estimator_)
-
-            # Use BaseDecoder's fit and predict to handle sliding window
-            BaseDecoder.fit(self, X1_tr_cca, y1_tr_split)
+            # ── 6. Fit and predict ────────────────────────────────────────
+            BaseDecoder.fit(self, X1_tr_cca, y1_tr)
             pred = BaseDecoder.predict(self, X2_te_cca)
 
-            # get scores
             if self.metadata.get("mode") == "sliding_window":
-                score = np.array([accuracy_score(y2_te, pred[i]) 
+                score = np.array([accuracy_score(y2_te, pred[i])
                                 for i in range(pred.shape[0])])
             else:
                 score = accuracy_score(y2_te, pred)
-            
-            return pred, y2_te, score, self.metadata, fold_best_params
 
-        # Run cross-validation with progress bar
-        results = Parallel(n_jobs=self.n_jobs)(
-            delayed(one_fold)(tr, te) for tr, te in splits
-        )
-        # results = [one_fold(tr, te) for tr, te in tqdm(splits, desc="CV folds")]
+            return pred, y2_te, score, self.metadata, None
 
+        results = [one_fold(tr, te) for tr, te in tqdm(splits, desc="CV folds")]
         results = [r for r in results if r is not None]
 
-        for pred, y_te, acc, metadata, fold_best_params in results:
+        for pred, y_te, acc, metadata, fp in results:
             preds.append(pred)
             y_trues.append(y_te)
             fold_accs.append(acc)
-            best_params.append(fold_best_params)
-        
+            best_params.append(fp)
+
         if not results:
             raise RuntimeError("All CV folds failed.")
 
-        self.preds_ = np.array(preds)
-        self.y_true_ = np.array(y_trues)
-        self.fold_accs_ = np.array(fold_accs)
-        self.metadata = metadata
+        self.preds_      = np.array(preds)
+        self.y_true_     = np.array(y_trues)
+        self.fold_accs_  = np.array(fold_accs)
+        self.metadata    = metadata
         self.metadata['best_params'] = best_params
-
-        if self.metadata.get("mode") == "sliding_window":
-            self.accuracy = np.mean(fold_accs, axis=0)  # mean accuracy per window
-        else:
-            self.accuracy = np.mean(fold_accs)
-
+        self.accuracy    = (np.mean(fold_accs, axis=0)
+                            if self.metadata.get("mode") == "sliding_window"
+                            else np.mean(fold_accs))
         return self.accuracy
     
     def run_iterations(self, X1, y1, X2, y2, store_key=None, **kwargs):
@@ -841,12 +1001,14 @@ class CrossModalityNoAlignment(BaseDecoder):
     def run_cv(self, X1, y1, X2, y2, shuf=False):
         '''Fit the decoder using cross-validation.'''
         from ieeg.calc.oversample import MinimumNaNSplit
+        from sklearn.model_selection import StratifiedKFold
         from sklearn.metrics import accuracy_score
         from decode_utils import sample_fold, balance_datasets
         
         X1, y1, X2, y2 = balance_datasets(X1, y1, X2, y2)
 
-        cv = MinimumNaNSplit(n_splits=self.n_splits, n_repeats=1)
+        # cv = MinimumNaNSplit(n_splits=self.n_splits, n_repeats=1)
+        cv = StratifiedKFold(n_splits=self.n_splits)
         splits = list(cv.split(X1, y1))
         preds = []
         y_trues = []
@@ -856,6 +1018,26 @@ class CrossModalityNoAlignment(BaseDecoder):
             # split into training and testing
             X1_tr, X1_te, y1_tr, y1_te = sample_fold(X1, y1, tr, te)
             X2_tr, X2_te, y2_tr, y2_te = sample_fold(X2, y2, tr, te)
+
+            scaler1 = StandardScaler()
+            scaler2 = StandardScaler()
+
+            shape1_tr = X1_tr.shape
+            shape1_te = X1_te.shape
+            shape2_te = X2_te.shape
+
+            X1_tr = scaler1.fit_transform(
+                rearrange(X1_tr, 'o c t -> o (c t)')
+            ).reshape(shape1_tr)
+            X1_te = scaler1.transform(
+                rearrange(X1_te, 'o c t -> o (c t)')
+            ).reshape(shape1_te)
+            X2_tr = scaler2.fit_transform(        # fit on X2 training...
+                rearrange(X2_tr, 'o c t -> o (c t)')
+            )  # discard X2_tr scaled values
+            X2_te = scaler2.transform(            # ...apply to X2 test
+                rearrange(X2_te, 'o c t -> o (c t)')
+            ).reshape(shape2_te)
 
             # if getting empirical baseline by shuffling labels:
             if shuf:
@@ -875,9 +1057,9 @@ class CrossModalityNoAlignment(BaseDecoder):
             return pred, y2_te, score, self.metadata
         
         # Run cross-validation with progress bar
-        results = Parallel(n_jobs=self.n_jobs)(
-            delayed(one_fold)(tr, te) for tr, te in splits )
-        # results = [one_fold(tr, te) for tr, te in tqdm(splits, desc="CV folds")]
+        # results = Parallel(n_jobs=self.n_jobs)(
+        #     delayed(one_fold)(tr, te) for tr, te in splits )
+        results = [one_fold(tr, te) for tr, te in tqdm(splits, desc="CV folds")]
         
         for pred, y_te, acc, metadata in results:
             preds.append(pred)
@@ -1014,30 +1196,31 @@ if __name__ == "__main__":
     '''
 
     # CrossModalityDecoder usage and testing
-    X1, y1 = load_roi_data(root, 'stim_sound_AIT', 'stim_sound_LS', tmin=0, tmax=1)
-    X2, y2 = load_roi_data(root, 'stim_image_AIT', 'stim_image_LS', tmin=0, tmax=1)
-    
+    X1, y1 = load_roi_data(root, 'stim_sound', 'stim_sound_LS', tmin=0, tmax=1.5, use_suff='v2')
+    X2, y2 = load_roi_data(root, 'stim_image', 'stim_image_LS', tmin=0, tmax=1.5, use_suff='v2')
+
     svm = make_pipeline(
-        StandardScaler(),
-        # PCA(n_components=0.8),
+        # PCA(n_components=0.5),
         SVC(kernel='linear')
         )
-    
-    param_grid = {
-        'svc__C': [0.01, 0.1, 1, 10, 100]
-    }
-    # decoder = CrossModalityDecoder(estimator=svm, n_repeats=1)#, window=10, step=1)
+
+    decoder = CrossModalityDecoder(estimator=svm, n_repeats=1)#, window=10, step=1)
     decoder = CrossModalityDecoder(
         estimator=svm,
         n_repeats=10,
-        # param_grid=param_grid
     )
     acc = decoder.run_iterations(X1, y1, X2, y2)
     # acc = decoder.run_cv(X1, y1, X2, y2)
     # acc = decoder.run_iterations(X1, y1, X2, y2)
     # accs_real = decoder.run_iterations(X1, y1, X2, y2)
     # decoder.save_hdf5(os.path.join(root, 'derivatives', 'decoding', 'test.h5'))
-    print(acc)
+    # print(acc)
+
+
+    # decoder = CrossModality(estimator=svm, 
+    #                                    n_repeats=1)
+    # acc = decoder.run_iterations(X1, y1, X2, y2)
+
 
     # Significance testing
     # accs_real, mask, p = decoder.run_sig(X1, y1, X2, y2)

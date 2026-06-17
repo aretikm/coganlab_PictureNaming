@@ -27,7 +27,9 @@ TIME_WIN = (-2, 2)
 # WINDOW PARAMETERS
 # ============================================================
 # Loop over these window sizes (in seconds) to compare
-WINDOW_SIZES = [0.05, 0.10, 0.25, 0.50]
+# WINDOW_SIZES = [0.05, 0.10, 0.25, 0.50]
+WINDOW_SIZES = [0.50]
+
 
 # Step between window centers (in seconds)
 # Smaller = finer temporal resolution, more windows, slower

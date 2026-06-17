@@ -1526,6 +1526,12 @@ def get_conjunctions(sig_idx):
     sig_idx['stim_image'] = sig_idx['sensory_image_AIT'] | sig_idx['SM_image_AIT']
     sig_idx['stim_text'] = sig_idx['sensory_text_AIT'] | sig_idx['SM_text_AIT']
     # sig_idx['stim_visual'] = sig_idx['sensory_visual_AIT'] | sig_idx['SM_visual_AV']
+
+    sig_idx['sound'] = sig_idx['sensory_sound_AIT'] | sig_idx['SM_sound_AIT'] | sig_idx['motor_sound_AIT']
+    sig_idx['image'] = sig_idx['sensory_image_AIT'] | sig_idx['SM_image_AIT'] | sig_idx['motor_image_AIT']
+    sig_idx['text'] = sig_idx['sensory_text_AIT'] | sig_idx['SM_text_AIT'] | sig_idx['motor_text_AIT']
+
+    sig_idx['all_AIT'] = sig_idx['sound'] | sig_idx['image'] | sig_idx['text'] | sig_idx['sensory_common_AIT'] | sig_idx['motor_common_AIT'] | sig_idx['SM_common_AIT']
     return sig_idx
 
 
@@ -1637,6 +1643,12 @@ def get_conjunctions_test(sig_idx):
     sig_idx['stim_image'] = sig_idx['sensory_image_AIT'] | sig_idx['SM_image_AIT']
     sig_idx['stim_text'] = sig_idx['sensory_text_AIT'] | sig_idx['SM_text_AIT']
     # sig_idx['stim_visual'] = sig_idx['sensory_visual_AIT'] | sig_idx['SM_visual_AV']
+
+    sig_idx['sound'] = sig_idx['sensory_sound_AIT'] | sig_idx['SM_sound_AIT'] | sig_idx['motor_sound_AIT']
+    sig_idx['image'] = sig_idx['sensory_image_AIT'] | sig_idx['SM_image_AIT'] | sig_idx['motor_image_AIT']
+    sig_idx['text'] = sig_idx['sensory_text_AIT'] | sig_idx['SM_text_AIT'] | sig_idx['motor_text_AIT']
+
+    sig_idx['all_AIT'] = sig_idx['sound'] | sig_idx['image'] | sig_idx['text'] | sig_idx['sensory_common_AIT'] | sig_idx['motor_common_AIT'] | sig_idx['SM_common_AIT']
     return sig_idx
 
 

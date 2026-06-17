@@ -115,57 +115,88 @@ def load_data_wrapper(layout, sub, deriv, car, mark_chans, crop_empty=False):
     logging.info(f"{sub} data loaded")
     return good
 
-
 def zip_epochs(epochs):
     """
     Returns a zip object of (epoch, times, name) tuples.
     'visual' is split into 'Stimulus/image' and 'Stimulus/text' with appropriate names.
+    StimulusOffset epochs mirror Stimulus epochs but use STIMOFF_WINDOW.
     """
     special_cases = {
-        'StartCue': {'times': (-1, 1), 'name': 'start'},
-        'GoCue':       {'times': (-4, 4), 'name': 'go'},
-        'Response':     {'times': (-4, 4), 'name': 'resp'},
+        'StartCue': {'times': (-1, 1),  'name': 'start'},
+        'GoCue':    {'times': (-4, 4),  'name': 'go'},
+        'Response': {'times': (-4, 4),  'name': 'resp'},
     }
     out_epochs, t_s, names = [], [], []
+
     for epoch in epochs:
         if epoch in special_cases:
             case = special_cases[epoch]
             out_epochs.append(epoch)
             t_s.append(case['times'])
             names.append(case['name'])
+
+        # ── StimulusOffset: visual (image + text combined) ──────────────────
+        elif 'visual' in epoch and 'StimulusOffset' in epoch:
+            cond = "stimoff_visual"
+            cond += "_JL" if "JustListen" in epoch else "_LS"
+            if "JustListen" in epoch:
+                out_epochs.append(['StimulusOffset/image/JustListen', 'StimulusOffset/text/JustListen'])
+            else:
+                out_epochs.append(['StimulusOffset/image/ListenSpeak', 'StimulusOffset/text/ListenSpeak'])
+            t_s.append((-2,2))
+            names.append(cond)
+
+        # ── StimulusOffset: specific modality ───────────────────────────────
+        elif 'StimulusOffset' in epoch:
+            n = epoch.split('/')[1]   # 'image', 'text', or 'sound'
+            cond = f"stimoff_{n}"
+            if 'JustListen' in epoch:
+                cond += '_JL'
+                out_epochs.append(epoch)
+            elif 'ListenSpeak' in epoch:
+                cond += '_LS'
+                out_epochs.append(epoch)
+            else:
+                # no condition suffix — pool both
+                out_epochs.append([f'StimulusOffset/{n}/JustListen', f'StimulusOffset/{n}/ListenSpeak'])
+            t_s.append((-2,2))
+            names.append(cond)
+
+        # ── Stimulus: visual (image + text combined) ─────────────────────────
         elif 'visual' in epoch and 'Stimulus' in epoch:
-            # Maybe split later
             n = epoch.split('/')[1]
             cond = f"stim_{n}"
             cond += "_JL" if "JustListen" in epoch else "_LS"
             if "JustListen" in epoch:
-                out_epochs.append(list(['Stimulus/image/JustListen', 'Stimulus/text/JustListen']))
+                out_epochs.append(['Stimulus/image/JustListen', 'Stimulus/text/JustListen'])
             else:
-                out_epochs.append(list(['Stimulus/image/ListenSpeak', 'Stimulus/text/ListenSpeak']))            
+                out_epochs.append(['Stimulus/image/ListenSpeak', 'Stimulus/text/ListenSpeak'])
             t_s.append((-4, 5))
             names.append(cond)
+
         elif 'visual' in epoch and 'Response' in epoch:
-            # Maybe split later
             n = epoch.split('/')[1]
             cond = f"resp_{n}"
             cond += "_JL" if "JustListen" in epoch else "_LS"
             if "JustListen" in epoch:
-                out_epochs.append(list(['Response/image/JustListen', 'Response/text/JustListen']))
+                out_epochs.append(['Response/image/JustListen', 'Response/text/JustListen'])
             else:
-                out_epochs.append(list(['Response/image/ListenSpeak', 'Response/text/ListenSpeak']))            
+                out_epochs.append(['Response/image/ListenSpeak', 'Response/text/ListenSpeak'])
             t_s.append((-4, 4))
             names.append(cond)
+
         elif 'visual' in epoch and 'GoCue' in epoch:
-            # Maybe split later
             n = epoch.split('/')[1]
             cond = f"go_{n}"
             cond += "_JL" if "JustListen" in epoch else "_LS"
             if "JustListen" in epoch:
-                out_epochs.append(list(['GoCue/image/JustListen', 'GoCue/text/JustListen']))
+                out_epochs.append(['GoCue/image/JustListen', 'GoCue/text/JustListen'])
             else:
-                out_epochs.append(list(['GoCue/image/ListenSpeak', 'GoCue/text/ListenSpeak']))            
+                out_epochs.append(['GoCue/image/ListenSpeak', 'GoCue/text/ListenSpeak'])
             t_s.append((-4, 4))
             names.append(cond)
+
+        # ── Stimulus: specific modality ──────────────────────────────────────
         elif "Stimulus" in epoch:
             n = epoch.split('/')[1]
             cond = f"stim_{n}"
@@ -176,10 +207,10 @@ def zip_epochs(epochs):
                 cond += '_LS'
                 out_epochs.append(epoch)
             else:
-                out_epochs.append(list([f'Stimulus/{n}/JustListen', f'Stimulus/{n}/ListenSpeak']))
-            
+                out_epochs.append([f'Stimulus/{n}/JustListen', f'Stimulus/{n}/ListenSpeak'])
             t_s.append((-4, 5))
             names.append(cond)
+
         elif "Response" in epoch:
             n = epoch.split('/')[1]
             cond = f"resp_{n}"
@@ -190,6 +221,7 @@ def zip_epochs(epochs):
             out_epochs.append(epoch)
             t_s.append((-4, 4))
             names.append(cond)
+
         elif "GoCue" in epoch:
             n = epoch.split('/')[1]
             cond = f"go_{n}"
@@ -200,9 +232,10 @@ def zip_epochs(epochs):
             out_epochs.append(epoch)
             t_s.append((-4, 4))
             names.append(cond)
+
         elif "Cue" in epoch:
             t_s.append((-4, 4))
-            out_epochs.append(list(["StartCue/JustListen", "StartCue/ListenSpeak"]))
+            out_epochs.append(["StartCue/JustListen", "StartCue/ListenSpeak"])
             names.append("startcue")
 
     print(f"Epochs: {out_epochs}, Times: {t_s}, Conds: {names}")
@@ -714,6 +747,39 @@ def extract_gamma(root, good, ep, sub, njobs: int = -1, save_dir=None, mode='a')
             except ValueError as e:
                 logging.error(f"ERROR data already stored, not saving {name} for {sub}: {e}")
     logging.info(f"{sub}: Gamma saved to {h5_file}")
+
+
+def extract_gamma_stimoffset(layout, good, sub, njobs: int = -1):
+    """
+    Appends only StimulusOffset epochs to an existing subject gamma .h5 file.
+    The h5 must already exist (run extract_gamma first).
+    """
+    from ieeg.io import get_data
+    import os
+
+    root = layout if type(layout) is str else layout.root
+
+    h5_file = os.path.join(root, 'derivatives', 'gamma', sub, f"{sub}_gamma.h5")
+    if not os.path.exists(h5_file):
+        raise FileNotFoundError(
+            f"No existing gamma file found for {sub} at {h5_file}. "
+            f"Run extract_gamma first."
+        )
+
+    ep = (
+        'StimulusOffset/image/ListenSpeak',
+        'StimulusOffset/image/JustListen',
+        'StimulusOffset/text/ListenSpeak',
+        'StimulusOffset/text/JustListen',
+        'StimulusOffset/sound/ListenSpeak',
+        'StimulusOffset/sound/JustListen',
+    )
+
+    logging.info(f"{sub}: Appending StimulusOffset gamma to {h5_file}")
+    extract_gamma(root, good, ep, sub, njobs=njobs, mode='a')
+    logging.info(f"{sub}: Done Appending StimulusOffset gamma to {h5_file}")
+
+
 
 
 def extract_gamma_continuous(layout, raw, sub, njobs: int = -1):
