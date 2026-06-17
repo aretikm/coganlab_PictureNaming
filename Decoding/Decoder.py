@@ -1196,25 +1196,25 @@ if __name__ == "__main__":
     '''
 
     # CrossModalityDecoder usage and testing
-    X1, y1 = load_roi_data(root, 'stim_sound', 'stim_sound_LS', tmin=0, tmax=1.5, use_suff='v2')
-    X2, y2 = load_roi_data(root, 'stim_image', 'stim_image_LS', tmin=0, tmax=1.5, use_suff='v2')
+    X1, y1 = load_roi_data(root, 'SM_common_AIT', 'stim_sound_LS', tmin=-2, tmax=1.5, use_suff='v2')
+    X2, y2 = load_roi_data(root, 'SM_common_AIT', 'stim_image_LS', tmin=-2, tmax=1.5, use_suff='v2')
 
     svm = make_pipeline(
         # PCA(n_components=0.5),
         SVC(kernel='linear')
         )
 
-    decoder = CrossModalityDecoder(estimator=svm, n_repeats=1)#, window=10, step=1)
-    decoder = CrossModalityDecoder(
+    # decoder = CrossModalityDecoder(estimator=svm, n_repeats=1)#, window=10, step=1)
+    decoder = CrossModalityNoAlignment(
         estimator=svm,
         n_repeats=10,
     )
     acc = decoder.run_iterations(X1, y1, X2, y2)
-    # acc = decoder.run_cv(X1, y1, X2, y2)
-    # acc = decoder.run_iterations(X1, y1, X2, y2)
-    # accs_real = decoder.run_iterations(X1, y1, X2, y2)
-    # decoder.save_hdf5(os.path.join(root, 'derivatives', 'decoding', 'test.h5'))
-    # print(acc)
+    acc = decoder.run_cv(X1, y1, X2, y2)
+    acc = decoder.run_iterations(X1, y1, X2, y2)
+    accs_real = decoder.run_iterations(X1, y1, X2, y2)
+    decoder.save_hdf5(os.path.join(root, 'derivatives', 'decoding', 'test.h5'))
+    print(acc)
 
 
     # decoder = CrossModality(estimator=svm, 
