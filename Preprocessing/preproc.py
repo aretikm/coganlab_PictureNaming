@@ -106,7 +106,7 @@ def get_epoch_config(epoch_mode):
         return ("Cue", "Response")
 
 
-TASKS_NEED_DATA = {'wavelet', 'multitaper', 'gamma', 'extract_gamma', 'add_start', 'extract_gamma_continuous', 'extract_gamma_stimoffset'}
+TASKS_NEED_DATA = {'wavelet', 'multitaper', 'gamma', 'extract_gamma', 'add_start', 'extract_gamma_continuous', 'extract_gamma_stimoffset', 'gamma_perm_parallel_stimoffset'}
 TASKS_NEED_LAYOUT = {'line'}
 
 TASK_DISPATCH = {
@@ -118,6 +118,7 @@ TASK_DISPATCH = {
     'multitaper': lambda layout, sub, args, epochs: ph.run_multitaper_spec(layout, sub, good=args.good, ep=epochs, plot=args.plot),
     'gamma': lambda layout, sub, args, epochs: ph.run_gamma_perm(layout, sub, good=args.good, ep=epochs),
     'gamma_parallel': lambda layout, sub, args, epochs: ph.run_gamma_perm_parallel(layout, sub),
+    'gamma_perm_parallel_stimoffset': lambda layout, sub, args, epochs: ph.run_gamma_perm_parallel_stimoffset(layout, sub, njobs=args.njobs),
     'add_start': lambda layout, sub, args, epochs: ph.add_start_cue(layout, args.good, sub)
 }
 

@@ -610,6 +610,126 @@ def run_gamma_perm_parallel(root, sub, base_epoch: str = 'start', base_time: tup
     logging.info(f"{sub}: Gamma permutation results saved to {h5_save_file}")
 
 
+def run_gamma_perm_parallel_stimoffset(root, sub, base_epoch: str = 'start', base_time: tuple = (-0.5, 0),
+                                       njobs: int = -1, nperm: int = 1000):
+    """
+    Runs the permutation/stats pipeline only for StimulusOffset conditions,
+    appending results to the existing subject stats .h5 file without
+    touching previously computed conditions.
+    """
+    from ieeg.calc import stats, scaling
+    import numpy as np
+    import h5py
+    from joblib import Parallel, delayed
+
+    if type(root) is not str:
+        root = root.root
+
+    logging.info(f"{sub}: Running Gamma stats for StimulusOffset conditions only")
+    save_dir = os.path.join(root, 'derivatives', 'stats', sub)
+    os.makedirs(save_dir, exist_ok=True)
+    h5_save_file = os.path.join(save_dir, f"{sub}_gamma_perm.h5")
+
+    gamma_dir = os.path.join(root, 'derivatives', 'gamma', sub)
+    h5_gamma_file = os.path.join(gamma_dir, f"{sub}_gamma.h5")
+
+    if not os.path.exists(h5_gamma_file):
+        raise FileNotFoundError(f"No gamma file found for {sub} at {h5_gamma_file}")
+
+    # --- Load gamma HDF5, restrict to StimulusOffset conditions
+    with h5py.File(h5_gamma_file, "r") as f:
+        all_cond_names = list(f.keys())
+        cond_names = [n for n in all_cond_names if n.startswith("stimoff_")]
+
+        if not cond_names:
+            logging.warning(
+                f"{sub}: No 'stimoff_' conditions found in {h5_gamma_file}. "
+                f"Available: {all_cond_names}"
+            )
+            return
+
+        # baseline array (must already exist as a condition in the gamma file)
+        base_data = f[base_epoch]["data"][:]
+        times_full = f[base_epoch]["times"][:]
+        ch_names = np.array(f[base_epoch]["ch_names"][:], dtype="S")
+
+    logging.info(f"{sub}: StimulusOffset cond names to process: {cond_names}")
+
+    # --- Skip conditions already present in the stats file
+    if os.path.exists(h5_save_file):
+        with h5py.File(h5_save_file, "r") as f:
+            existing = set(f.keys())
+        skip = [c for c in cond_names if c in existing]
+        if skip:
+            logging.info(f"{sub}: Already have stats for {skip}, skipping those.")
+        cond_names = [c for c in cond_names if c not in existing]
+
+    if not cond_names:
+        logging.info(f"{sub}: Nothing new to process — all StimulusOffset stats already saved.")
+        return
+
+    def process_epoch(name):
+        with h5py.File(h5_gamma_file, "r") as f:
+            sig1 = f[name]["data"][:]
+            times = f[name]["times"][:]
+            events = f[name]["events"][:]
+            event_ids = f[name]["event_ids"][:]
+            event_labels = np.array(f[name]["event_labels"][:], dtype="S")
+
+        t0_idx = np.searchsorted(times_full, base_time[0])
+        t1_idx = np.searchsorted(times_full, base_time[1])
+        base = base_data[:, :, t0_idx:t1_idx]
+
+        logging.info(f"Base shape: {base.shape}\n{name} shape: {sig1.shape}")
+        logging.info(f"{sub}: starting time perm for {name}")
+
+        mask, p_act = stats.time_perm_cluster(
+            sig1, base, p_thresh=0.05, axis=0, n_perm=nperm, n_jobs=1, ignore_adjacency=1
+        )
+
+        power = rescale_array(sig1, base, mode='mean')
+        zscore = rescale_array(sig1, base, mode='zscore')
+        percent = rescale_array(sig1, base, mode='percent')
+
+        return {
+            "cond": name,
+            "times": times,
+            "mask": mask.astype(np.int8),
+            "power": power,
+            "zscore": zscore,
+            "percent": percent,
+            "pvals": p_act.astype(np.float32),
+            "events": events,
+            "event_ids": event_ids,
+            "event_labels": event_labels
+        }
+
+    results = Parallel(n_jobs=njobs)(
+        delayed(process_epoch)(name) for name in cond_names
+    )
+    results = [r for r in results if r is not None]
+
+    # --- Append to existing stats file (mode='a'); create if it doesn't exist
+    with h5py.File(h5_save_file, "a") as f:
+        for res in results:
+            if res["cond"] in f:
+                logging.warning(f"{sub}: {res['cond']} already in stats file, skipping save.")
+                continue
+            grp = f.create_group(res["cond"])
+            grp.create_dataset("times", data=res["times"])
+            grp.create_dataset("mask", data=res["mask"], compression="gzip")
+            grp.create_dataset("power", data=res["power"], compression="gzip")
+            grp.create_dataset("zscore", data=res["zscore"], compression="gzip")
+            grp.create_dataset("percent", data=res["percent"], compression="gzip")
+            grp.create_dataset("pvals", data=res["pvals"], compression="gzip")
+            grp.create_dataset("events", data=res["events"])
+            grp.create_dataset("event_ids", data=res["event_ids"])
+            grp.create_dataset("event_labels", data=res["event_labels"])
+            grp.create_dataset("ch_names", data=ch_names)
+
+    logging.info(f"{sub}: StimulusOffset gamma permutation results appended to {h5_save_file}")
+
+
 def run_gamma_perm_single(root, sub, cond, base_epoch: str = 'start', base_time: tuple = (-0.5, 0), plot: bool = False, njobs: int = -1, nperm: int = 1000):
     from ieeg.calc import stats, scaling
     import mne

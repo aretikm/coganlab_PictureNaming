@@ -40,7 +40,7 @@ import numpy as np
 
 def reload_data(root, subjects, conds, out_path, time):
     print(f"Re loading zscore and mask data to {out_path}")
-    zscore = load_arr_h5(root, subjects, conds, 'zscore', timing=time, n_jobs=-1, avg=False)
+    zscore = load_arr_h5(root, subjects, conds, 'zscore', timing=time, n_jobs=1, avg=False)
     out_f = os.path.join(out_path, 'zscore')
     zscore.tofile(out_f)
     print(f"Conditions Loaded: {zscore.labels[0]}\nData Shape: {zscore.shape}\nTime Range: {zscore.labels[-1][0]} to {zscore.labels[-1][-1]} s")
@@ -242,10 +242,10 @@ old_conds = ['stim_sound_LS', 'stim_image_LS','stim_text_LS', 'stim_visual_LS',
         'resp_sound_LS', 'resp_image_LS','resp_text_LS', 'resp_visual_LS',
         'go_sound_LS', 'go_image_LS','go_text_LS', 'go_visual_LS',
         'resp', 'go']
-conds = ['stim_sound_LS', 'stim_image_LS','stim_text_LS', 'stim_visual_LS',
-        'stim_sound_JL', 'stim_image_JL','stim_text_JL', 'stim_visual_JL',
-        'resp_sound_LS', 'resp_image_LS','resp_text_LS', 'resp_visual_LS',
-        'go_sound_LS', 'go_image_LS','go_text_LS', 'go_visual_LS',
+conds = [#'stim_sound_LS', 'stim_image_LS','stim_text_LS', 'stim_visual_LS',
+        #stim_sound_JL', 'stim_image_JL','stim_text_JL', 'stim_visual_JL',
+        #'resp_sound_LS', 'resp_image_LS','resp_text_LS', 'resp_visual_LS',
+        #'go_sound_LS', 'go_image_LS','go_text_LS', 'go_visual_LS',
         'stimoff_sound_LS', 'stimoff_image_LS','stimoff_text_LS', 'stimoff_visual_LS',
         'stimoff_sound_JL', 'stimoff_image_JL','stimoff_text_JL', 'stimoff_visual_JL',
         'resp', 'go']
@@ -392,6 +392,8 @@ combos_test = [
 
 if __name__ == '__main__':
     # reload_data(root, subjects, conds, out_path, time=(-2,2))
+
+    zscore = load_arr_h5(root, subjects, conds, 'zscore', timing=(-2,2), n_jobs=1, avg=False)
     mask = load_stats(out_path, 'mask')
     reload_sig_idx(root, out_path, mask, combos)
     get_roi_specific()
