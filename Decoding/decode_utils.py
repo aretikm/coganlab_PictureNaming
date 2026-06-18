@@ -95,8 +95,8 @@ def load_roi_data(
         t_end = 2
         fs = 100
     elif data.shape[-1] == 501:
-        t_start = -1
-        t_end = 4
+        t_start = -2
+        t_end = 3
         fs = 100
     elif data.shape[-1] == 401:
         t_start = -2
