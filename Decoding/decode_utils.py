@@ -682,6 +682,9 @@ import matplotlib
 def get_sub_AM(inst: Signal | mne.Info | str) -> str:
     if inst in {"107", "107B", "D107", "D107B"}:
         return "D107B"
+    
+    if inst in {"139", "139A", "D139", "D139A"}:
+        return "D139A"
 
     # Remove leading 'D' zeros if present
     if inst.startswith("D"):
