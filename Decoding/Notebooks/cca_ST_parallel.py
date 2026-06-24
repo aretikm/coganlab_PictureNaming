@@ -372,7 +372,8 @@ if __name__ == '__main__':
     tmin = 0
     tmax = 1
 
-    pca_var = 0.3  # change this and re-run for each value you want to test
+    pca_var = 0.8  # change this and re-run for each value you want to test
+    to_save = str(pca_var).split(".")[-1]
 
     all_df = main(
         root=root,
@@ -381,6 +382,6 @@ if __name__ == '__main__':
         save_dir=save_dir,
         switch=switch,
         pca_var=pca_var,
-        # out_path=f'cca_decode_results_pcavar{pca_var}.csv',
-        n_jobs=-1,
+        out_path=f'cca_decode_results_pca_{to_save}.csv',
+        n_jobs=3,
     )
