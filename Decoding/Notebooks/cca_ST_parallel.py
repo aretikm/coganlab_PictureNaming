@@ -40,9 +40,11 @@ sys.path.append(analysis)
 from decode_utils import (load_roi_data, sample_fold, stratified_half_split,
                           get_channel_names, plot_brain_from_weights, tile_brain_plots,
                           plot_combo, plot_tokens, plot_on_average_AM)
+
+
 # ---------------------------------------------------------------------------
-# Core decode function (same as before, with `repeat` added and used to seed
-# the CV split so each repeat gets a genuinely different fold partition).
+# Spatiotemporal variant: PCA per channel-timepoint, then flatten to (channel x
+# time) features BEFORE CCA.
 # ---------------------------------------------------------------------------
 def run_cca_decode(
     root,
@@ -65,10 +67,10 @@ def run_cca_decode(
 ):
 
     if use_rand:
-        X1 = np.random.rand(*X1.shape)
+        X1 = np.random.RandomState(repeat).randn(*X1.shape)
 
-    # seed CV split per-repeat so repeats aren't identical folds
     cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=repeat)
+    rng = np.random.RandomState(repeat)
 
     acc = []
 
@@ -78,7 +80,7 @@ def run_cca_decode(
         X2_tr, X2_te, y2_tr, y2_te = sample_fold(X2, y2, tr_idx, te_idx)
 
         if shuff:
-            y1_tr = np.random.permutation(y1_tr)
+            y1_tr = rng.permutation(y1_tr)
 
         _, _, t1 = X1_tr.shape
 
@@ -96,6 +98,7 @@ def run_cca_decode(
         X1_te_pca = pca1.transform(X1_te_r)
         X2_te_pca = pca2.transform(X2_te_r)
 
+        # flatten (channel x time) BEFORE CCA -- this is the spatiotemporal variant
         X1_tr_pca = rearrange(X1_tr_pca, '(o t) c -> o (c t)', t=t1)
         X2_tr_pca = rearrange(X2_tr_pca, '(o t) c -> o (c t)', t=t1)
         X1_te_pca = rearrange(X1_te_pca, '(o t) c -> o (c t)', t=t1)
@@ -121,11 +124,18 @@ def run_cca_decode(
         'roi2': roi2,
         'epoch1': epoch1,
         'epoch2': epoch2,
+        'pca_var': pca_var,
         'mean_acc': np.mean(acc),
         'std_acc': np.std(acc),
         'fold_acc': acc,
         'repeat': repeat,
     }
+
+
+# ---------------------------------------------------------------------------
+# Spatial variant: PCA on channels only, CCA on channels only, and
+# the (channel x time) flatten happens AFTER CCA, right before the SVM.
+# ---------------------------------------------------------------------------
 def run_cca_decode_on_chandim(
     root,
     X1,
@@ -141,9 +151,9 @@ def run_cca_decode_on_chandim(
     pca_var=0.3,
     max_cca_components=10,
     n_splits=10,
-    shuff = False,
-    use_rand = False,
-    repeat=0
+    shuff=False,
+    use_rand=False,
+    repeat=0,
 ):
 
     if use_rand:
@@ -180,30 +190,6 @@ def run_cca_decode_on_chandim(
 
         X1_te_pca = pca1.transform(X1_te_r)
         X2_te_pca = pca2.transform(X2_te_r)
-
-        # X1_tr_pca = rearrange(
-        #     X1_tr_pca,
-        #     '(o t) c -> o (c t)',
-        #     t=t1
-        # )
-
-        # X2_tr_pca = rearrange(
-        #     X2_tr_pca,
-        #     '(o t) c -> o (c t)',
-        #     t=t1
-        # )
-
-        # X1_te_pca = rearrange(
-        #     X1_te_pca,
-        #     '(o t) c -> o (c t)',
-        #     t=t1
-        # )
-
-        # X2_te_pca = rearrange(
-        #     X2_te_pca,
-        #     '(o t) c -> o (c t)',
-        #     t=t1
-        # )
 
         n_comp = min(
             pca1.n_components_,
@@ -243,26 +229,56 @@ def run_cca_decode_on_chandim(
         'roi2': roi2,
         'epoch1': epoch1,
         'epoch2': epoch2,
+        'pca_var': pca_var,
         'mean_acc': np.mean(acc),
         'std_acc': np.std(acc),
         'fold_acc': acc,
+        'repeat': repeat,
     }
 
+
 # ---------------------------------------------------------------------------
-# Worker wrapper: calls run_cca_decode and tags the result with `condition`
-# (real / shuff / rand) so everything can live in one combined DataFrame.
+# Map each `switch` value to the decode function it should run. Add new
+# entries here if you add more variants later.
+# ---------------------------------------------------------------------------
+DECODE_FNS = {
+    'spatial': run_cca_decode_on_chandim,
+    'spatiotemporal': run_cca_decode,
+}
+
+
+# ---------------------------------------------------------------------------
+# Worker wrapper: dispatches to the correct decode function based on
+# `switch`, and tags the result with `condition` (real / shuff / rand) so
+# everything can live in one combined DataFrame. `pca_var` is already
+# passed through as a normal kwarg and comes back as a column from the
+# return dict above.
 # ---------------------------------------------------------------------------
 def _run_job(job):
     job = dict(job)  # shallow copy so we don't mutate the shared dict
     condition = job.pop('condition')
+    switch = job.pop('switch')
 
-    # res = run_cca_decode(**job)
-    res = run_cca_decode_on_chandim(**job)
+    decode_fn = DECODE_FNS[switch]
+    res = decode_fn(**job)
     res['condition'] = condition
     return res
 
 
-def main(root, tmin, tmax, save_dir, out_path='cca_decode_results.csv', n_jobs=-1):
+def main(
+    root,
+    tmin,
+    tmax,
+    save_dir,
+    switch='spatial',     # 'spatial' -> run_cca_decode
+                           # 'spatiotemporal' -> run_cca_decode_on_chandim
+    pca_var=0.3,
+    out_path='cca_decode_results.csv',
+    n_jobs=-1,
+):
+
+    if switch not in DECODE_FNS:
+        raise ValueError(f"switch must be one of {list(DECODE_FNS)}, got {switch!r}")
 
     rois = [
         ('all_AIT', 'all_AIT'),
@@ -276,7 +292,7 @@ def main(root, tmin, tmax, save_dir, out_path='cca_decode_results.csv', n_jobs=-
         ('stim_image_LS', 'stim_sound_LS'),
     ]
 
-    n_repeats = 10
+    n_repeats = 50
 
     # -----------------------------------------------------------------
     # 1. Load data once per (roi, epoch) pair, not once per repeat/condition.
@@ -294,9 +310,9 @@ def main(root, tmin, tmax, save_dir, out_path='cca_decode_results.csv', n_jobs=-
 
     # -----------------------------------------------------------------
     # 2. Build the flat list of jobs: one per (roi pair, epoch pair, repeat,
-    #    condition). Each (X, y) array is reused across many jobs; loky
-    #    will memmap large arrays automatically rather than re-pickling
-    #    them on every dispatch.
+    #    condition), all at this single pca_var. Each (X, y) array is
+    #    reused across many jobs; loky will memmap large arrays
+    #    automatically rather than re-pickling them on every dispatch.
     # -----------------------------------------------------------------
     jobs = []
     for roi1, roi2 in rois:
@@ -314,11 +330,13 @@ def main(root, tmin, tmax, save_dir, out_path='cca_decode_results.csv', n_jobs=-
                         root=root, X1=X1, y1=y1, X2=X2, y2=y2,
                         roi1=roi1, roi2=roi2, epoch1=ep1, epoch2=ep2,
                         tmin=tmin, tmax=tmax,
+                        pca_var=pca_var,
                         repeat=repeat, condition=condition,
+                        switch=switch,
                         **kwargs,
                     ))
 
-    print(f'Running {len(jobs)} jobs...')
+    print(f'Running {len(jobs)} jobs at pca_var={pca_var}...')
 
     # -----------------------------------------------------------------
     # 3. Run in parallel.
@@ -327,21 +345,21 @@ def main(root, tmin, tmax, save_dir, out_path='cca_decode_results.csv', n_jobs=-
         delayed(_run_job)(job) for job in jobs
     )
 
-    # -----------------------------------------------------------------
-    # 4. Combine into a single DataFrame (one `condition` column instead
-    #    of three separate DataFrames/files).
-    # -----------------------------------------------------------------
     all_df = pd.DataFrame(all_results)
-    all_df.to_csv(os.path.join(save_dir, out_path), index=False)
-    print(f'Saved {len(all_df)} rows to {out_path}')
+
+    # -----------------------------------------------------------------
+    # 4. Save.
+    # -----------------------------------------------------------------
+    full_path = os.path.join(save_dir, out_path)
+    all_df.to_csv(full_path, index=False)
+    print(f'Saved {len(all_df)} rows to {full_path}')
 
     return all_df
 
 
 if __name__ == '__main__':
 
-    switch = 'spatial'
-
+    switch = 'spatiotemporal'  # or 'spatiotemporal'
 
     if switch == 'spatial':
         save_fold = 'cca-c'
@@ -350,8 +368,19 @@ if __name__ == '__main__':
 
     save_dir = os.path.join(root, 'derivatives', 'decoding', save_fold)
     os.makedirs(save_dir, exist_ok=True)
-    # Fill these in / import them from wherever they're defined in your
-    # existing codebase (load_roi_data, sample_fold, root, tmin, tmax).
+
     tmin = 0
     tmax = 1
-    all_df = main(root=root, tmin=tmin, tmax=tmax, save_dir=save_dir)
+
+    pca_var = 0.3  # change this and re-run for each value you want to test
+
+    all_df = main(
+        root=root,
+        tmin=tmin,
+        tmax=tmax,
+        save_dir=save_dir,
+        switch=switch,
+        pca_var=pca_var,
+        # out_path=f'cca_decode_results_pcavar{pca_var}.csv',
+        n_jobs=-1,
+    )
