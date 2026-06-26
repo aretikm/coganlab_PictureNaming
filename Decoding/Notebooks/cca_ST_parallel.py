@@ -191,6 +191,15 @@ def run_cca_decode_on_chandim(
         X1_te_pca = pca1.transform(X1_te_r)
         X2_te_pca = pca2.transform(X2_te_r)
 
+        X1_tr_pca_reshaped = rearrange(X1_tr_pca, '(o t) c -> o c t', t=t1)
+        X2_tr_pca_reshaped = rearrange(X2_tr_pca, '(o t) c -> o c t', t=t1)
+        
+        uniq_y = np.unique(y1_tr)
+        X1_tr_pca_avg = np.array([X1_tr_pca_reshaped[y1_tr == y].mean(axis=0) for y in uniq_y])
+        X2_tr_pca_avg = np.array([X2_tr_pca_reshaped[y1_tr == y].mean(axis=0) for y in uniq_y])
+        X1_tr_avg_reshape = rearrange(X1_tr_pca_avg, 'o c t -> (o t) c')
+        X2_tr_avg_reshape = rearrange(X2_tr_pca_avg, 'o c t -> (o t) c')
+
         n_comp = min(
             pca1.n_components_,
             pca2.n_components_,
@@ -199,7 +208,8 @@ def run_cca_decode_on_chandim(
 
         cca = CCA(n_components=n_comp)
 
-        cca.fit(X1_tr_pca, X2_tr_pca)
+        # cca.fit(X1_tr_pca, X2_tr_pca)
+        cca.fit(X1_tr_avg_reshape, X2_tr_avg_reshape)
 
         X1_tr_cca, _ = cca.transform(
             X1_tr_pca,
@@ -285,11 +295,28 @@ def main(
         ('SM_common_AIT', 'SM_common_AIT'),
         ('motor_common_AIT', 'motor_common_AIT'),
         ('sensory_common_AIT', 'sensory_common_AIT'),
+
+        ('sensory_sound_AIT', 'sensory_sound_AIT'),
+        ('sensory_image_AIT', 'sensory_image_AIT'),
+        ('sensory_sound_AIT', 'sensory_image_AIT'),
+        ('sensory_image_AIT', 'sensory_sound_AIT'),
+
+        ('SM_sound_AIT', 'SM_sound_AIT'),
+        ('SM_image_AIT', 'SM_image_AIT'),
+        ('SM_sound_AIT', 'SM_image_AIT'),
+        ('SM_image_AIT', 'SM_sound_AIT'),
+
+        ('motor_sound_AIT', 'motor_sound_AIT'),
+        ('motor_image_AIT', 'motor_image_AIT'),
+        ('motor_sound_AIT', 'motor_image_AIT'),
+        ('motor_image_AIT', 'motor_sound_AIT'),
     ]
 
     epoch_pairs = [
         ('stim_sound_LS', 'stim_image_LS'),
         ('stim_image_LS', 'stim_sound_LS'),
+        ('stim_sound_LS', 'stim_sound_LS'),
+        ('stim_image_LS', 'stim_image_LS'),
     ]
 
     n_repeats = 50
@@ -317,8 +344,14 @@ def main(
     jobs = []
     for roi1, roi2 in rois:
         for ep1, ep2 in epoch_pairs:
+            
             X1, y1 = data_cache[(roi1, ep1)]
-            X2, y2 = data_cache[(roi2, ep2)]
+
+            if ep1 == ep2:
+                print(f"Using same data for both epochs: {ep1}")
+                X2, y2 = X1, y1
+            else:
+                X2, y2 = data_cache[(roi2, ep2)]
 
             for repeat in range(n_repeats):
                 for condition, kwargs in [
@@ -359,7 +392,7 @@ def main(
 
 if __name__ == '__main__':
 
-    switch = 'spatiotemporal'  # or 'spatiotemporal'
+    switch = 'spatial'  # or 'spatiotemporal'
 
     if switch == 'spatial':
         save_fold = 'cca-c'
@@ -372,7 +405,7 @@ if __name__ == '__main__':
     tmin = 0
     tmax = 1
 
-    pca_var = 0.8  # change this and re-run for each value you want to test
+    pca_var = 0.3  # change this and re-run for each value you want to test
     to_save = str(pca_var).split(".")[-1]
 
     all_df = main(
@@ -383,5 +416,5 @@ if __name__ == '__main__':
         switch=switch,
         pca_var=pca_var,
         out_path=f'cca_decode_results_pca_{to_save}.csv',
-        n_jobs=3,
+        n_jobs=-1,
     )
