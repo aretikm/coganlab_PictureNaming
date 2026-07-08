@@ -392,7 +392,7 @@ def main(
 
 if __name__ == '__main__':
 
-    switch = 'spatial'  # or 'spatiotemporal'
+    switch = 'spatiotemporal'  # or 'spatiotemporal'
 
     if switch == 'spatial':
         save_fold = 'cca-c'
@@ -405,7 +405,7 @@ if __name__ == '__main__':
     tmin = 0
     tmax = 1
 
-    pca_var = 0.3  # change this and re-run for each value you want to test
+    pca_var = 0.6  # change this and re-run for each value you want to test
     to_save = str(pca_var).split(".")[-1]
 
     all_df = main(
@@ -416,5 +416,5 @@ if __name__ == '__main__':
         switch=switch,
         pca_var=pca_var,
         out_path=f'cca_decode_results_pca_{to_save}.csv',
-        n_jobs=-1,
+        n_jobs=1,
     )
