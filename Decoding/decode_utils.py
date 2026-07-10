@@ -36,7 +36,8 @@ def load_roi_data(
     tmin,
     tmax,
     use_dir=None,
-    use_suff=None
+    use_suff=None,
+    return_chans=False
 ):
     """Load and preprocess neural data from a specific brain region (ROI).
     
@@ -149,6 +150,8 @@ def load_roi_data(
 
     logging.info(f"shape after cleaning: {X.shape}")
 
+    if return_chans:
+        return X, y, chans
     return X, y
 
 
