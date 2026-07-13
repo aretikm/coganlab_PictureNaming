@@ -84,38 +84,47 @@ def run_cca_decode(
 
         _, _, t1 = X1_tr.shape
 
-        X1_tr_r = rearrange(X1_tr, 'o c t -> (o t) c')
-        X2_tr_r = rearrange(X2_tr, 'o c t -> (o t) c')
-        X1_te_r = rearrange(X1_te, 'o c t -> (o t) c')
-        X2_te_r = rearrange(X2_te, 'o c t -> (o t) c')
 
-        pca1 = PCA(n_components=pca_var)
-        pca2 = PCA(n_components=pca_var)
+        if roi1 == roi2 and epoch1 == epoch2:
+            # if the two ROIs/epochs are different, we don't do PCA/CCA, just train SVM
+            X1_tr_svm = rearrange(X1_tr, 'o c t -> o (c t)')
+            X2_te_svm = rearrange(X2_te, 'o c t -> o (c t)')
 
-        X1_tr_pca = pca1.fit_transform(X1_tr_r)
-        X2_tr_pca = pca2.fit_transform(X2_tr_r)
+        else:
+            X1_tr_r = rearrange(X1_tr, 'o c t -> (o t) c')
+            X2_tr_r = rearrange(X2_tr, 'o c t -> (o t) c')
+            X1_te_r = rearrange(X1_te, 'o c t -> (o t) c')
+            X2_te_r = rearrange(X2_te, 'o c t -> (o t) c')
 
-        X1_te_pca = pca1.transform(X1_te_r)
-        X2_te_pca = pca2.transform(X2_te_r)
+            pca1 = PCA(n_components=pca_var)
+            pca2 = PCA(n_components=pca_var)
 
-        # flatten (channel x time) BEFORE CCA -- this is the spatiotemporal variant
-        X1_tr_pca = rearrange(X1_tr_pca, '(o t) c -> o (c t)', t=t1)
-        X2_tr_pca = rearrange(X2_tr_pca, '(o t) c -> o (c t)', t=t1)
-        X1_te_pca = rearrange(X1_te_pca, '(o t) c -> o (c t)', t=t1)
-        X2_te_pca = rearrange(X2_te_pca, '(o t) c -> o (c t)', t=t1)
+            X1_tr_pca = pca1.fit_transform(X1_tr_r)
+            X2_tr_pca = pca2.fit_transform(X2_tr_r)
 
-        n_comp = min(pca1.n_components_, pca2.n_components_, max_cca_components)
+            X1_te_pca = pca1.transform(X1_te_r)
+            X2_te_pca = pca2.transform(X2_te_r)
 
-        cca = CCA(n_components=n_comp)
-        cca.fit(X1_tr_pca, X2_tr_pca)
+            # flatten (channel x time) BEFORE CCA -- this is the spatiotemporal variant
+            X1_tr_pca = rearrange(X1_tr_pca, '(o t) c -> o (c t)', t=t1)
+            X2_tr_pca = rearrange(X2_tr_pca, '(o t) c -> o (c t)', t=t1)
+            X1_te_pca = rearrange(X1_te_pca, '(o t) c -> o (c t)', t=t1)
+            X2_te_pca = rearrange(X2_te_pca, '(o t) c -> o (c t)', t=t1)
 
-        X1_tr_cca, _ = cca.transform(X1_tr_pca, X2_tr_pca)
-        _, X2_te_cca = cca.transform(X1_te_pca, X2_te_pca)
+            n_comp = min(pca1.n_components_, pca2.n_components_, max_cca_components)
+
+            cca = CCA(n_components=n_comp)
+            cca.fit(X1_tr_pca, X2_tr_pca)
+
+            X1_tr_cca, _ = cca.transform(X1_tr_pca, X2_tr_pca)
+            _, X2_te_cca = cca.transform(X1_te_pca, X2_te_pca)
+            X1_tr_svm = X1_tr_cca
+            X2_te_svm = X2_te_cca
 
         svm = SVC(kernel='linear')
-        svm.fit(X1_tr_cca, y1_tr)
+        svm.fit(X1_tr_svm, y1_tr)
 
-        pred = svm.predict(X2_te_cca)
+        pred = svm.predict(X2_te_svm)
 
         acc.append(accuracy_score(y2_te, pred))
 
@@ -200,29 +209,33 @@ def run_cca_decode_on_chandim(
         X1_tr_avg_reshape = rearrange(X1_tr_pca_avg, 'o c t -> (o t) c')
         X2_tr_avg_reshape = rearrange(X2_tr_pca_avg, 'o c t -> (o t) c')
 
-        n_comp = min(
-            pca1.n_components_,
-            pca2.n_components_,
-            max_cca_components
-        )
+        if roi1 == roi2 and epoch1 == epoch2:
+            X1_tr_svm = rearrange(X1_tr_pca, '(o t) c -> o (c t)', t=t1)
+            X2_te_svm = rearrange(X2_te_pca, '(o t) c -> o (c t)', t=t1)
+        else:
+            n_comp = min(
+                pca1.n_components_,
+                pca2.n_components_,
+                max_cca_components
+            )
 
-        cca = CCA(n_components=n_comp)
+            cca = CCA(n_components=n_comp)
 
-        # cca.fit(X1_tr_pca, X2_tr_pca)
-        cca.fit(X1_tr_avg_reshape, X2_tr_avg_reshape)
+            # cca.fit(X1_tr_pca, X2_tr_pca)
+            cca.fit(X1_tr_avg_reshape, X2_tr_avg_reshape)
 
-        X1_tr_cca, _ = cca.transform(
-            X1_tr_pca,
-            X2_tr_pca
-        )
+            X1_tr_cca, _ = cca.transform(
+                X1_tr_pca,
+                X2_tr_pca
+            )
 
-        _, X2_te_cca = cca.transform(
-            X1_te_pca,
-            X2_te_pca
-        )
+            _, X2_te_cca = cca.transform(
+                X1_te_pca,
+                X2_te_pca
+            )
 
-        X1_tr_svm = rearrange(X1_tr_cca, '(o t) c -> o (c t)', t=t1)
-        X2_te_svm = rearrange(X2_te_cca, '(o t) c -> o (c t)', t=t1)
+            X1_tr_svm = rearrange(X1_tr_cca, '(o t) c -> o (c t)', t=t1)
+            X2_te_svm = rearrange(X2_te_cca, '(o t) c -> o (c t)', t=t1)
 
         svm = SVC(kernel='linear')
 
@@ -313,10 +326,15 @@ def main(
     ]
 
     epoch_pairs = [
-        ('stim_sound_LS', 'stim_image_LS'),
-        ('stim_image_LS', 'stim_sound_LS'),
-        ('stim_sound_LS', 'stim_sound_LS'),
-        ('stim_image_LS', 'stim_image_LS'),
+        # ('stim_sound_LS', 'stim_image_LS'),
+        # ('stim_image_LS', 'stim_sound_LS'),
+        # ('stim_sound_LS', 'stim_sound_LS'),
+        # ('stim_image_LS', 'stim_image_LS'),
+
+        ('stim_sound_JL', 'stim_image_JL'),
+        ('stim_image_JL', 'stim_sound_JL'),
+        ('stim_sound_JL', 'stim_sound_JL'),
+        ('stim_image_JL', 'stim_image_JL'),
     ]
 
     n_repeats = 50
@@ -347,8 +365,8 @@ def main(
             
             X1, y1 = data_cache[(roi1, ep1)]
 
-            if ep1 == ep2:
-                print(f"Using same data for both epochs: {ep1}")
+            if ep1 == ep2 and roi1 == roi2:
+                print(f"Using same data for both epochs: {roi1} in {ep1}")
                 X2, y2 = X1, y1
             else:
                 X2, y2 = data_cache[(roi2, ep2)]
@@ -403,9 +421,9 @@ if __name__ == '__main__':
     os.makedirs(save_dir, exist_ok=True)
 
     tmin = 0
-    tmax = 1
+    tmax = 0.5
 
-    pca_var = 0.6  # change this and re-run for each value you want to test
+    pca_var = 0.3  # change this and re-run for each value you want to test
     to_save = str(pca_var).split(".")[-1]
 
     all_df = main(
@@ -415,6 +433,6 @@ if __name__ == '__main__':
         save_dir=save_dir,
         switch=switch,
         pca_var=pca_var,
-        out_path=f'cca_decode_results_pca_{to_save}.csv',
-        n_jobs=1,
+        out_path=f'cca_decode_results_JL_pca_{to_save}_short.csv',
+        n_jobs=-1,
     )
