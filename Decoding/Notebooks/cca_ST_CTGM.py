@@ -257,10 +257,10 @@ def main(
 
     if epoch_pairs is None:
         epoch_pairs = [
-            # ('stim_sound_LS', 'stim_image_LS'),
-            # ('stim_image_LS', 'stim_sound_LS'),
-            ('go_sound_LS', 'go_image_LS'),
-            ('go_image_LS', 'go_sound_LS'),
+            ('stim_sound_LS', 'stim_image_LS'),
+            ('stim_image_LS', 'stim_sound_LS'),
+            # ('go_sound_LS', 'go_image_LS'),
+            # ('go_image_LS', 'go_sound_LS'),
         ]
 
     # -----------------------------------------------------------------
@@ -366,7 +366,7 @@ if __name__ == '__main__':
         window_len_sec=0.1,
         window_step_sec=0.05,
         pca_var=pca_var,
-        out_path=f'cca_decode_ctg_results_LS_pca_{to_save}_go.csv',
+        out_path=f'cca_decode_ctg_results_LS_pca_{to_save}_stim_pairwise.csv',
         n_jobs=-1,
         n_repeats=10,
         n_perm_shuff=200,
