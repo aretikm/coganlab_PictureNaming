@@ -261,12 +261,63 @@ def run_cca_decode_on_chandim(
 
 
 # ---------------------------------------------------------------------------
+# Noise-injection variant: identical to run_cca_decode, but adds relative
+# Gaussian noise to X2 (the test-domain data) before running CV. Used to test
+# whether the sound-test-set quality explains the image->sound vs sound->image
+# accuracy asymmetry. Does not modify run_cca_decode or its behavior.
+# ---------------------------------------------------------------------------
+def run_cca_decode_noisy_x2(
+    root,
+    X1,
+    y1,
+    X2,
+    y2,
+    roi1,
+    roi2,
+    epoch1,
+    epoch2,
+    tmin,
+    tmax,
+    pca_var=0.3,
+    max_cca_components=10,
+    n_splits=10,
+    shuff=False,
+    use_rand=False,
+    repeat=0,
+    noise_std=0.0,   # fraction of each channel's own std, added as Gaussian noise to X2
+):
+    if noise_std > 0:
+        # per-channel std over obs and time, so noise scale matches each
+        # channel's own signal amplitude rather than one global constant
+        noise_rng = np.random.RandomState(repeat + 10_000)  # offset avoids colliding with other RNGs downstream
+        ch_std = X2.std(axis=(0, 2), keepdims=True)  # shape (1, c, 1)
+        X2 = X2 + noise_rng.randn(*X2.shape) * ch_std * noise_std
+
+    res = run_cca_decode(
+        root=root,
+        X1=X1, y1=y1, X2=X2, y2=y2,
+        roi1=roi1, roi2=roi2,
+        epoch1=epoch1, epoch2=epoch2,
+        tmin=tmin, tmax=tmax,
+        pca_var=pca_var,
+        max_cca_components=max_cca_components,
+        n_splits=n_splits,
+        shuff=shuff,
+        use_rand=use_rand,
+        repeat=repeat,
+    )
+    res['noise_std'] = noise_std
+    return res
+
+
+# ---------------------------------------------------------------------------
 # Map each `switch` value to the decode function it should run. Add new
 # entries here if you add more variants later.
 # ---------------------------------------------------------------------------
 DECODE_FNS = {
     'spatial': run_cca_decode_on_chandim,
     'spatiotemporal': run_cca_decode,
+    'spatiotemporal_noisy_x2': run_cca_decode_noisy_x2
 }
 
 
@@ -304,38 +355,40 @@ def main(
         raise ValueError(f"switch must be one of {list(DECODE_FNS)}, got {switch!r}")
 
     rois = [
-        ('all_AIT', 'all_AIT'),
+        # ('all_AIT', 'all_AIT'),
         ('SM_common_AIT', 'SM_common_AIT'),
-        ('motor_common_AIT', 'motor_common_AIT'),
-        ('sensory_common_AIT', 'sensory_common_AIT'),
+        # ('motor_common_AIT', 'motor_common_AIT'),
+        # ('sensory_common_AIT', 'sensory_common_AIT'),
 
-        ('sensory_sound_AIT', 'sensory_sound_AIT'),
-        ('sensory_image_AIT', 'sensory_image_AIT'),
-        ('sensory_sound_AIT', 'sensory_image_AIT'),
-        ('sensory_image_AIT', 'sensory_sound_AIT'),
+        # ('sensory_sound_AIT', 'sensory_sound_AIT'),
+        # ('sensory_image_AIT', 'sensory_image_AIT'),
+        # ('sensory_sound_AIT', 'sensory_image_AIT'),
+        # ('sensory_image_AIT', 'sensory_sound_AIT'),
 
-        ('SM_sound_AIT', 'SM_sound_AIT'),
-        ('SM_image_AIT', 'SM_image_AIT'),
-        ('SM_sound_AIT', 'SM_image_AIT'),
-        ('SM_image_AIT', 'SM_sound_AIT'),
+        # ('SM_sound_AIT', 'SM_sound_AIT'),
+        # ('SM_image_AIT', 'SM_image_AIT'),
+        # ('SM_sound_AIT', 'SM_image_AIT'),
+        # ('SM_image_AIT', 'SM_sound_AIT'),
 
-        ('motor_sound_AIT', 'motor_sound_AIT'),
-        ('motor_image_AIT', 'motor_image_AIT'),
-        ('motor_sound_AIT', 'motor_image_AIT'),
-        ('motor_image_AIT', 'motor_sound_AIT'),
+        # ('motor_sound_AIT', 'motor_sound_AIT'),
+        # ('motor_image_AIT', 'motor_image_AIT'),
+        # ('motor_sound_AIT', 'motor_image_AIT'),
+        # ('motor_image_AIT', 'motor_sound_AIT'),
     ]
 
     epoch_pairs = [
         # ('stim_sound_LS', 'stim_image_LS'),
-        # ('stim_image_LS', 'stim_sound_LS'),
+        ('stim_image_LS', 'stim_sound_LS'),
         # ('stim_sound_LS', 'stim_sound_LS'),
         # ('stim_image_LS', 'stim_image_LS'),
 
-        ('stim_sound_JL', 'stim_image_JL'),
-        ('stim_image_JL', 'stim_sound_JL'),
-        ('stim_sound_JL', 'stim_sound_JL'),
-        ('stim_image_JL', 'stim_image_JL'),
+        # ('stim_sound_JL', 'stim_image_JL'),
+        # ('stim_image_JL', 'stim_sound_JL'),
+        # ('stim_sound_JL', 'stim_sound_JL'),
+        # ('stim_image_JL', 'stim_image_JL'),
     ]
+
+    noise_levels = [0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0] if switch == 'spatiotemporal_noisy_x2' else [0.0]
 
     n_repeats = 50
 
@@ -371,21 +424,41 @@ def main(
             else:
                 X2, y2 = data_cache[(roi2, ep2)]
 
-            for repeat in range(n_repeats):
-                for condition, kwargs in [
-                    ('real',  {}),
-                    ('shuff', {'shuff': True}),
-                    ('rand',  {'use_rand': True}),
-                ]:
-                    jobs.append(dict(
-                        root=root, X1=X1, y1=y1, X2=X2, y2=y2,
-                        roi1=roi1, roi2=roi2, epoch1=ep1, epoch2=ep2,
-                        tmin=tmin, tmax=tmax,
-                        pca_var=pca_var,
-                        repeat=repeat, condition=condition,
-                        switch=switch,
-                        **kwargs,
-                    ))
+            # for repeat in range(n_repeats):
+            #     for condition, kwargs in [
+            #         ('real',  {}),
+            #         ('shuff', {'shuff': True}),
+            #         ('rand',  {'use_rand': True}),
+            #     ]:
+            #         jobs.append(dict(
+            #             root=root, X1=X1, y1=y1, X2=X2, y2=y2,
+            #             roi1=roi1, roi2=roi2, epoch1=ep1, epoch2=ep2,
+            #             tmin=tmin, tmax=tmax,
+            #             pca_var=pca_var,
+            #             repeat=repeat, condition=condition,
+            #             switch=switch,
+            #             **kwargs,
+            #         ))
+
+            for noise_std in noise_levels:
+                for repeat in range(n_repeats):
+                    for condition, kwargs in [
+                        ('real',  {}),
+                        ('shuff', {'shuff': True}),
+                        ('rand',  {'use_rand': True}),
+                    ]:
+                        job = dict(
+                            root=root, X1=X1, y1=y1, X2=X2, y2=y2,
+                            roi1=roi1, roi2=roi2, epoch1=ep1, epoch2=ep2,
+                            tmin=tmin, tmax=tmax,
+                            pca_var=pca_var,
+                            repeat=repeat, condition=condition,
+                            switch=switch,
+                            **kwargs,
+                        )
+                        if switch == 'spatiotemporal_noisy_x2':
+                            job['noise_std'] = noise_std
+                        jobs.append(job)
 
     print(f'Running {len(jobs)} jobs at pca_var={pca_var}...')
 
@@ -410,18 +483,20 @@ def main(
 
 if __name__ == '__main__':
 
-    switch = 'spatiotemporal'  # or 'spatiotemporal'
+    switch = 'spatiotemporal_noisy_x2'  # or 'spatiotemporal'
 
     if switch == 'spatial':
         save_fold = 'cca-c'
     elif switch == 'spatiotemporal':
         save_fold = 'cca-ct'
+    elif switch == 'spatiotemporal_noisy_x2':
+        save_fold = 'cca-ct-noisy'
 
     save_dir = os.path.join(root, 'derivatives', 'decoding', save_fold)
     os.makedirs(save_dir, exist_ok=True)
 
     tmin = 0
-    tmax = 0.5
+    tmax = 1
 
     pca_var = 0.3  # change this and re-run for each value you want to test
     to_save = str(pca_var).split(".")[-1]
@@ -433,6 +508,6 @@ if __name__ == '__main__':
         save_dir=save_dir,
         switch=switch,
         pca_var=pca_var,
-        out_path=f'cca_decode_results_JL_pca_{to_save}_short.csv',
+        out_path=f'cca_decode_results_LS_pca_{to_save}.csv',
         n_jobs=-1,
     )
