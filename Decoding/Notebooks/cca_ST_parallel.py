@@ -287,10 +287,8 @@ def run_cca_decode_noisy_x2(
     noise_std=0.0,   # fraction of each channel's own std, added as Gaussian noise to X2
 ):
     if noise_std > 0:
-        # per-channel std over obs and time, so noise scale matches each
-        # channel's own signal amplitude rather than one global constant
-        noise_rng = np.random.RandomState(repeat + 10_000)  # offset avoids colliding with other RNGs downstream
-        ch_std = X2.std(axis=(0, 2), keepdims=True)  # shape (1, c, 1)
+        noise_rng = np.random.RandomState(repeat + 10_000)
+        ch_std = np.nanstd(X2, axis=(0, 2), keepdims=True)
         X2 = X2 + noise_rng.randn(*X2.shape) * ch_std * noise_std
 
     res = run_cca_decode(
@@ -388,7 +386,7 @@ def main(
         # ('stim_image_JL', 'stim_image_JL'),
     ]
 
-    noise_levels = [0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0] if switch == 'spatiotemporal_noisy_x2' else [0.0]
+    noise_levels = [0.0,  2.0, 5, 10, 20, 40, 60,] if switch == 'spatiotemporal_noisy_x2' else [0.0]
 
     n_repeats = 50
 
@@ -468,6 +466,7 @@ def main(
     all_results = Parallel(n_jobs=n_jobs, backend='loky', verbose=5)(
         delayed(_run_job)(job) for job in jobs
     )
+    # all_results = [_run_job(job) for job in jobs]
 
     all_df = pd.DataFrame(all_results)
 
@@ -483,7 +482,7 @@ def main(
 
 if __name__ == '__main__':
 
-    switch = 'spatiotemporal_noisy_x2'  # or 'spatiotemporal'
+    switch = 'spatiotemporal_noisy_x2'  # or 'spatiotemporal' 'spatiotemporal_noisy_x2'
 
     if switch == 'spatial':
         save_fold = 'cca-c'
