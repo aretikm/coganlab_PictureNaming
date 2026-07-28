@@ -831,7 +831,8 @@ def _generate_density_frames(ST_results, masked_importance, vmin, vmax, bandwidt
     chans = ST_results["channel_names"]
     coords = get_coor(chans, method='group')
     subj_dir = get_sub_dir()
-    surf_verts = load_fsaverage_geometry(subj_dir, 'lh', surf='pial')
+    lh_verts = load_fsaverage_geometry(subj_dir, 'lh', surf='pial')
+    rh_verts = load_fsaverage_geometry(subj_dir, 'rh', surf='pial')
 
     coords_df = align_importance_to_coords(chans, coords, masked_importance.mean(axis=0))
     positions = coords_df[['x', 'y', 'z']].values
@@ -839,9 +840,9 @@ def _generate_density_frames(ST_results, masked_importance, vmin, vmax, bandwidt
     lh_mask = positions[:, 0] < 0
     rh_mask = positions[:, 0] > 0
 
-    lh = compute_density(positions[lh_mask], masked_importance[:, lh_mask], surf_verts,
+    lh = compute_density(positions[lh_mask], masked_importance[:, lh_mask], lh_verts,
                           bandwidth=bandwidth, max_distance=max_distance)
-    rh = compute_density(positions[rh_mask], masked_importance[:, rh_mask], surf_verts,
+    rh = compute_density(positions[rh_mask], masked_importance[:, rh_mask], rh_verts,
                           bandwidth=bandwidth, max_distance=max_distance)
 
     brain = Brain("fsaverage", hemi="split", subjects_dir=subj_dir, surf="pial",
@@ -879,7 +880,8 @@ def run_svm_pipeline(
     window_size=10, step_size=1, n_splits=10, n_shuffles=100,
     chance=0.25, cluster_alpha=0.05, condition_for_color='sound',
     bandwidth=10.0, max_distance=24.0, use_suff='v2',
-    make_density_movie=True, make_channel_movie=False
+    make_density_movie=True, make_channel_movie=False,
+    rerun_decode=True
 ):
     """
     Full single-ROI/epoch pipeline: single-window SVM decode (for Haufe
@@ -893,22 +895,29 @@ def run_svm_pipeline(
     save_results_path = os.path.join(save_root, f"(roi){roi}-(epoch){epoch}-svm")
     os.makedirs(save_results_path, exist_ok=True)
 
-    X, y, chans = load_roi_data(  # noqa: F821 -- your data-loading utility
-        root, roi, epoch, tmin=tmin, tmax=tmax, use_suff=use_suff, return_chans=True
-    )
-
     color = get_color(condition_for_color)  # noqa: F821 -- your color utility
 
-    # --- single-window decode (for Haufe channel importance) ---
-    ST_results = svm_decoder(X, y, tmin=tmin, tmax=tmax, channel_names=chans)
-    np.save(os.path.join(save_results_path, f"{roi}_{epoch}_svm_ST.npy"), ST_results, allow_pickle=True)
+    if rerun_decode:
+        print(f"Running SVM decode pipeline for ROI {roi} and epoch {epoch}...")
+        X, y, chans = load_roi_data(  # noqa: F821 -- your data-loading utility
+            root, roi, epoch, tmin=tmin, tmax=tmax, use_suff=use_suff, return_chans=True
+        )
 
-    # --- sliding window decode + shuffle baseline ---
-    SW_results = svm_sliding_decoder(
-        X, y, window_size=window_size, step_size=step_size, n_splits=n_splits,
-        channel_names=chans, shuffle_labels=True, n_shuffles=n_shuffles,
-    )
-    np.save(os.path.join(save_results_path, f"{roi}_{epoch}_svm_SW.npy"), SW_results, allow_pickle=True)
+        # --- single-window decode (for Haufe channel importance) ---
+        ST_results = svm_decoder(X, y, tmin=tmin, tmax=tmax, channel_names=chans)
+        np.save(os.path.join(save_results_path, f"{roi}_{epoch}_svm_ST.npy"), ST_results, allow_pickle=True)
+
+        # --- sliding window decode + shuffle baseline ---
+        SW_results = svm_sliding_decoder(
+            X, y, window_size=window_size, step_size=step_size, n_splits=n_splits,
+            channel_names=chans, shuffle_labels=True, n_shuffles=n_shuffles,
+        )
+        np.save(os.path.join(save_results_path, f"{roi}_{epoch}_svm_SW.npy"), SW_results, allow_pickle=True)
+    else:
+        print(f"Loading precomputed results from {save_results_path}")
+        ST_results = np.load(os.path.join(save_results_path, f"{roi}_{epoch}_svm_ST.npy"), allow_pickle=True).item()
+        SW_results = np.load(os.path.join(save_results_path, f"{roi}_{epoch}_svm_SW.npy"), allow_pickle=True).item()
+
 
     # --- cluster-corrected significance ---
     accs = [r["accuracy"] for r in SW_results["results"]]
@@ -990,7 +999,8 @@ def run_cca_pipeline(
     root, save_root, roi1, roi2, epoch1, epoch2, tmin, tmax,
     use_suff='v2', fps=100,
     bandwidth=10.0, max_distance=24.0, 
-    make_density_movie=True, make_channel_movie=False
+    make_density_movie=True, make_channel_movie=False,
+    rerun_decode=True
 ):
     """
     Cross-condition CCA decode + channel-importance-on-brain movie paired
@@ -1002,18 +1012,24 @@ def run_cca_pipeline(
     os.makedirs(save_results_path, exist_ok=True)
     print(save_results_path)
 
-    X1, y1, chans = load_roi_data(  # noqa: F821
-        root, roi1, epoch1, tmin=tmin, tmax=tmax, use_suff=use_suff, return_chans=True
-    )
-    X2, y2, chans = load_roi_data(  # noqa: F821
-        root, roi2, epoch2, tmin=tmin, tmax=tmax, use_suff=use_suff, return_chans=True
-    )
+    if rerun_decode:
+        print(f"Running CCA decode pipeline for ROIs {roi1} and {roi2}, epochs {epoch1} and {epoch2}...")
+        X1, y1, chans = load_roi_data(  # noqa: F821
+            root, roi1, epoch1, tmin=tmin, tmax=tmax, use_suff=use_suff, return_chans=True
+        )
+        X2, y2, chans = load_roi_data(  # noqa: F821
+            root, roi2, epoch2, tmin=tmin, tmax=tmax, use_suff=use_suff, return_chans=True
+        )
 
-    CCA_results = CCA_decoder(X1, y1, X2, y2, tmin, tmax, channel_names=chans, shuffle_labels=False)
-    np.save(
-        os.path.join(save_results_path, f"{roi1}2{roi2}_{epoch1}2{epoch2}_CCA_ST.npy"),
-        CCA_results, allow_pickle=True,
-    )
+        CCA_results = CCA_decoder(X1, y1, X2, y2, tmin, tmax, channel_names=chans, shuffle_labels=False)
+        np.save(
+            os.path.join(save_results_path, f"{roi1}2{roi2}_{epoch1}2{epoch2}_CCA_ST.npy"),
+            CCA_results, allow_pickle=True,
+        )
+    else:
+        print(f"Loading precomputed results from {save_results_path}")
+        CCA_results = np.load(os.path.join(save_results_path, f"{roi1}2{roi2}_{epoch1}2{epoch2}_CCA_ST.npy"), allow_pickle=True).item()
+        
 
     n_frames = int((tmax - tmin) * fps)
     channel_importance = get_channel_importance(CCA_results)
@@ -1054,7 +1070,7 @@ def run_cca_pipeline(
             os.path.join(save_results_path, "channel_importance_with_timeline.mp4"),
         )
 
-    window_centers = range(len(window_centers))
+    window_centers = range(len(channel_importance))
     if make_density_movie:
         view_dirs = _generate_density_frames(
                     CCA_results, channel_importance, vmin, vmax, bandwidth, max_distance,
@@ -1100,16 +1116,18 @@ def run_cca_pipeline(
 if __name__ == "__main__":
     import os
     ROOT = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
-    SAVE_ROOT = os.path.join(ROOT, 'derivatives', 'decoding', 'sliding_window_movies')
 
-    # --- SVM sliding-window + Haufe weight pipeline ---
+
+    # SAVE_ROOT = os.path.join(ROOT, 'derivatives', 'decoding', 'sliding_window_movies')
+    # # --- SVM sliding-window + Haufe weight pipeline ---
     # svm_out = run_svm_pipeline(
     #     root=ROOT,
     #     save_root=SAVE_ROOT,
-    #     roi="SM_sound_AIT",
+    #     roi="SM_common_AIT",
     #     epoch="stim_sound_LS",
     #     tmin=-0.5,
     #     tmax=1,
+    #     rerun_decode=False,
     #     window_size=10,
     #     step_size=1,
     #     n_splits=10,
@@ -1122,10 +1140,11 @@ if __name__ == "__main__":
     cca_out = run_cca_pipeline(
         root=ROOT,
         save_root=SAVE_ROOT,
+        rerun_decode=False,
         roi1="SM_common_AIT",
         roi2="SM_common_AIT",
-        epoch1="stim_sound_LS",
-        epoch2="stim_image_LS",
+        epoch1="stim_image_LS",
+        epoch2="stim_sound_LS",
         tmin=0,
         tmax=1,
     )
