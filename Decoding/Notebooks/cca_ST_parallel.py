@@ -353,10 +353,10 @@ def main(
         raise ValueError(f"switch must be one of {list(DECODE_FNS)}, got {switch!r}")
 
     rois = [
-        # ('all_AIT', 'all_AIT'),
+        ('all_AIT', 'all_AIT'),
         ('SM_common_AIT', 'SM_common_AIT'),
-        # ('motor_common_AIT', 'motor_common_AIT'),
-        # ('sensory_common_AIT', 'sensory_common_AIT'),
+        ('motor_common_AIT', 'motor_common_AIT'),
+        ('sensory_common_AIT', 'sensory_common_AIT'),
 
         # ('sensory_sound_AIT', 'sensory_sound_AIT'),
         # ('sensory_image_AIT', 'sensory_image_AIT'),
@@ -375,10 +375,10 @@ def main(
     ]
 
     epoch_pairs = [
-        # ('stim_sound_LS', 'stim_image_LS'),
+        ('stim_sound_LS', 'stim_image_LS'),
         ('stim_image_LS', 'stim_sound_LS'),
-        # ('stim_sound_LS', 'stim_sound_LS'),
-        # ('stim_image_LS', 'stim_image_LS'),
+        ('stim_sound_LS', 'stim_sound_LS'),
+        ('stim_image_LS', 'stim_image_LS'),
 
         # ('stim_sound_JL', 'stim_image_JL'),
         # ('stim_image_JL', 'stim_sound_JL'),
@@ -482,7 +482,7 @@ def main(
 
 if __name__ == '__main__':
 
-    switch = 'spatiotemporal_noisy_x2'  # or 'spatiotemporal' 'spatiotemporal_noisy_x2'
+    switch = 'spatiotemporal'  # or 'spatiotemporal' 'spatiotemporal_noisy_x2'
 
     if switch == 'spatial':
         save_fold = 'cca-c'
