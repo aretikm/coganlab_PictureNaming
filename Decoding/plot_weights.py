@@ -1143,8 +1143,8 @@ if __name__ == "__main__":
         rerun_decode=False,
         roi1="SM_common_AIT",
         roi2="SM_common_AIT",
-        epoch1="stim_image_LS",
-        epoch2="stim_sound_LS",
+        epoch1="stim_sound_LS",
+        epoch2="stim_image_LS",
         tmin=0,
         tmax=1,
     )
