@@ -61,11 +61,11 @@ def load_stats(out_path, data_type):
 
 
 def reload_sig_idx(root, out_path, mask, combos, rm_wm=True):
-    out_f = os.path.join(out_path, 'sig_indices.json')
+    out_f = os.path.join(out_path, 'sig_indices_v2.json')
     sig_idx = get_sig_dict(mask, combos)
 
     # USING OLD CONJUNCTIONS FOR NOW
-    sig = get_conjunctions_old(sig_idx)
+    sig = get_conjunctions(sig_idx)
     save_sig(sig, out_f)
 
     sig_nowm = remove_wm(root, mask['stim_sound_LS'], sig)
