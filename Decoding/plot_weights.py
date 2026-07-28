@@ -791,7 +791,7 @@ def _generate_accuracy_frames(SW_results, stats, tmin, tmax, chance, color, save
     return accs, sem, window_centers
 
 
-def _generate_channel_importance_frames(ST_results, SW_results, stats, window_centers, save_dir):
+def _generate_channel_importance_frames(ST_results, SW_results, stats, window_centers, save_dir, make_channel_movie):
     os.makedirs(save_dir, exist_ok=True)
 
     channel_importance = get_channel_importance(ST_results)
@@ -804,19 +804,20 @@ def _generate_channel_importance_frames(ST_results, SW_results, stats, window_ce
     masked_importance[~time_sig_mask, :] = 0
     vmin, vmax = masked_importance.min(), masked_importance.max()
 
-    for i, w in enumerate(window_centers):
-        fig = plot_importance_on_brain(
-            channel_names=ST_results["channel_names"],
-            importance_values=masked_importance[int(w)],
-            vmin=vmin, vmax=vmax,
-        )
-        fig.show_view(distance=0.68)
-        frame_path = os.path.join(save_dir, f"frame_{i:03d}.png")
-        fig.save_image(frame_path)
-        fig.close()
+    if make_channel_movie:
+        for i, w in enumerate(window_centers):
+            fig = plot_importance_on_brain(
+                channel_names=ST_results["channel_names"],
+                importance_values=masked_importance[int(w)],
+                vmin=vmin, vmax=vmax,
+            )
+            fig.show_view(distance=0.68)
+            frame_path = os.path.join(save_dir, f"frame_{i:03d}.png")
+            fig.save_image(frame_path)
+            fig.close()
 
-        img = crop_margins(Image.open(frame_path))
-        img.save(frame_path)
+            img = crop_margins(Image.open(frame_path))
+            img.save(frame_path)
 
     return masked_importance, vmin, vmax
 
@@ -878,7 +879,7 @@ def run_svm_pipeline(
     window_size=10, step_size=1, n_splits=10, n_shuffles=100,
     chance=0.25, cluster_alpha=0.05, condition_for_color='sound',
     bandwidth=10.0, max_distance=24.0, use_suff='v2',
-    make_density_movie=True,
+    make_density_movie=True, make_channel_movie=False
 ):
     """
     Full single-ROI/epoch pipeline: single-window SVM decode (for Haufe
@@ -925,21 +926,23 @@ def run_svm_pipeline(
     masked_importance, vmin, vmax = _generate_channel_importance_frames(
         ST_results, SW_results, stats, window_centers,
         os.path.join(save_results_path, "chan_importance_frames"),
+        make_channel_movie
     )
 
     title = f"Network: {roi}   |   Epoch: {epoch.split('_')[1]} (Stimulus Aligned)"
 
-    # --- movie 1: channel importance (electrode markers) + accuracy ---
-    combined_dir = combine_frame_dirs(
-        [os.path.join(save_results_path, "accuracy_frames"),
-         os.path.join(save_results_path, "chan_importance_frames")],
-        os.path.join(save_results_path, "combined_chan_frames"),
-        title=title,
-    )
-    frames_to_movie(
-        combined_dir,
-        os.path.join(save_results_path, "channel_importance_with_accuracy.mp4"),
-    )
+    if make_channel_movie:
+        # --- movie 1: channel importance (electrode markers) + accuracy ---
+        combined_dir = combine_frame_dirs(
+            [os.path.join(save_results_path, "accuracy_frames"),
+            os.path.join(save_results_path, "chan_importance_frames")],
+            os.path.join(save_results_path, "combined_chan_frames"),
+            title=title,
+        )
+        frames_to_movie(
+            combined_dir,
+            os.path.join(save_results_path, "channel_importance_with_accuracy.mp4"),
+        )
 
     result = {
         "ST_results": ST_results,
@@ -986,6 +989,8 @@ def run_svm_pipeline(
 def run_cca_pipeline(
     root, save_root, roi1, roi2, epoch1, epoch2, tmin, tmax,
     use_suff='v2', fps=100,
+    bandwidth=10.0, max_distance=24.0, 
+    make_density_movie=True, make_channel_movie=False
 ):
     """
     Cross-condition CCA decode + channel-importance-on-brain movie paired
@@ -1014,19 +1019,6 @@ def run_cca_pipeline(
     channel_importance = get_channel_importance(CCA_results)
     vmin, vmax = channel_importance.min(), channel_importance.max()
 
-    # --- channel importance frames ---
-    chan_dir = os.path.join(save_results_path, "chan_importance_frames")
-    os.makedirs(chan_dir, exist_ok=True)
-    for i in range(n_frames):
-        fig = plot_importance_on_brain(
-            channel_names=CCA_results["channel_names"],
-            importance_values=channel_importance[i],
-            vmin=vmin, vmax=vmax,
-        )
-        fig.show_view("lateral", hemi='lh')
-        fig.save_image(os.path.join(chan_dir, f"frame_{i:03d}.png"))
-        fig.close()
-
     # --- timeline frames ---
     timeline_dir = os.path.join(save_results_path, "timeline_frames")
     os.makedirs(timeline_dir, exist_ok=True)
@@ -1034,17 +1026,66 @@ def run_cca_pipeline(
     for i in range(n_frames):
         make_timeline_frame(i, times, os.path.join(timeline_dir, f"frame_{i:03d}.png"))
 
-    # --- combine + movie ---
     title = f"Network: {roi1}   |   Epoch: {epoch1.split('_')[1]} ->  {epoch2.split('_')[1]} (Stimulus Aligned)"
-    combined_dir = combine_frame_dirs(
-        [timeline_dir, chan_dir],
-        os.path.join(save_results_path, "combined_chan_frames"),
-        title=title,
-    )
-    frames_to_movie(
-        combined_dir,
-        os.path.join(save_results_path, "channel_importance_with_timeline.mp4"),
-    )
+        
+    # --- channel importance frames ---
+    if make_channel_movie:
+        chan_dir = os.path.join(save_results_path, "chan_importance_frames")
+        os.makedirs(chan_dir, exist_ok=True)
+        for i in range(n_frames):
+            fig = plot_importance_on_brain(
+                channel_names=CCA_results["channel_names"],
+                importance_values=channel_importance[i],
+                vmin=vmin, vmax=vmax,
+            )
+            fig.show_view("lateral", hemi='lh')
+            fig.save_image(os.path.join(chan_dir, f"frame_{i:03d}.png"))
+            fig.close()
+
+         # --- combine + movie ---
+        
+        combined_dir = combine_frame_dirs(
+            [timeline_dir, chan_dir],
+            os.path.join(save_results_path, "combined_chan_frames"),
+            title=title,
+        )
+        frames_to_movie(
+            combined_dir,
+            os.path.join(save_results_path, "channel_importance_with_timeline.mp4"),
+        )
+
+    window_centers = range(len(window_centers))
+    if make_density_movie:
+        view_dirs = _generate_density_frames(
+                    CCA_results, channel_importance, vmin, vmax, bandwidth, max_distance,
+                    window_centers, save_results_path,
+                )
+
+        # --- movie 2: lateral density + accuracy ---
+        combined_dir = combine_frame_dirs(
+            [os.path.join(save_results_path, "timeline_frames"), view_dirs["lateral"]],
+            os.path.join(save_results_path, "combined_lateral_frames"),
+            title=title,
+        )
+        frames_to_movie(
+            combined_dir,
+            os.path.join(save_results_path, "lateral_density_importance_with_accuracy.mp4"),
+        )
+
+        # --- movie 3: accuracy + lateral + medial, with view labels ---
+        combined_dir = combine_frame_dirs(
+            [os.path.join(save_results_path, "timeline_frames"),
+                view_dirs["lateral"], view_dirs["medial"]],
+            os.path.join(save_results_path, "combined_full_frames"),
+            title=title,
+            subtitles=["", "Lateral View", "Medial View"],
+        )
+        frames_to_movie(
+            combined_dir,
+            os.path.join(save_results_path, "density_importance_with_accuracy.mp4"),
+        )    
+
+   
 
     return {
         "CCA_results": CCA_results,
@@ -1062,29 +1103,29 @@ if __name__ == "__main__":
     SAVE_ROOT = os.path.join(ROOT, 'derivatives', 'decoding', 'sliding_window_movies')
 
     # --- SVM sliding-window + Haufe weight pipeline ---
-    svm_out = run_svm_pipeline(
-        root=ROOT,
-        save_root=SAVE_ROOT,
-        roi="SM_sound_AIT",
-        epoch="stim_sound_LS",
-        tmin=-0.5,
-        tmax=1,
-        window_size=10,
-        step_size=1,
-        n_splits=10,
-        chance=0.25,
-        condition_for_color="sound",
-    )
+    # svm_out = run_svm_pipeline(
+    #     root=ROOT,
+    #     save_root=SAVE_ROOT,
+    #     roi="SM_sound_AIT",
+    #     epoch="stim_sound_LS",
+    #     tmin=-0.5,
+    #     tmax=1,
+    #     window_size=10,
+    #     step_size=1,
+    #     n_splits=10,
+    #     chance=0.25,
+    #     condition_for_color="sound",
+    # )
 
     SAVE_ROOT = os.path.join(ROOT, "derivatives", "decoding", "CCA_movies")
     # --- CCA decoding + weight pipeline ---
-    # cca_out = run_cca_pipeline(
-    #     root=ROOT,
-    #     save_root=SAVE_ROOT,
-    #     roi1="SM_common_AIT",
-    #     roi2="SM_common_AIT",
-    #     epoch1="stim_sound_LS",
-    #     epoch2="stim_image_LS",
-    #     tmin=0,
-    #     tmax=1,
-    # )
+    cca_out = run_cca_pipeline(
+        root=ROOT,
+        save_root=SAVE_ROOT,
+        roi1="SM_common_AIT",
+        roi2="SM_common_AIT",
+        epoch1="stim_sound_LS",
+        epoch2="stim_image_LS",
+        tmin=0,
+        tmax=1,
+    )
