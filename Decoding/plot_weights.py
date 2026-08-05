@@ -80,12 +80,85 @@ from group import get_color
 # 1. CORE DECODERS
 # =====================================================================
 
+# def svm_decoder(
+#     X, y, tmin, tmax,
+#     n_splits=5,
+#     channel_names=None,
+#     save_path=None,
+#     shuffle_labels=False,
+# ):
+#     """Linear SVM decoder for a single time window, with Haufe transform.
+
+#     Parameters
+#     ----------
+#     X : ndarray, observations x channels x time
+#     y : ndarray, observations
+#     """
+#     if shuffle_labels:
+#         y = np.random.permutation(y)
+
+#     n_obs, n_channels, n_time = X.shape
+
+#     fold_scores, fold_weights, fold_patterns, fold_importance = [], [], [], []
+
+#     skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=0)
+
+#     for fold, (train_idx, test_idx) in enumerate(skf.split(X, y)):
+
+#         X_train, X_test, y_train, y_test = sample_fold(X, y, train_idx, test_idx)
+
+#         X_train_flat = rearrange(X_train, 'o c t -> o (c t)')
+#         X_test_flat = rearrange(X_test, 'o c t -> o (c t)')
+
+#         scaler = StandardScaler()
+#         X_train_z = scaler.fit_transform(X_train_flat)
+#         X_test_z = scaler.transform(X_test_flat)
+
+#         clf = LinearSVC(multi_class='ovr')
+#         clf.fit(X_train_z, y_train)
+#         score = clf.score(X_test_z, y_test)
+#         fold_scores.append(score)
+
+#         # --- Haufe transformation ---
+#         w = clf.coef_  # classes x features
+#         cov = np.cov(X_train_flat, rowvar=False)
+#         pattern = cov @ w.T
+#         importance = np.mean(np.abs(pattern), axis=1)
+#         importance_2d = rearrange(importance, '(c t) -> c t', c=n_channels)
+
+#         fold_weights.append(w)
+#         fold_patterns.append(pattern)
+#         fold_importance.append(importance_2d)
+
+#     output = {
+#         "tmin": tmin,
+#         "tmax": tmax,
+#         "accuracy": np.mean(fold_scores),
+#         "fold_accuracy": fold_scores,
+#         "svm_weights": fold_weights,
+#         "haufe_patterns": fold_patterns,
+#         "importance": fold_importance,
+#         "channel_names": channel_names,
+#         "n_channels": n_channels,
+#         "window_size": tmin - tmax,
+#     }
+
+#     if save_path is not None:
+#         np.save(save_path, output, allow_pickle=True)
+
+#     return output
+
+
 def svm_decoder(
     X, y, tmin, tmax,
-    n_splits=5,
+    n_splits=10,
     channel_names=None,
     save_path=None,
-    shuffle_labels=False,
+    compute_null=True,
+    n_shuffles=100,
+    n_jobs=-1,
+    store_null_distribution=True,
+    seed=0,
 ):
     """Linear SVM decoder for a single time window, with Haufe transform.
 
@@ -93,55 +166,99 @@ def svm_decoder(
     ----------
     X : ndarray, observations x channels x time
     y : ndarray, observations
+    compute_null : bool
+        If True, also fits `n_shuffles` label-permuted models to build a
+        null distribution for the Haufe-pattern importance, and z-scores
+        the real importance against it (per channel x time).
+    store_null_distribution : bool
+        If True, saves the full (n_shuffles x channels x time) null array.
+        Set False to only keep null_mean/null_std if memory/disk is a concern.
     """
-    if shuffle_labels:
-        y = np.random.permutation(y)
-
     n_obs, n_channels, n_time = X.shape
 
-    fold_scores, fold_weights, fold_patterns, fold_importance = [], [], [], []
+    def _fit_one(X_in, y_in, random_state):
+        """Run one full CV decode; return fold-averaged importance + accuracy."""
+        skf_local = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
+        scores, weights, patterns, importances = [], [], [], []
 
-    skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=0)
+        for train_idx, test_idx in skf_local.split(X_in, y_in):
+            X_train, X_test, y_train, y_test = sample_fold(X_in, y_in, train_idx, test_idx)
 
-    for fold, (train_idx, test_idx) in enumerate(skf.split(X, y)):
+            X_train_flat = rearrange(X_train, 'o c t -> o (c t)')
+            X_test_flat = rearrange(X_test, 'o c t -> o (c t)')
 
-        X_train, X_test, y_train, y_test = sample_fold(X, y, train_idx, test_idx)
+            scaler = StandardScaler()
+            X_train_z = scaler.fit_transform(X_train_flat)
+            X_test_z = scaler.transform(X_test_flat)
 
-        X_train_flat = rearrange(X_train, 'o c t -> o (c t)')
-        X_test_flat = rearrange(X_test, 'o c t -> o (c t)')
+            clf = LinearSVC(multi_class='ovr')
+            clf.fit(X_train_z, y_train)
+            scores.append(clf.score(X_test_z, y_test))
 
-        scaler = StandardScaler()
-        X_train_z = scaler.fit_transform(X_train_flat)
-        X_test_z = scaler.transform(X_test_flat)
+            # --- Haufe transformation ---
+            w = clf.coef_  # classes x features
+            cov = np.cov(X_train_flat, rowvar=False)
+            pattern = cov @ w.T
+            importance = np.mean(np.abs(pattern), axis=1)
+            importance_2d = rearrange(importance, '(c t) -> c t', c=n_channels)
 
-        clf = LinearSVC(multi_class='ovr')
-        clf.fit(X_train_z, y_train)
-        score = clf.score(X_test_z, y_test)
-        fold_scores.append(score)
+            weights.append(w)
+            patterns.append(pattern)
+            importances.append(importance_2d)
 
-        # --- Haufe transformation ---
-        w = clf.coef_  # classes x features
-        cov = np.cov(X_train_flat, rowvar=False)
-        pattern = cov @ w.T
-        importance = np.mean(np.abs(pattern), axis=1)
-        importance_2d = rearrange(importance, '(c t) -> c t', c=n_channels)
+        return {
+            "fold_accuracy": scores,
+            "accuracy": np.mean(scores),
+            "svm_weights": weights,
+            "haufe_patterns": patterns,
+            "importance": importances,  # list of folds x (channels, time)
+        }
 
-        fold_weights.append(w)
-        fold_patterns.append(pattern)
-        fold_importance.append(importance_2d)
+    # --- real (unshuffled) decode ---
+    real = _fit_one(X, y, random_state=seed)
+    mean_importance = np.mean(real["importance"], axis=0)  # channels x time
 
     output = {
         "tmin": tmin,
         "tmax": tmax,
-        "accuracy": np.mean(fold_scores),
-        "fold_accuracy": fold_scores,
-        "svm_weights": fold_weights,
-        "haufe_patterns": fold_patterns,
-        "importance": fold_importance,
+        "accuracy": real["accuracy"],
+        "fold_accuracy": real["fold_accuracy"],
+        "svm_weights": real["svm_weights"],
+        "haufe_patterns": real["haufe_patterns"],
+        "importance": real["importance"],
+        "mean_importance": mean_importance,
         "channel_names": channel_names,
         "n_channels": n_channels,
         "window_size": tmin - tmax,
     }
+
+    # --- label-shuffled null for the importance itself ---
+    if compute_null:
+        print(f"Running {n_shuffles} label shuffles for importance null...")
+        rng = np.random.default_rng(seed)
+        y_shuffles = [rng.permutation(y) for _ in range(n_shuffles)]
+
+        def _run_shuffle(y_shuf, shuffle_id):
+            null_out = _fit_one(X, y_shuf, random_state=shuffle_id)
+            return np.mean(null_out["importance"], axis=0)  # channels x time
+
+        # null_importance = Parallel(n_jobs=n_jobs, backend="loky")(
+        #     delayed(_run_shuffle)(y_shuf, s) for s, y_shuf in enumerate(y_shuffles)
+        # )
+
+        null_importance = [_run_shuffle(y_shuf, s) for s, y_shuf in enumerate(y_shuffles)]
+        null_importance = np.stack(null_importance)  # n_shuffles x channels x time
+
+        null_mean = null_importance.mean(axis=0)
+        null_std = null_importance.std(axis=0)
+        null_std_safe = np.where(null_std == 0, np.finfo(float).eps, null_std)
+
+        output["null_mean"] = null_mean
+        output["null_std"] = null_std
+        output["importance_z"] = (mean_importance - null_mean) / null_std_safe
+
+        if store_null_distribution:
+            output["null_importance"] = null_importance  # n_shuffles x channels x time
 
     if save_path is not None:
         np.save(save_path, output, allow_pickle=True)
@@ -402,17 +519,95 @@ def cluster_permutation_test(real_acc, shuffle_acc, cluster_alpha=0.05, tail=1):
     }
 
 
+def cluster_permutation_test_channels(channel_importance, null_importance, cluster_alpha=0.05, tail=1):
+    """
+    Run the cluster-based permutation test independently for each channel,
+    clustering across time, comparing real (fold-averaged) importance to
+    the label-shuffled null importance distribution.
+
+    Parameters
+    ----------
+    channel_importance : ndarray, folds x channels x time
+        Real importance per fold (averaged over folds internally).
+    null_importance : ndarray, n_shuffles x channels x time
+        Label-shuffled null importance distribution.
+
+    Returns
+    -------
+    dict with:
+        sig_mask : channels x time, boolean
+        per_channel : list of the full result dict from
+            cluster_permutation_test for each channel (clusters, p-values,
+            z-stats, etc.) if you need to inspect a specific channel later
+    """
+    real_importance = channel_importance.mean(axis=0)  # channels x time
+    n_channels, n_time = real_importance.shape
+    n_shuffles = null_importance.shape[0]
+
+    assert null_importance.shape[1:] == real_importance.shape, (
+        f"null_importance channels/time {null_importance.shape[1:]} "
+        f"doesn't match real_importance {real_importance.shape}"
+    )
+
+    sig_mask = np.zeros((n_channels, n_time), dtype=bool)
+    per_channel_results = []
+
+    for c in range(n_channels):
+        result = cluster_permutation_test(
+            real_acc=real_importance[c],          # (time,)
+            shuffle_acc=null_importance[:, c, :],  # (n_shuffles, time)
+            cluster_alpha=cluster_alpha,
+            tail=tail,
+        )
+        sig_mask[c, :] = result["sig_mask"]
+        per_channel_results.append(result)
+
+    return {
+        "sig_mask": sig_mask,           # channels x time
+        "per_channel": per_channel_results,
+        "real_importance": real_importance,
+    }
+
 # =====================================================================
 # 2. CHANNEL IMPORTANCE / COLOR HELPERS
 # =====================================================================
 
-def get_channel_importance(output, time_agg='mean'):
+def get_channel_importance(output, time_agg='mean', baseline_window=None, use_null=True):
     """
     Collapse a decoder's per-fold importance (folds x channels x time) into
     a single (time x channels) array, averaged across folds.
+
+    Normalization is applied in this priority order:
+      1. If use_null=True and output contains 'null_mean'/'null_std'
+         (from svm_decoder with compute_null=True), z-score against the
+         label-shuffled null: (real - null_mean) / null_std.
+      2. Else if baseline_window is given, z-score against that window's
+         own mean/std per channel.
+      3. Else return raw (unnormalized) importance.
+
+    Parameters
+    ----------
+    baseline_window : tuple (start_idx, stop_idx) into the time axis.
+        Only used as a fallback when null stats aren't present in `output`.
+    use_null : bool
+        Set False to force baseline-window (or raw) normalization even if
+        null stats are available -- useful for side-by-side comparison.
     """
     importance_stack = np.stack(output["importance"])
     mean_importance = importance_stack.mean(axis=0)  # channels x time
+
+    if use_null and "null_mean" in output and "null_std" in output:
+        null_std_safe = np.where(output["null_std"] == 0, np.finfo(float).eps, output["null_std"])
+        mean_importance = (mean_importance - output["null_mean"]) / null_std_safe
+
+    elif baseline_window is not None:
+        b0, b1 = baseline_window
+        baseline = mean_importance[:, b0:b1]
+        mu = baseline.mean(axis=1, keepdims=True)
+        sd = baseline.std(axis=1, keepdims=True)
+        sd[sd == 0] = np.finfo(float).eps
+        mean_importance = (mean_importance - mu) / sd
+
     return rearrange(mean_importance, 'c t -> t c')
 
 
@@ -470,6 +665,78 @@ def plot_importance_on_brain(
 
     return fig
 
+def plot_significance_raster(sig_mask, channel_names=None, times=None,
+                               sort_by='first_onset', figsize=None,
+                               linewidth=3, color='#1f77b4', ax=None):
+    """
+    Plot channel x time significance as horizontal line segments,
+    one row per channel.
+
+    Parameters
+    ----------
+    sig_mask : ndarray, channels x time (bool)
+        From cluster_permutation_test_channels(...)["sig_mask"].
+    channel_names : list of str, optional
+        Used for y-tick labels. If None, channels are labeled by index.
+    times : ndarray, optional
+        Time values (same length as sig_mask.shape[1]) for the x-axis,
+        e.g. np.linspace(tmin, tmax, n_time). If None, uses sample indices.
+    sort_by : 'first_onset' | 'n_significant' | None
+        'first_onset' -- channels with earliest significant timepoint first.
+        'n_significant' -- channels with the most significant time first.
+        None -- keep original channel order.
+    """
+    n_channels, n_time = sig_mask.shape
+    times = np.arange(n_time) if times is None else np.asarray(times)
+    channel_names = (
+        [str(i) for i in range(n_channels)] if channel_names is None
+        else list(channel_names)
+    )
+
+    # --- ordering ---
+    if sort_by == 'first_onset':
+        first_onset = np.array([
+            np.argmax(row) if row.any() else n_time
+            for row in sig_mask
+        ])
+        order = np.argsort(first_onset)
+    elif sort_by == 'n_significant':
+        order = np.argsort(sig_mask.sum(axis=1))[::-1]
+    else:
+        order = np.arange(n_channels)
+
+    if figsize is None:
+        figsize = (10, max(3, n_channels * 0.12))
+    if ax is None:
+        fig, ax = plt.subplots(figsize=figsize)
+    else:
+        fig = ax.figure
+
+    for row_idx, c in enumerate(order):
+        row = sig_mask[c]
+        if not row.any():
+            continue
+        # find contiguous True runs
+        diff = np.diff(row.astype(int))
+        starts = np.where(diff == 1)[0] + 1
+        stops = np.where(diff == -1)[0] + 1
+        if row[0]:
+            starts = np.r_[0, starts]
+        if row[-1]:
+            stops = np.r_[stops, n_time]
+
+        for s, e in zip(starts, stops):
+            ax.hlines(row_idx, times[s], times[min(e, n_time - 1)],
+                      linewidth=linewidth, color=color)
+
+    ax.set_yticks(range(n_channels))
+    ax.set_yticklabels([channel_names[c] for c in order], fontsize=6)
+    ax.set_ylim(-1, n_channels)
+    ax.set_xlabel("Time")
+    ax.set_ylabel("Channel")
+    ax.set_title("Cluster-corrected significant channel x time")
+
+    return fig, ax
 
 # =====================================================================
 # 3. ELECTRODE COORDINATES / SURFACE DENSITY
@@ -794,21 +1061,21 @@ def _generate_accuracy_frames(SW_results, stats, tmin, tmax, chance, color, save
 def _generate_channel_importance_frames(ST_results, SW_results, stats, window_centers, save_dir, make_channel_movie):
     os.makedirs(save_dir, exist_ok=True)
 
-    channel_importance = get_channel_importance(ST_results)
+    channel_importance = get_channel_importance(ST_results)#, baseline_window=(0, 49))
     time_sig_mask = np.zeros(channel_importance.shape[0], dtype=bool)
     for sig, result in zip(stats["sig_mask"], SW_results["results"]):
         if sig:
             time_sig_mask[result["window_start"]:result["window_stop"]] = True
 
-    masked_importance = channel_importance.copy()
-    masked_importance[~time_sig_mask, :] = 0
-    vmin, vmax = masked_importance.min(), masked_importance.max()
+    # masked_importance = channel_importance.copy()
+    # masked_importance[~time_sig_mask, :] = 0
+    vmin, vmax = channel_importance.min(), channel_importance.max()
 
     if make_channel_movie:
         for i, w in enumerate(window_centers):
             fig = plot_importance_on_brain(
                 channel_names=ST_results["channel_names"],
-                importance_values=masked_importance[int(w)],
+                importance_values=channel_importance[int(w)],
                 vmin=vmin, vmax=vmax,
             )
             fig.show_view(distance=0.68)
@@ -819,7 +1086,7 @@ def _generate_channel_importance_frames(ST_results, SW_results, stats, window_ce
             img = crop_margins(Image.open(frame_path))
             img.save(frame_path)
 
-    return masked_importance, vmin, vmax
+    return channel_importance, vmin, vmax
 
 
 def _generate_density_frames(ST_results, masked_importance, vmin, vmax, bandwidth, max_distance,
@@ -899,7 +1166,7 @@ def run_svm_pipeline(
 
     if rerun_decode:
         print(f"Running SVM decode pipeline for ROI {roi} and epoch {epoch}...")
-        X, y, chans = load_roi_data(  # noqa: F821 -- your data-loading utility
+        X, y, chans = load_roi_data(
             root, roi, epoch, tmin=tmin, tmax=tmax, use_suff=use_suff, return_chans=True
         )
 
@@ -1118,33 +1385,33 @@ if __name__ == "__main__":
     ROOT = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
 
 
-    # SAVE_ROOT = os.path.join(ROOT, 'derivatives', 'decoding', 'sliding_window_movies')
-    # # --- SVM sliding-window + Haufe weight pipeline ---
-    # svm_out = run_svm_pipeline(
-    #     root=ROOT,
-    #     save_root=SAVE_ROOT,
-    #     roi="SM_common_AIT",
-    #     epoch="stim_sound_LS",
-    #     tmin=-0.5,
-    #     tmax=1,
-    #     rerun_decode=False,
-    #     window_size=10,
-    #     step_size=1,
-    #     n_splits=10,
-    #     chance=0.25,
-    #     condition_for_color="sound",
-    # )
-
-    SAVE_ROOT = os.path.join(ROOT, "derivatives", "decoding", "CCA_movies")
-    # --- CCA decoding + weight pipeline ---
-    cca_out = run_cca_pipeline(
+    SAVE_ROOT = os.path.join(ROOT, 'derivatives', 'decoding', 'sliding_window_movies')
+    # --- SVM sliding-window + Haufe weight pipeline ---
+    svm_out = run_svm_pipeline(
         root=ROOT,
         save_root=SAVE_ROOT,
-        rerun_decode=False,
-        roi1="SM_common_AIT",
-        roi2="SM_common_AIT",
-        epoch1="stim_sound_LS",
-        epoch2="stim_image_LS",
-        tmin=0,
+        roi="sensory_sound_AIT",
+        epoch="stim_sound_LS",
+        tmin=-0.5,
         tmax=1,
+        rerun_decode=False,
+        window_size=10,
+        step_size=1,
+        n_splits=10,
+        chance=0.25,
+        condition_for_color="sound",
     )
+
+    # SAVE_ROOT = os.path.join(ROOT, "derivatives", "decoding", "CCA_movies")
+    # # --- CCA decoding + weight pipeline ---
+    # cca_out = run_cca_pipeline(
+    #     root=ROOT,
+    #     save_root=SAVE_ROOT,
+    #     rerun_decode=False,
+    #     roi1="SM_common_AIT",
+    #     roi2="SM_common_AIT",
+    #     epoch1="stim_sound_LS",
+    #     epoch2="stim_image_LS",
+    #     tmin=0,
+    #     tmax=1,
+    # )
