@@ -242,11 +242,11 @@ def svm_decoder(
             null_out = _fit_one(X, y_shuf, random_state=shuffle_id)
             return np.mean(null_out["importance"], axis=0)  # channels x time
 
-        # null_importance = Parallel(n_jobs=n_jobs, backend="loky")(
-        #     delayed(_run_shuffle)(y_shuf, s) for s, y_shuf in enumerate(y_shuffles)
-        # )
+        null_importance = Parallel(n_jobs=n_jobs, backend="loky")(
+            delayed(_run_shuffle)(y_shuf, s) for s, y_shuf in enumerate(y_shuffles)
+        )
 
-        null_importance = [_run_shuffle(y_shuf, s) for s, y_shuf in enumerate(y_shuffles)]
+        # null_importance = [_run_shuffle(y_shuf, s) for s, y_shuf in enumerate(y_shuffles)]
         null_importance = np.stack(null_importance)  # n_shuffles x channels x time
 
         null_mean = null_importance.mean(axis=0)
@@ -572,7 +572,7 @@ def cluster_permutation_test_channels(channel_importance, null_importance, clust
 # 2. CHANNEL IMPORTANCE / COLOR HELPERS
 # =====================================================================
 
-def get_channel_importance(output, time_agg='mean', baseline_window=None, use_null=True):
+def get_channel_importance(output, time_agg='mean', baseline_window=None, use_null=False):
     """
     Collapse a decoder's per-fold importance (folds x channels x time) into
     a single (time x channels) array, averaged across folds.
@@ -596,17 +596,17 @@ def get_channel_importance(output, time_agg='mean', baseline_window=None, use_nu
     importance_stack = np.stack(output["importance"])
     mean_importance = importance_stack.mean(axis=0)  # channels x time
 
-    if use_null and "null_mean" in output and "null_std" in output:
-        null_std_safe = np.where(output["null_std"] == 0, np.finfo(float).eps, output["null_std"])
-        mean_importance = (mean_importance - output["null_mean"]) / null_std_safe
+    # if use_null and "null_mean" in output and "null_std" in output:
+    #     null_std_safe = np.where(output["null_std"] == 0, np.finfo(float).eps, output["null_std"])
+    #     mean_importance = (mean_importance - output["null_mean"]) / null_std_safe
 
-    elif baseline_window is not None:
-        b0, b1 = baseline_window
-        baseline = mean_importance[:, b0:b1]
-        mu = baseline.mean(axis=1, keepdims=True)
-        sd = baseline.std(axis=1, keepdims=True)
-        sd[sd == 0] = np.finfo(float).eps
-        mean_importance = (mean_importance - mu) / sd
+    # elif baseline_window is not None:
+    #     b0, b1 = baseline_window
+    #     baseline = mean_importance[:, b0:b1]
+    #     mu = baseline.mean(axis=1, keepdims=True)
+    #     sd = baseline.std(axis=1, keepdims=True)
+    #     sd[sd == 0] = np.finfo(float).eps
+    #     mean_importance = (mean_importance - mu) / sd
 
     return rearrange(mean_importance, 'c t -> t c')
 
@@ -1058,24 +1058,31 @@ def _generate_accuracy_frames(SW_results, stats, tmin, tmax, chance, color, save
     return accs, sem, window_centers
 
 
-def _generate_channel_importance_frames(ST_results, SW_results, stats, window_centers, save_dir, make_channel_movie):
+def _generate_channel_importance_frames(ST_results, SW_results, stats, window_centers, save_dir,
+                                          make_channel_movie, channel_sig_mask=None):
+    """
+    channel_sig_mask : ndarray, channels x time, boolean, optional
+        Cluster-corrected per-channel significance mask from
+        cluster_permutation_test_channels(...)["sig_mask"], computed against
+        the label-shuffled null importance (ST_results["null_importance"]).
+        Where False, importance is set to 0 in the returned/plotted array.
+        If None, falls back to unmasked importance.
+    """
     os.makedirs(save_dir, exist_ok=True)
 
     channel_importance = get_channel_importance(ST_results)#, baseline_window=(0, 49))
-    time_sig_mask = np.zeros(channel_importance.shape[0], dtype=bool)
-    for sig, result in zip(stats["sig_mask"], SW_results["results"]):
-        if sig:
-            time_sig_mask[result["window_start"]:result["window_stop"]] = True
+    # channel_importance is (time x channels); channel_sig_mask is (channels x time) -> transpose to match
+    masked_importance = channel_importance.copy()
+    if channel_sig_mask is not None:
+        masked_importance[~channel_sig_mask.T] = 0
 
-    # masked_importance = channel_importance.copy()
-    # masked_importance[~time_sig_mask, :] = 0
-    vmin, vmax = channel_importance.min(), channel_importance.max()
+    vmin, vmax = masked_importance.min(), masked_importance.max()
 
     if make_channel_movie:
         for i, w in enumerate(window_centers):
             fig = plot_importance_on_brain(
                 channel_names=ST_results["channel_names"],
-                importance_values=channel_importance[int(w)],
+                importance_values=masked_importance[int(w)],
                 vmin=vmin, vmax=vmax,
             )
             fig.show_view(distance=0.68)
@@ -1086,7 +1093,7 @@ def _generate_channel_importance_frames(ST_results, SW_results, stats, window_ce
             img = crop_margins(Image.open(frame_path))
             img.save(frame_path)
 
-    return channel_importance, vmin, vmax
+    return masked_importance, vmin, vmax
 
 
 def _generate_density_frames(ST_results, masked_importance, vmin, vmax, bandwidth, max_distance,
@@ -1144,7 +1151,7 @@ def _generate_density_frames(ST_results, masked_importance, vmin, vmax, bandwidt
 
 def run_svm_pipeline(
     root, save_root, roi, epoch, tmin, tmax,
-    window_size=10, step_size=1, n_splits=10, n_shuffles=100,
+    window_size=10, step_size=1, n_splits=10, n_shuffles=500,
     chance=0.25, cluster_alpha=0.05, condition_for_color='sound',
     bandwidth=10.0, max_distance=24.0, use_suff='v2',
     make_density_movie=True, make_channel_movie=False,
@@ -1186,10 +1193,18 @@ def run_svm_pipeline(
         SW_results = np.load(os.path.join(save_results_path, f"{roi}_{epoch}_svm_SW.npy"), allow_pickle=True).item()
 
 
-    # --- cluster-corrected significance ---
+    # --- cluster-corrected significance (sliding-window accuracy) ---
     accs = [r["accuracy"] for r in SW_results["results"]]
     stats = cluster_permutation_test(
         accs, SW_results["shuffle_accuracy"], cluster_alpha=cluster_alpha, tail=1
+    )
+
+    # --- cluster-corrected significance (per-channel ST importance vs. its
+    #     own label-shuffled null) -- this is what masks the movies below ---
+    channel_stats = cluster_permutation_test_channels(
+        np.stack(ST_results["importance"]),  # folds x channels x time
+        ST_results["null_importance"],       # n_shuffles x channels x time
+        cluster_alpha=cluster_alpha, tail=1,
     )
 
     # --- accuracy-over-time frames ---
@@ -1202,7 +1217,8 @@ def run_svm_pipeline(
     masked_importance, vmin, vmax = _generate_channel_importance_frames(
         ST_results, SW_results, stats, window_centers,
         os.path.join(save_results_path, "chan_importance_frames"),
-        make_channel_movie
+        make_channel_movie,
+        channel_sig_mask=channel_stats["sig_mask"],
     )
 
     title = f"Network: {roi}   |   Epoch: {epoch.split('_')[1]} (Stimulus Aligned)"
@@ -1224,6 +1240,7 @@ def run_svm_pipeline(
         "ST_results": ST_results,
         "SW_results": SW_results,
         "stats": stats,
+        "channel_stats": channel_stats,
         "save_results_path": save_results_path,
     }
 
@@ -1394,7 +1411,7 @@ if __name__ == "__main__":
         epoch="stim_sound_LS",
         tmin=-0.5,
         tmax=1,
-        rerun_decode=False,
+        rerun_decode=True,
         window_size=10,
         step_size=1,
         n_splits=10,
