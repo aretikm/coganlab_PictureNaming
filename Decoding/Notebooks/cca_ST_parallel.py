@@ -353,15 +353,15 @@ def main(
         raise ValueError(f"switch must be one of {list(DECODE_FNS)}, got {switch!r}")
 
     rois = [
-        ('all_AIT', 'all_AIT'),
+        # ('all_AIT', 'all_AIT'),
         ('SM_common_AIT', 'SM_common_AIT'),
-        ('motor_common_AIT', 'motor_common_AIT'),
-        ('sensory_common_AIT', 'sensory_common_AIT'),
+        # ('motor_common_AIT', 'motor_common_AIT'),
+        # ('sensory_common_AIT', 'sensory_common_AIT'),
 
-        ('sensory_sound_AIT', 'sensory_sound_AIT'),
-        ('sensory_image_AIT', 'sensory_image_AIT'),
-        ('sensory_sound_AIT', 'sensory_image_AIT'),
-        ('sensory_image_AIT', 'sensory_sound_AIT'),
+        # ('sensory_sound_AIT', 'sensory_sound_AIT'),
+        # ('sensory_image_AIT', 'sensory_image_AIT'),
+        # ('sensory_sound_AIT', 'sensory_image_AIT'),
+        # ('sensory_image_AIT', 'sensory_sound_AIT'),
 
         ('SM_sound_AIT', 'SM_sound_AIT'),
         ('SM_image_AIT', 'SM_image_AIT'),
@@ -375,10 +375,10 @@ def main(
     ]
 
     epoch_pairs = [
-        ('stimoff_sound_LS', 'stimoff_image_LS'),
-        ('stimoff_image_LS', 'stimoff_sound_LS'),
-        ('stimoff_sound_LS', 'stimoff_sound_LS'),
-        ('stimoff_image_LS', 'stimoff_image_LS'),
+        ('stim_sound_LS', 'stim_image_LS'),
+        ('stim_image_LS', 'stim_sound_LS'),
+        # ('stim_sound_LS', 'stim_sound_LS'),
+        # ('stim_image_LS', 'stim_image_LS'),
 
         # ('stim_sound_JL', 'stim_image_JL'),
         # ('stim_image_JL', 'stim_sound_JL'),
@@ -507,6 +507,6 @@ if __name__ == '__main__':
         save_dir=save_dir,
         switch=switch,
         pca_var=pca_var,
-        out_path=f'cca_decode_results_LS_pca_{to_save}-stimoff.csv',
+        out_path=f'cca_decode_results_LS_pca_{to_save}_grant.csv',
         n_jobs=-1,
     )
