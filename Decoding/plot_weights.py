@@ -86,6 +86,126 @@ from group import get_color
 # =====================================================================
 # 1. CORE DECODERS
 # =====================================================================
+# def svm_decoder(
+#     X, y, tmin, tmax,
+#     n_splits=10,
+#     channel_names=None,
+#     save_path=None,
+#     compute_null=True,
+#     n_shuffles=250,
+#     n_jobs=-1,
+#     store_null_distribution=True,
+#     seed=0,
+# ):
+#     """Linear SVM decoder for a single time window, with Haufe transform.
+
+#     Fold splits and per-fold covariance matrices are computed ONCE from the
+#     real labels and reused for every label-shuffle null fit. This is valid
+#     because the Haufe cov only depends on which trials are in the training
+#     set, not on the (real or shuffled) labels -- so cov is unnecessarily
+#     recomputed at full (channels*time)^2 cost per shuffle otherwise.
+#     """
+#     n_obs, n_channels, n_time = X.shape
+
+#     # --- fixed fold splits, computed once from the real labels ---
+#     skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed)
+#     fold_splits = list(skf.split(X, y))
+
+#     # --- fixed per-fold train data + covariance, computed once ---
+#     fold_train_flat = []
+#     fold_test_flat = []
+#     fold_cov = []
+#     for train_idx, test_idx in fold_splits:
+#         X_train, X_test, _, _ = sample_fold(X, y, train_idx, test_idx)
+#         X_train_flat = rearrange(X_train, 'o c t -> o (c t)')
+#         X_test_flat = rearrange(X_test, 'o c t -> o (c t)')
+#         fold_train_flat.append(X_train_flat)
+#         fold_test_flat.append(X_test_flat)
+#         fold_cov.append(np.cov(X_train_flat, rowvar=False))  # computed ONCE per fold
+
+#     def _fit_one(y_in):
+#         """Fit+score+Haufe-transform using the FIXED splits/cov, varying only y."""
+#         scores, weights, patterns, importances = [], [], [], []
+
+#         for (train_idx, test_idx), X_train_flat, X_test_flat, cov in zip(
+#             fold_splits, fold_train_flat, fold_test_flat, fold_cov
+#         ):
+#             y_train, y_test = y_in[train_idx], y_in[test_idx]
+
+#             scaler = StandardScaler()
+#             X_train_z = scaler.fit_transform(X_train_flat)
+#             X_test_z = scaler.transform(X_test_flat)
+
+#             clf = LinearSVC(multi_class='ovr')
+#             clf.fit(X_train_z, y_train)
+#             scores.append(clf.score(X_test_z, y_test))
+
+#             # --- Haufe transformation, reusing the cached cov ---
+#             w = clf.coef_  # classes x features
+#             pattern = cov @ w.T
+#             importance = np.mean(np.abs(pattern), axis=1)
+#             importance_2d = rearrange(importance, '(c t) -> c t', c=n_channels)
+
+#             weights.append(w)
+#             patterns.append(pattern)
+#             importances.append(importance_2d)
+
+#         return {
+#             "fold_accuracy": scores,
+#             "accuracy": np.mean(scores),
+#             "svm_weights": weights,
+#             "haufe_patterns": patterns,
+#             "importance": importances,
+#         }
+
+#     # --- real (unshuffled) decode ---
+#     real = _fit_one(y)
+#     mean_importance = np.mean(real["importance"], axis=0)
+
+#     output = {
+#         "tmin": tmin, "tmax": tmax,
+#         "accuracy": real["accuracy"], "fold_accuracy": real["fold_accuracy"],
+#         "svm_weights": real["svm_weights"], "haufe_patterns": real["haufe_patterns"],
+#         "importance": real["importance"], "mean_importance": mean_importance,
+#         "channel_names": channel_names, "n_channels": n_channels,
+#         "window_size": tmin - tmax,
+#     }
+
+#     if compute_null:
+#         print(f"Running {n_shuffles} label shuffles for importance null "
+#               f"(reusing {n_splits} precomputed covariance matrices)...")
+#         rng = np.random.default_rng(seed)
+#         y_shuffles = [rng.permutation(y) for _ in range(n_shuffles)]
+
+#         def _run_shuffle(y_shuf):
+#             null_out = _fit_one(y_shuf)
+#             return np.mean(null_out["importance"], axis=0)
+
+#         # null_importance = Parallel(n_jobs=n_jobs, backend="loky")(
+#         #     delayed(_run_shuffle)(y_shuf) for y_shuf in y_shuffles
+#         # )
+#         null_importance = Parallel(n_jobs=n_jobs, backend="loky")(
+#             delayed(_run_shuffle)(y_shuf) for y_shuf in tqdm(y_shuffles, desc="Label shuffles")
+#         )
+#         null_importance = np.stack(null_importance)
+
+#         null_mean = null_importance.mean(axis=0)
+#         null_std = null_importance.std(axis=0)
+#         null_std_safe = np.where(null_std == 0, np.finfo(float).eps, null_std)
+
+#         output["null_mean"] = null_mean
+#         output["null_std"] = null_std
+#         output["importance_z"] = (mean_importance - null_mean) / null_std_safe
+
+#         if store_null_distribution:
+#             output["null_importance"] = null_importance
+
+#     if save_path is not None:
+#         np.save(save_path, output, allow_pickle=True)
+
+#     return output
+
+
 def svm_decoder(
     X, y, tmin, tmax,
     n_splits=10,
@@ -158,6 +278,7 @@ def svm_decoder(
 
      # --- real (unshuffled) decode ---
     real = _fit_one(y)
+    
     mean_importance = np.mean(real["importance"], axis=0)
     output = {
         "tmin": tmin, "tmax": tmax,
@@ -195,74 +316,13 @@ def svm_decoder(
     return output
 
 
-def haufe_transform(w, X_train, y_train, scaler, n_channels):
-    fold_patterns = []
-
-    for k in range(w.shape[0]):
-        score = X_train @ w[k]
-
-        # Cov(z, score)
-        pattern_z = X_train.T @ score / max(len(y_train) - 1, 1)
-
-        # Convert back to original feature units
-        pattern = pattern_z * scaler.scale_
-
-        fold_patterns.append(
-            rearrange(pattern, "(c t) -> c t", c=n_channels)
-        )
-
-    fold_patterns = np.stack(fold_patterns)  # classes x channels x time
-
-    importance = np.mean(np.abs(fold_patterns), axis=0)
-    return fold_patterns, importance
-
-
-def _collapse_window_time(window_result, time_agg='mean'):
-    """
-    Collapse a single sliding-window's per-fold Haufe importance
-    (window_result["importance"] is a list of n_splits arrays, each
-    channels x window_size) across the *within-window* time samples only.
-    The fold axis is left intact so downstream stats/aggregation can
-    still average over folds explicitly.
-
-    Returns
-    -------
-    ndarray, folds x channels
-    """
-    fold_stack = np.stack(window_result["importance"])  # folds x channels x window_size
-    if time_agg == 'mean':
-        return fold_stack.mean(axis=-1)
-    elif time_agg == 'max':
-        return fold_stack.max(axis=-1)
-    else:
-        raise ValueError(f"Unknown time_agg '{time_agg}' (use 'mean' or 'max')")
-
-
-def stack_sliding_window_importance(window_results, time_agg='mean'):
-    """
-    Turn the list of per-window result dicts produced by
-    `svm_sliding_decoder`'s internal `run_decoder` (each holding a
-    folds-long list of channels x window_size Haufe importance arrays)
-    into a single (folds x channels x n_windows) array -- the
-    sliding-window analogue of `svm_decoder`'s `output["importance"]`
-    (which is folds x channels x time).
-    """
-    per_window = [
-        _collapse_window_time(w, time_agg=time_agg) for w in window_results
-    ]  # each: folds x channels
-    return np.stack(per_window, axis=-1)  # folds x channels x n_windows
-
-
 def svm_sliding_decoder(
     X, y, window_size, step_size,
     n_splits=10,
     channel_names=None,
-    tmin=None,
-    tmax=None,
     save_path=None,
     shuffle_labels=False,
     n_shuffles=100,
-    time_agg='mean',
 ):
     """Linear SVM sliding window decoder with shuffled baseline.
 
@@ -287,7 +347,7 @@ def svm_sliding_decoder(
             stop = start + window_size
             X_win = X[:, :, start:stop]
             fold_scores = []
-            scores, weights, patterns, importances = [], [], [], []
+
             for fold, (train_idx, test_idx) in enumerate(skf.split(X_win, y)):
                 X_train, X_test, y_train, y_test = sample_fold(X_win, y, train_idx, test_idx)
 
@@ -302,29 +362,15 @@ def svm_sliding_decoder(
                 clf.fit(X_train_z, y_train)
                 fold_scores.append(clf.score(X_test_z, y_test))
 
-                # haufe transform 
-                fold_patterns, importance = haufe_transform(clf.coef_, X_train_z, y_train, scaler, n_channels)
-
-                weights.append(clf.coef_)
-                patterns.append(fold_patterns)
-                importances.append(importance)
-
             window_results.append({
                 "window_start": start,
                 "window_stop": stop,
                 "accuracy": np.mean(fold_scores),
                 "fold_accuracy": fold_scores,
-                "haufe_patterns": patterns,
-                "importance": importances,
             })
         return window_results
 
     real_results = run_decoder(X, y)
-
-    # --- Haufe-transformed channel importance, per fold, per window ---
-    # (folds x channels x n_windows) -- the sliding-window analogue of
-    # svm_decoder's `output["importance"]`, which is folds x channels x time.
-    window_importance = stack_sliding_window_importance(real_results, time_agg=time_agg)
 
     output = {
         "results": real_results,
@@ -333,10 +379,6 @@ def svm_sliding_decoder(
         "step_size": step_size,
         "n_channels": n_channels,
         "n_time": n_time,
-        "tmin": tmin,
-        "tmax": tmax,
-        "window_importance": window_importance,                      # folds x channels x n_windows
-        "mean_window_importance": window_importance.mean(axis=0),    # channels x n_windows
     }
 
     if shuffle_labels:
@@ -365,15 +407,6 @@ def svm_sliding_decoder(
         output["p_values"] = np.array([
             np.mean(shuffle_acc[:, i] >= real_acc[i]) for i in range(len(windows))
         ])
-
-        # --- label-shuffled null for the Haufe importance itself, fold-
-        #     averaged per shuffle (mirrors svm_decoder's null_importance) ---
-        shuffle_window_importance = np.stack([
-            stack_sliding_window_importance(shuffle_run, time_agg=time_agg).mean(axis=0)
-            for shuffle_run in shuffle_results
-        ])  # n_shuffles x channels x n_windows
-
-        output["shuffle_window_importance"] = shuffle_window_importance
 
     if save_path is not None:
         np.save(save_path, output, allow_pickle=True)
@@ -644,33 +677,6 @@ def get_channel_importance(output, time_agg='mean', baseline_window=None, use_nu
     return rearrange(mean_importance, 'c t -> t c')
 
 
-def get_channel_importance_sliding(output):
-    """
-    Sliding-window analogue of `get_channel_importance()`.
-
-    Returns the Haufe-pattern channel importance computed *by the sliding-
-    window decoder itself* (svm_sliding_decoder), fold-averaged, as an
-    (n_windows x channels) array -- one value per channel per sliding
-    window, instead of the single big-window ("simple windowed") decode's
-    per-time-sample importance.
-
-    Parameters
-    ----------
-    output : dict
-        Result dict from `svm_sliding_decoder` (must have been run after
-        the `window_importance` field was added -- re-run the decoder if
-        you're loading an old .npy that predates it).
-    """
-    if "window_importance" not in output:
-        raise KeyError(
-            "SW_results has no 'window_importance'. Re-run svm_sliding_decoder "
-            "-- it now computes and saves the sliding-window Haufe importance "
-            "automatically -- to get the sliding-window channel weights."
-        )
-    mean_importance = output["window_importance"].mean(axis=0)  # channels x n_windows
-    return rearrange(mean_importance, 'c w -> w c')
-
-
 def importance_to_colors(values, cmap_name, vmin=None, vmax=None):
     values = np.asarray(values)
     vmin = values.min() if vmin is None else vmin
@@ -796,9 +802,24 @@ def plot_significance_raster(sig_mask, channel_names=None, times=None,
     ax.set_xlabel("Time")
     ax.set_ylabel("Channel")
     ax.set_title("Cluster-corrected significant activation channel x time")
+    ax.set_xlim(times[0], times[-1])
 
     return fig, ax
 
+
+def plot_heatmaps(channel_importance, masked_importance, null_importance, time):
+    '''
+    channel_importance = get_channel_importance(ST_results)
+    null_importance = ST_results['null_importance']
+    '''
+    fig, ax = plt.subplots(1, 3, figsize=(15, 5))
+    ax[0].imshow(channel_importance.T, extent=[time[0], time[-1], 0, channel_importance.shape[1]], origin='lower', aspect='auto')
+    ax[2].imshow(masked_importance.T, extent=[time[0], time[-1], 0, channel_importance.shape[1]], origin='lower', aspect='auto')
+    ax[1].imshow(null_importance.mean(axis=0),extent=[time[0], time[-1], 0, channel_importance.shape[1]], origin='lower', aspect='auto')
+    ax[0].set_title('Raw (Haufe Transformed) Channel Importance')
+    ax[2].set_title('Masked Channel Importance')
+    ax[1].set_title('Shuffled Channel Importance')
+    return fig, ax
 # =====================================================================
 # 3. ELECTRODE COORDINATES / SURFACE DENSITY
 # =====================================================================
@@ -912,10 +933,10 @@ def compute_density(electrode_coords_mm, electrode_values, surf_verts_mm,
 
     if electrode_values.ndim == 1:
         density = kernel @ electrode_values
-        density[~mask] = 0.0
+        density[~mask] = np.nan
     else:
         density = kernel @ electrode_values.T
-        density[~mask, :] = 0.0
+        density[~mask, :] = np.nan
 
     return density
 
@@ -1119,25 +1140,20 @@ def _generate_accuracy_frames(SW_results, stats, tmin, tmax, chance, color, save
     return accs, sem, window_centers
 
 
-def _generate_channel_importance_frames(SW_results, window_centers, save_dir,
+def _generate_channel_importance_frames(ST_results, SW_results, stats, window_centers, save_dir,
                                           make_channel_movie, channel_sig_mask=None):
     """
-    Build one channel-importance-on-brain frame per sliding window, using
-    the Haufe-transformed weights computed *by the sliding-window decoder
-    itself* (SW_results["window_importance"]) rather than a separate
-    single big-window ("simple windowed") decode.
-
-    channel_sig_mask : ndarray, channels x n_windows, boolean, optional
+    channel_sig_mask : ndarray, channels x time, boolean, optional
         Cluster-corrected per-channel significance mask from
-        cluster_permutation_test_channels(...)["sig_mask"], computed
-        against SW_results["shuffle_window_importance"]. Where False,
-        importance is set to 0 in the returned/plotted array. If None,
-        falls back to unmasked importance.
+        cluster_permutation_test_channels(...)["sig_mask"], computed against
+        the label-shuffled null importance (ST_results["null_importance"]).
+        Where False, importance is set to 0 in the returned/plotted array.
+        If None, falls back to unmasked importance.
     """
     os.makedirs(save_dir, exist_ok=True)
 
-    channel_importance = get_channel_importance_sliding(SW_results)  # n_windows x channels
-    # channel_sig_mask is (channels x n_windows) -> transpose to match
+    channel_importance = get_channel_importance(ST_results)#, baseline_window=(0, 49))
+    # channel_importance is (time x channels); channel_sig_mask is (channels x time) -> transpose to match
     masked_importance = channel_importance.copy()
     if channel_sig_mask is not None:
         masked_importance[~channel_sig_mask.T] = 0
@@ -1147,8 +1163,8 @@ def _generate_channel_importance_frames(SW_results, window_centers, save_dir,
     if make_channel_movie:
         for i, w in enumerate(window_centers):
             fig = plot_importance_on_brain(
-                channel_names=SW_results["channel_names"],
-                importance_values=masked_importance[i],
+                channel_names=ST_results["channel_names"],
+                importance_values=masked_importance[int(w)],
                 vmin=vmin, vmax=vmax,
             )
             fig.show_view(distance=0.68)
@@ -1162,17 +1178,13 @@ def _generate_channel_importance_frames(SW_results, window_centers, save_dir,
     return masked_importance, vmin, vmax
 
 
-def _generate_density_frames(results_meta, masked_importance, vmin, vmax, bandwidth, max_distance,
+def _generate_density_frames(ST_results, masked_importance, vmin, vmax, bandwidth, max_distance,
                               window_centers, save_root):
-    """
-    Builds lateral- and medial-view surface-density movies across both
-    hemispheres. `results_meta` just needs "channel_names", "tmin", and
-    "tmax" -- SW_results, ST_results, or CCA_results all qualify.
-    """
+    """Builds lateral- and medial-view surface-density movies across both hemispheres."""
     from ieeg.viz.mri import get_sub_dir
     from mne.viz import Brain  # or `from mne.viz import Brain`, depending on your install
 
-    chans = results_meta["channel_names"]
+    chans = ST_results["channel_names"]
     coords = get_coor(chans, method='group')
     subj_dir = get_sub_dir()
     lh_verts = load_fsaverage_geometry(subj_dir, 'lh', surf='pial')
@@ -1192,10 +1204,10 @@ def _generate_density_frames(results_meta, masked_importance, vmin, vmax, bandwi
     brain = Brain("fsaverage", hemi="split", subjects_dir=subj_dir, surf="pial",
                     cortex="low_contrast", background="white", alpha=0.5)
     brain.add_data(lh, hemi='lh', vertices=np.arange(lh.shape[0]),
-                    time=np.linspace(results_meta["tmin"], results_meta["tmax"], lh.shape[1]),
+                    time=np.linspace(ST_results["tmin"], ST_results["tmax"], lh.shape[1]),
                     colormap='Blues', fmin=vmin, fmax=vmax, colorbar=False)
     brain.add_data(rh, hemi='rh', vertices=np.arange(rh.shape[0]),
-                    time=np.linspace(results_meta["tmin"], results_meta["tmax"], rh.shape[1]),
+                    time=np.linspace(ST_results["tmin"], ST_results["tmax"], rh.shape[1]),
                     colormap='Blues', fmin=vmin, fmax=vmax, colorbar=False)
 
     view_dirs = {}
@@ -1218,13 +1230,82 @@ def _generate_density_frames(results_meta, masked_importance, vmin, vmax, bandwi
     brain.close()
     return view_dirs
 
+import pyvista as pv
+import nibabel as nib
+
+def load_fsaverage_mesh(subjects_dir, hemi, surf='pial'):
+    """Returns (vertices, faces) for use as a real PyVista mesh."""
+    path = os.path.join(subjects_dir, 'fsaverage', 'surf', f'{hemi}.{surf}')
+    verts, faces = nib.freesurfer.read_geometry(path)
+    # PyVista wants faces prefixed with vertex count per face (3 for triangles)
+    faces_pv = np.hstack([np.full((faces.shape[0], 1), 3), faces]).astype(np.int64)
+    return verts, faces_pv
+
+def plot_two_network_coverage_rgb(chans_A, chans_B, bandwidth=10.0, max_distance=24.0,
+                                   color_A=(0.15, 0.35, 0.95), color_B=(0.95, 0.25, 0.15),
+                                   base_gray=(0.99, 0.99, 0.99)):
+    from ieeg.viz.mri import get_sub_dir
+
+    subj_dir = get_sub_dir()
+
+    def hemi_density(chans, verts):
+        coords = get_coor(chans, method='group')
+        pos = coords[['x', 'y', 'z']].dropna().values
+        vals = np.ones(len(pos))
+        return compute_density(pos, vals, verts, bandwidth=bandwidth, max_distance=max_distance)
+
+    def composite_rgb(dens_A, dens_B):
+        a = np.nan_to_num(dens_A, nan=0.0)
+        b = np.nan_to_num(dens_B, nan=0.0)
+        a_norm = a / a.max() if a.max() > 0 else a
+        b_norm = b / b.max() if b.max() > 0 else b
+        total = a_norm + b_norm
+        strength = np.clip(total, 0, 1)[:, None]
+        blend = np.zeros((len(a), 3))
+        nz = total > 0
+        blend[nz] = (
+            np.outer(a_norm[nz], color_A) + np.outer(b_norm[nz], color_B)
+        ) / total[nz, None]
+        rgb = np.array(base_gray) * (1 - strength) + blend * strength
+        return np.clip(rgb, 0, 1)
+
+    plotter = pv.Plotter()  # single viewport, no shape=(1, 2)
+
+    for hemi in ('lh', 'rh'):
+        verts, faces_pv = load_fsaverage_mesh(subj_dir, hemi, surf='pial')
+        dens_A = hemi_density(chans_A, verts)
+        dens_B = hemi_density(chans_B, verts)
+        rgb = composite_rgb(dens_A, dens_B)
+
+        mesh = pv.PolyData(verts, faces_pv)
+        mesh["colors"] = (rgb * 255).astype(np.uint8)
+
+        plotter.add_mesh(mesh, scalars="colors", rgb=True, smooth_shading=True,
+                          ambient=0.5, diffuse=0.6, specular=0.0)
+
+        
+    plotter.background_color = 'white'
+    plotter.add_legend(
+    labels=[
+        ('Auditory Sensory-Motor', color_A),
+        ('Common Sensory-Motor', color_B),
+    ],
+    bcolor='white',
+    face='rectangle',
+    size=(0.18, 0.12),   # (width, height) as fraction of window
+    loc='lower right',
+)
+    plotter.camera_position = 'xy'   # top-down view showing both hemis; try 'yz' or set manually for other angles
+    plotter.show()
+    return plotter
+
 
 def run_svm_pipeline(
     root, save_root, roi, epoch, tmin, tmax,
     window_size=10, step_size=1, n_splits=10, n_shuffles=100,
     chance=0.25, cluster_alpha=0.05, condition_for_color='sound',
     bandwidth=10.0, max_distance=24.0, use_suff='v2',
-    make_density_movie=False, make_channel_movie=False,
+    make_density_movie=True, make_channel_movie=True,
     rerun_decode=True
 ):
     """
@@ -1247,20 +1328,22 @@ def run_svm_pipeline(
             root, roi, epoch, tmin=tmin, tmax=tmax, use_suff=use_suff, return_chans=True
         )
 
+        # --- single-window decode (for Haufe channel importance) ---
+        print(f"Running single-window SVM decode for {roi} {epoch}...")
+        ST_results = svm_decoder(X, y, tmin=tmin, tmax=tmax, channel_names=chans)
+        np.save(os.path.join(save_results_path, f"{roi}_{epoch}_svm_ST.npy"), ST_results, allow_pickle=True)
+
         # --- sliding window decode + shuffle baseline ---
-        # (Haufe-transformed channel importance is computed and saved
-        # automatically per window, so a separate single big-window decode
-        # is no longer needed just to get channel weights.)
         print(f"Running sliding-window SVM decode for {roi} {epoch}...")
-        SW_results = svm_sliding_decoder(
-            X, y, window_size=window_size, step_size=step_size, n_splits=n_splits,
-            channel_names=chans, tmin=tmin, tmax=tmax,
-            shuffle_labels=True, n_shuffles=n_shuffles,
-        )
-        np.save(os.path.join(save_results_path, f"{roi}_{epoch}_svm_SW.npy"), SW_results, allow_pickle=True)
+        # SW_results = svm_sliding_decoder(
+        #     X, y, window_size=window_size, step_size=step_size, n_splits=n_splits,
+        #     channel_names=chans, shuffle_labels=True, n_shuffles=n_shuffles,
+        # )
+        # np.save(os.path.join(save_results_path, f"{roi}_{epoch}_svm_SW.npy"), SW_results, allow_pickle=True)
     else:
         print(f"Loading precomputed results from {save_results_path}")
-        SW_results = np.load(os.path.join(save_results_path, f"{roi}_{epoch}_svm_SW.npy"), allow_pickle=True).item()
+        ST_results = np.load(os.path.join(save_results_path, f"{roi}_{epoch}_svm_ST.npy"), allow_pickle=True).item()
+    SW_results = np.load(os.path.join(save_results_path, f"{roi}_{epoch}_svm_SW.npy"), allow_pickle=True).item()
 
 
     # --- cluster-corrected significance (sliding-window accuracy) ---
@@ -1269,12 +1352,11 @@ def run_svm_pipeline(
         accs, SW_results["shuffle_accuracy"], cluster_alpha=cluster_alpha, tail=1
     )
 
-    # --- cluster-corrected significance (per-channel sliding-window Haufe
-    #     importance vs. its own label-shuffled null) -- this is what masks
-    #     the movies below ---
+    # --- cluster-corrected significance (per-channel ST importance vs. its
+    #     own label-shuffled null) -- this is what masks the movies below ---
     channel_stats = cluster_permutation_test_channels(
-        SW_results["window_importance"],          # folds x channels x n_windows
-        SW_results["shuffle_window_importance"],   # n_shuffles x channels x n_windows
+        np.stack(ST_results["importance"]),  # folds x channels x time
+        ST_results["null_importance"],       # n_shuffles x channels x time
         cluster_alpha=cluster_alpha, tail=1,
     )
 
@@ -1284,18 +1366,30 @@ def run_svm_pipeline(
         os.path.join(save_results_path, "accuracy_frames"),
     )
 
-    # --- channel importance on brain frames (sliding-window Haufe weights) ---
+    # --- channel importance on brain frames ---
     masked_importance, vmin, vmax = _generate_channel_importance_frames(
-        SW_results, window_centers,
+        ST_results, SW_results, stats, window_centers,
         os.path.join(save_results_path, "chan_importance_frames"),
         make_channel_movie,
         channel_sig_mask=channel_stats["sig_mask"],
-
     )
 
+    static = os.path.join(save_results_path, 'Static')
+    os.makedirs(static, exist_ok=True)
     # --- masked importance raster ---
-    # fig, ax = plot_significance_raster(channel_stats["sig_mask"], ST_results['channel_names'], np.linspace(-0.5, 1, channel_stats['sig_mask'].shape[1]))
+    fig, ax = plot_significance_raster(channel_stats["sig_mask"], ST_results['channel_names'], np.linspace(-0.5, 1, channel_stats['sig_mask'].shape[1]))
+    fig.savefig(os.path.join(static, 'masked_importance_raster.png'), dpi=150, bbox_inches='tight')
+    plt.close(fig)
+
+    channel_importance = get_channel_importance(ST_results)
+    null_importance = ST_results['null_importance']
+    time = np.linspace(ST_results['tmin'], ST_results['tmax'], channel_importance.shape[0])
+    fig, ax = plot_heatmaps(channel_importance, masked_importance, null_importance, time)
+    fig.savefig(os.path.join(static, 'heatmaps.png'), dpi=150, bbox_inches='tight')
+    plt.close(fig)
+
     
+
     title = f"Network: {roi}   |   Epoch: {epoch.split('_')[1]} (Stimulus Aligned)"
 
     if make_channel_movie:
@@ -1312,6 +1406,7 @@ def run_svm_pipeline(
         )
 
     result = {
+        "ST_results": ST_results,
         "SW_results": SW_results,
         "stats": stats,
         "channel_stats": channel_stats,
@@ -1320,7 +1415,7 @@ def run_svm_pipeline(
 
     if make_density_movie:
         view_dirs = _generate_density_frames(
-            SW_results, masked_importance, vmin, vmax, bandwidth, max_distance,
+            ST_results, masked_importance, vmin, vmax, bandwidth, max_distance,
             window_centers, save_results_path,
         )
 
@@ -1338,7 +1433,7 @@ def run_svm_pipeline(
         # --- movie 3: accuracy + lateral + medial, with view labels ---
         combined_dir = combine_frame_dirs(
             [os.path.join(save_results_path, "accuracy_frames"),
-             view_dirs["lateral"], view_dirs["medial"]],
+                view_dirs["lateral"], view_dirs["medial"]],
             os.path.join(save_results_path, "combined_full_frames"),
             title=title,
             subtitles=["", "Lateral View", "Medial View"],
@@ -1475,21 +1570,26 @@ if __name__ == "__main__":
     import os
     # ROOT = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
 
+    _, _, chans_A = load_roi_data(ROOT, 'SM_sound_AIT', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
+    _, _, chans_B = load_roi_data(ROOT, 'SM_common_AIT', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
+
+    plot_two_network_coverage_rgb(chans_A, chans_B)
+
     SAVE_ROOT = os.path.join(ROOT, 'derivatives', 'decoding', 'sliding_window_movies')
     # --- SVM sliding-window + Haufe weight pipeline ---
     svm_out = run_svm_pipeline(
         root=ROOT,
         save_root=SAVE_ROOT,
-        roi="sensory_sound_AIT",
-        epoch="stim_sound_LS",
+        roi="sensory_image_AIT",
+        epoch="stim_image_LS",
         tmin=-0.5,
         tmax=1,
-        rerun_decode=False,
+        rerun_decode=True,
         window_size=10,
         step_size=1,
         n_splits=10,
         chance=0.25,
-        condition_for_color="sound",
+        condition_for_color="image",
     )
 
     # SAVE_ROOT = os.path.join(ROOT, "derivatives", "decoding", "CCA_movies")
