@@ -86,7 +86,7 @@ def run_cca_decode(
 
 
         if roi1 == roi2 and epoch1 == epoch2:
-            # if the two ROIs/epochs are different, we don't do PCA/CCA, just train SVM
+            # if the two ROIs/epochs are the same, we don't do PCA/CCA, just train SVM
             X1_tr_svm = rearrange(X1_tr, 'o c t -> o (c t)')
             X2_te_svm = rearrange(X2_te, 'o c t -> o (c t)')
 
