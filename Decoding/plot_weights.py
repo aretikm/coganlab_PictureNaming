@@ -86,129 +86,11 @@ from group import get_color
 # =====================================================================
 # 1. CORE DECODERS
 # =====================================================================
-# def svm_decoder(
-#     X, y, tmin, tmax,
-#     n_splits=10,
-#     channel_names=None,
-#     save_path=None,
-#     compute_null=True,
-#     n_shuffles=250,
-#     n_jobs=-1,
-#     store_null_distribution=True,
-#     seed=0,
-# ):
-#     """Linear SVM decoder for a single time window, with Haufe transform.
-
-#     Fold splits and per-fold covariance matrices are computed ONCE from the
-#     real labels and reused for every label-shuffle null fit. This is valid
-#     because the Haufe cov only depends on which trials are in the training
-#     set, not on the (real or shuffled) labels -- so cov is unnecessarily
-#     recomputed at full (channels*time)^2 cost per shuffle otherwise.
-#     """
-#     n_obs, n_channels, n_time = X.shape
-
-#     # --- fixed fold splits, computed once from the real labels ---
-#     skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed)
-#     fold_splits = list(skf.split(X, y))
-
-#     # --- fixed per-fold train data + covariance, computed once ---
-#     fold_train_flat = []
-#     fold_test_flat = []
-#     fold_cov = []
-#     for train_idx, test_idx in fold_splits:
-#         X_train, X_test, _, _ = sample_fold(X, y, train_idx, test_idx)
-#         X_train_flat = rearrange(X_train, 'o c t -> o (c t)')
-#         X_test_flat = rearrange(X_test, 'o c t -> o (c t)')
-#         fold_train_flat.append(X_train_flat)
-#         fold_test_flat.append(X_test_flat)
-#         fold_cov.append(np.cov(X_train_flat, rowvar=False))  # computed ONCE per fold
-
-#     def _fit_one(y_in):
-#         """Fit+score+Haufe-transform using the FIXED splits/cov, varying only y."""
-#         scores, weights, patterns, importances = [], [], [], []
-
-#         for (train_idx, test_idx), X_train_flat, X_test_flat, cov in zip(
-#             fold_splits, fold_train_flat, fold_test_flat, fold_cov
-#         ):
-#             y_train, y_test = y_in[train_idx], y_in[test_idx]
-
-#             scaler = StandardScaler()
-#             X_train_z = scaler.fit_transform(X_train_flat)
-#             X_test_z = scaler.transform(X_test_flat)
-
-#             clf = LinearSVC(multi_class='ovr')
-#             clf.fit(X_train_z, y_train)
-#             scores.append(clf.score(X_test_z, y_test))
-
-#             # --- Haufe transformation, reusing the cached cov ---
-#             w = clf.coef_  # classes x features
-#             pattern = cov @ w.T
-#             importance = np.mean(np.abs(pattern), axis=1)
-#             importance_2d = rearrange(importance, '(c t) -> c t', c=n_channels)
-
-#             weights.append(w)
-#             patterns.append(pattern)
-#             importances.append(importance_2d)
-
-#         return {
-#             "fold_accuracy": scores,
-#             "accuracy": np.mean(scores),
-#             "svm_weights": weights,
-#             "haufe_patterns": patterns,
-#             "importance": importances,
-#         }
-
-#     # --- real (unshuffled) decode ---
-#     real = _fit_one(y)
-#     mean_importance = np.mean(real["importance"], axis=0)
-
-#     output = {
-#         "tmin": tmin, "tmax": tmax,
-#         "accuracy": real["accuracy"], "fold_accuracy": real["fold_accuracy"],
-#         "svm_weights": real["svm_weights"], "haufe_patterns": real["haufe_patterns"],
-#         "importance": real["importance"], "mean_importance": mean_importance,
-#         "channel_names": channel_names, "n_channels": n_channels,
-#         "window_size": tmin - tmax,
-#     }
-
-#     if compute_null:
-#         print(f"Running {n_shuffles} label shuffles for importance null "
-#               f"(reusing {n_splits} precomputed covariance matrices)...")
-#         rng = np.random.default_rng(seed)
-#         y_shuffles = [rng.permutation(y) for _ in range(n_shuffles)]
-
-#         def _run_shuffle(y_shuf):
-#             null_out = _fit_one(y_shuf)
-#             return np.mean(null_out["importance"], axis=0)
-
-#         # null_importance = Parallel(n_jobs=n_jobs, backend="loky")(
-#         #     delayed(_run_shuffle)(y_shuf) for y_shuf in y_shuffles
-#         # )
-#         null_importance = Parallel(n_jobs=n_jobs, backend="loky")(
-#             delayed(_run_shuffle)(y_shuf) for y_shuf in tqdm(y_shuffles, desc="Label shuffles")
-#         )
-#         null_importance = np.stack(null_importance)
-
-#         null_mean = null_importance.mean(axis=0)
-#         null_std = null_importance.std(axis=0)
-#         null_std_safe = np.where(null_std == 0, np.finfo(float).eps, null_std)
-
-#         output["null_mean"] = null_mean
-#         output["null_std"] = null_std
-#         output["importance_z"] = (mean_importance - null_mean) / null_std_safe
-
-#         if store_null_distribution:
-#             output["null_importance"] = null_importance
-
-#     if save_path is not None:
-#         np.save(save_path, output, allow_pickle=True)
-
-#     return output
-
 
 def svm_decoder(
     X, y, tmin, tmax,
     n_splits=10,
+    n_repeats=50,
     channel_names=None,
     save_path=None,
     compute_null=True,
@@ -220,12 +102,19 @@ def svm_decoder(
     ----------
     X : ndarray, observations x channels x time
     y : ndarray, observations
+    n_repeats : int
+        Number of repeated (re-split) real decodes. Since StratifiedKFold's
+        split is itself random, a single real accuracy is one draw from that
+        variance. Repeating with different fold splits gives a distribution
+        of real accuracies comparable to the null distribution.
     """
     n_obs, n_channels, n_time = X.shape
-    skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=0)
-    fold_splits = list(skf.split(X, y))
 
-    def _fit_one(y_in):
+    def _make_folds(random_state):
+        skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
+        return list(skf.split(X, y))
+
+    def _fit_one(y_in, fold_splits):
         scores, weights, patterns, importances = [], [], [], []
         for fold, (train_idx, test_idx) in enumerate(fold_splits):
 
@@ -276,32 +165,46 @@ def svm_decoder(
                 "importance": importances,
             }
 
-     # --- real (unshuffled) decode ---
-    real = _fit_one(y)
-    
-    mean_importance = np.mean(real["importance"], axis=0)
+    # --- real (unshuffled) decode, repeated over different fold splits ---
+    rng = np.random.default_rng(seed)
+    real_seeds = rng.integers(0, 2**31 - 1, size=n_repeats)
+
+    print(f"Running {n_repeats} repeats of the real decode")
+    real_outs = Parallel(n_jobs=-1, backend="loky")(
+        delayed(_fit_one)(y, _make_folds(rs)) for rs in tqdm(real_seeds, desc="Real repeats")
+    )
+
+    real_accuracy = np.array([r["accuracy"] for r in real_outs])          # (n_repeats,)
+    real_fold_accuracy = np.array([r["fold_accuracy"] for r in real_outs])  # (n_repeats, n_folds)
+    real_importance = np.stack([np.mean(r["importance"], axis=0) for r in real_outs])  # (n_repeats, ch, time)
+    mean_importance = real_importance.mean(axis=0)
+
     output = {
         "tmin": tmin, "tmax": tmax,
-        "accuracy": real["accuracy"], "fold_accuracy": real["fold_accuracy"],
-        "svm_weights": real["svm_weights"], "haufe_patterns": real["haufe_patterns"],
-        "importance": real["importance"], "mean_importance": mean_importance,
+        "accuracy": real_accuracy.mean(), "accuracy_std": real_accuracy.std(),
+        "real_accuracy": real_accuracy,
+        "fold_accuracy": real_fold_accuracy,  # now (n_repeats, n_folds)
+        "svm_weights": [r["svm_weights"] for r in real_outs],
+        "haufe_patterns": [r["haufe_patterns"] for r in real_outs],
+        "importance": real_importance, "mean_importance": mean_importance,
         "channel_names": channel_names, "n_channels": n_channels,
-        "window_size": tmax-tmin,
+        "window_size": tmax - tmin,
     }
 
     if compute_null:
         print(f"Running {n_shuffles} label shuffles for importance null ")
-        rng = np.random.default_rng(seed)
-        y_shuffles = [rng.permutation(y) for _ in range(n_shuffles)]
+        null_seeds = rng.integers(0, 2**31 - 1, size=n_shuffles)
+        y_shuffles = [np.random.default_rng(s).permutation(y) for s in null_seeds]
+        null_fold_splits = _make_folds(seed)  # single fixed split reused across shuffles
 
-        def _run_shuffle(y_shuf):
-            null_out = _fit_one(y_shuf)
-            return np.mean(null_out["importance"], axis=0)
-
-        null_importance = Parallel(n_jobs=-1, backend="loky")(
-                    delayed(_run_shuffle)(y_shuf) for y_shuf in tqdm(y_shuffles, desc="Label shuffles")
+        null_outs = Parallel(n_jobs=-1, backend="loky")(
+                    delayed(_fit_one)(y_shuf, null_fold_splits) for y_shuf in tqdm(y_shuffles, desc="Label shuffles")
                 )
-        null_importance = np.stack(null_importance)
+
+        null_importance = np.stack([np.mean(n["importance"], axis=0) for n in null_outs])
+        null_accuracy = np.array([n["accuracy"] for n in null_outs])
+        null_fold_accuracy = np.array([n["fold_accuracy"] for n in null_outs])
+
         null_mean = null_importance.mean(axis=0)
         null_std = null_importance.std(axis=0)
         null_std_safe = np.where(null_std == 0, np.finfo(float).eps, null_std)
@@ -310,6 +213,8 @@ def svm_decoder(
         output["null_std"] = null_std
         output["importance_z"] = (mean_importance - null_mean) / null_std_safe
         output["null_importance"] = null_importance
+        output["null_accuracy"] = null_accuracy
+        output["null_fold_accuracy"] = null_fold_accuracy
     if save_path is not None:
         np.save(save_path, output, allow_pickle=True)
     
@@ -1240,6 +1145,135 @@ def load_fsaverage_mesh(subjects_dir, hemi, surf='pial'):
     # PyVista wants faces prefixed with vertex count per face (3 for triangles)
     faces_pv = np.hstack([np.full((faces.shape[0], 1), 3), faces]).astype(np.int64)
     return verts, faces_pv
+import pyvista as pv
+import nibabel as nib
+
+def load_fsaverage_mesh(subjects_dir, hemi, surf='pial'):
+    """Returns (vertices, faces) for use as a real PyVista mesh."""
+    path = os.path.join(subjects_dir, 'fsaverage', 'surf', f'{hemi}.{surf}')
+    verts, faces = nib.freesurfer.read_geometry(path)
+    faces_pv = np.hstack([np.full((faces.shape[0], 1), 3), faces]).astype(np.int64)
+    return verts, faces_pv
+
+
+def plot_network_coverage_rgb(chans_list, colors, labels=None,
+                               bandwidth=10.0, max_distance=24.0,
+                               base_gray=(0.99, 0.99, 0.99)):
+    """
+    chans_list : list of channel-name lists, one per network
+    colors     : list of (r, g, b) tuples, one per network, same length as chans_list
+    labels     : optional list of legend labels, same length as chans_list
+    """
+    from ieeg.viz.mri import get_sub_dir
+
+    assert len(chans_list) == len(colors), "chans_list and colors must be the same length"
+    if labels is None:
+        labels = [f'Network {i+1}' for i in range(len(chans_list))]
+
+    subj_dir = get_sub_dir()
+
+    def hemi_density(chans, verts):
+        coords = get_coor(chans, method='group')
+        pos = coords[['x', 'y', 'z']].dropna().values
+        vals = np.ones(len(pos))
+        return compute_density(pos, vals, verts, bandwidth=bandwidth, max_distance=max_distance)
+
+    # def composite_rgb(dens_list):
+    #     dens_list = [np.nan_to_num(d, nan=0.0) for d in dens_list]
+    #     norms = [d / d.max() if d.max() > 0 else d for d in dens_list]
+    #     total = np.sum(norms, axis=0)
+    #     strength = np.clip(total, 0, 1)[:, None]
+
+    #     blend = np.zeros((len(dens_list[0]), 3))
+    #     nz = total > 0
+    #     weighted_sum = np.zeros((len(dens_list[0]), 3))
+    #     for norm, color in zip(norms, colors):
+    #         weighted_sum[nz] += np.outer(norm[nz], color)
+    #     blend[nz] = weighted_sum[nz] / total[nz, None]
+
+    #     rgb = np.array(base_gray) * (1 - strength) + blend * strength
+    #     return np.clip(rgb, 0, 1)
+
+    def composite_rgb(dens_list, colors, base_gray=(0.99, 0.99, 0.99), sharpness=4.0):
+        dens_list = [np.nan_to_num(d, nan=0.0) for d in dens_list]
+        norms = [d / d.max() if d.max() > 0 else d for d in dens_list]
+        norms_sharp = [n ** sharpness for n in norms]  # >1 suppresses weak contributions
+
+        total = np.sum(norms_sharp, axis=0)
+        strength = np.clip(np.sum(norms, axis=0), 0, 1)[:, None]  # keep original strength for gray falloff
+
+        n_verts = len(dens_list[0])
+        blend = np.zeros((n_verts, 3))
+        nz = total > 0
+        weighted_sum = np.zeros((n_verts, 3))
+        for norm_sharp, color in zip(norms_sharp, colors):
+            weighted_sum[nz] += np.outer(norm_sharp[nz], color)
+        blend[nz] = weighted_sum[nz] / total[nz, None]
+
+        rgb = np.array(base_gray) * (1 - strength) + blend * strength
+        return np.clip(rgb, 0, 1)
+
+    def composite_rgb_categorical(dens_list, colors, base_gray=(0.99, 0.99, 0.99), min_thresh=0.05):
+        """
+        Winner-take-all coloring: each vertex gets the color of whichever
+        group has the highest normalized density there, above a minimum threshold.
+        No blending between groups.
+        """
+        dens_list = [np.nan_to_num(d, nan=0.0) for d in dens_list]
+        norms = np.array([d / d.max() if d.max() > 0 else d for d in dens_list])  # (n_groups, n_verts)
+
+        n_verts = norms.shape[1]
+        rgb = np.tile(np.array(base_gray), (n_verts, 1))
+
+        max_val = norms.max(axis=0)          # strongest group's value per vertex
+        winner = norms.argmax(axis=0)        # which group wins per vertex
+        active = max_val > min_thresh        # skip near-zero vertices, keep them gray
+
+        for k, color in enumerate(colors):
+            mask = active & (winner == k)
+            rgb[mask] = color
+
+        return rgb
+
+    plotter = pv.Plotter()
+
+    for hemi in ('lh', 'rh'):
+        verts, faces_pv = load_fsaverage_mesh(subj_dir, hemi, surf='pial')
+        dens_list = [hemi_density(chans, verts) for chans in chans_list]
+        rgb = composite_rgb(dens_list, colors)
+        # dens_list = [hemi_density(chans, verts) for chans in chans_list]
+        # rgb = composite_rgb_categorical(dens_list, colors)
+
+        mesh = pv.PolyData(verts, faces_pv)
+        mesh["colors"] = (rgb * 255).astype(np.uint8)
+
+        plotter.add_mesh(mesh, scalars="colors", rgb=True, smooth_shading=True,
+                          ambient=0.5, diffuse=0.6, specular=0.0)
+
+    plotter.background_color = 'white'
+    # plotter.add_legend(
+    #     labels=list(zip(labels, colors)),
+    #     bcolor='white',
+    #     face='rectangle',
+    #     size=(0.18, 0.12),
+    #     loc='lower right',
+    # )
+    def rgb_to_hex(rgb):
+        return '#{:02x}{:02x}{:02x}'.format(*(int(round(c * 255)) for c in rgb))
+
+    legend_entries = [[label, rgb_to_hex(color)] for label, color in zip(labels, colors)]
+
+    plotter.add_legend(
+        labels=legend_entries,
+        bcolor='white',
+        face='rectangle',
+        size=(0.18, 0.12),
+        loc='lower right',
+    )
+    plotter.camera_position = 'xy'
+    plotter.show()
+    return plotter
+
 
 def plot_two_network_coverage_rgb(chans_A, chans_B, bandwidth=10.0, max_distance=24.0,
                                    color_A=(0.15, 0.35, 0.95), color_B=(0.95, 0.25, 0.15),
@@ -1305,7 +1339,7 @@ def run_svm_pipeline(
     window_size=10, step_size=1, n_splits=10, n_shuffles=100,
     chance=0.25, cluster_alpha=0.05, condition_for_color='sound',
     bandwidth=10.0, max_distance=24.0, use_suff='v2',
-    make_density_movie=True, make_channel_movie=True,
+    make_density_movie=False, make_channel_movie=False,
     rerun_decode=True
 ):
     """
@@ -1570,27 +1604,54 @@ if __name__ == "__main__":
     import os
     # ROOT = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
 
-    _, _, chans_A = load_roi_data(ROOT, 'SM_sound_AIT', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
-    _, _, chans_B = load_roi_data(ROOT, 'SM_common_AIT', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
+    _, _, chans_A = load_roi_data(ROOT, 'SM_sound_AV', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
+    _, _, chans_B = load_roi_data(ROOT, 'SM_common_AV', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
+    _, _, chans_C = load_roi_data(ROOT, 'SM_visual_AV', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
 
-    plot_two_network_coverage_rgb(chans_A, chans_B)
+    plot_network_coverage_rgb([chans_A, chans_B, chans_C], [(0,0,1), (1, 0.75,0), (0,0.82,0)], labels=['Auditory Sensory-Motor', 'Common Sensory-Motor', 'Visual Sensory-Motor'])
 
     SAVE_ROOT = os.path.join(ROOT, 'derivatives', 'decoding', 'sliding_window_movies')
+
+    to_run = [
+        ('SM_common_AIT', 'stim_sound_LS'),
+        ('SM_common_AIT', 'stim_image_LS'),
+        ('SM_sound_AIT', 'stim_sound_LS'),
+        ('SM_sound_AIT', 'stim_image_LS'),
+        ('SM_image_AIT', 'stim_sound_LS'),
+        ('SM_image_AIT', 'stim_image_LS')
+    ]
     # --- SVM sliding-window + Haufe weight pipeline ---
-    svm_out = run_svm_pipeline(
-        root=ROOT,
-        save_root=SAVE_ROOT,
-        roi="sensory_image_AIT",
-        epoch="stim_image_LS",
-        tmin=-0.5,
-        tmax=1,
-        rerun_decode=True,
-        window_size=10,
-        step_size=1,
-        n_splits=10,
-        chance=0.25,
-        condition_for_color="image",
-    )
+
+    # for roi, epoch in to_run:
+    #     print(f"Running SVM pipeline for ROI {roi} and epoch {epoch}...")
+    #     svm_out = run_svm_pipeline(
+    #         root=ROOT,
+    #         save_root=SAVE_ROOT,
+    #         roi=roi,
+    #         epoch=epoch,
+    #         tmin=-0.5,
+    #         tmax=1,
+    #         rerun_decode=True,
+    #         window_size=10,
+    #         step_size=1,
+    #         n_splits=10,
+    #         chance=0.25,
+    #         condition_for_color="sound" if "sound" in epoch else "image",
+    #     )
+    # svm_out = run_svm_pipeline(
+    #     root=ROOT,
+    #     save_root=SAVE_ROOT,
+    #     roi="SM_sound_AIT",
+    #     epoch="stim_sound_LS",
+    #     tmin=-0.5,
+    #     tmax=1,
+    #     rerun_decode=True,
+    #     window_size=10,
+    #     step_size=1,
+    #     n_splits=10,
+    #     chance=0.25,
+    #     condition_for_color="sound",
+    # )
 
     # SAVE_ROOT = os.path.join(ROOT, "derivatives", "decoding", "CCA_movies")
     # # --- CCA decoding + weight pipeline ---
