@@ -358,15 +358,15 @@ def main(
         # ('motor_common_AIT', 'motor_common_AIT'),
         # ('sensory_common_AIT', 'sensory_common_AIT'),
 
-        # ('sensory_sound_AIT', 'sensory_sound_AIT'),
-        # ('sensory_image_AIT', 'sensory_image_AIT'),
-        # ('sensory_sound_AIT', 'sensory_image_AIT'),
-        # ('sensory_image_AIT', 'sensory_sound_AIT'),
+        ('sensory_sound_AIT', 'sensory_sound_AIT'),
+        ('sensory_image_AIT', 'sensory_image_AIT'),
+        ('sensory_sound_AIT', 'sensory_image_AIT'),
+        ('sensory_image_AIT', 'sensory_sound_AIT'),
 
-        ('SM_sound_AIT', 'SM_sound_AIT'),
-        ('SM_image_AIT', 'SM_image_AIT'),
-        ('SM_sound_AIT', 'SM_image_AIT'),
-        ('SM_image_AIT', 'SM_sound_AIT'),
+        # ('SM_sound_AIT', 'SM_sound_AIT'),
+        # ('SM_image_AIT', 'SM_image_AIT'),
+        # ('SM_sound_AIT', 'SM_image_AIT'),
+        # ('SM_image_AIT', 'SM_sound_AIT'),
 
         # ('motor_sound_AIT', 'motor_sound_AIT'),
         # ('motor_image_AIT', 'motor_image_AIT'),
@@ -388,7 +388,7 @@ def main(
 
     noise_levels = [0.0,  2.0, 5, 10, 20, 40, 60,] if switch == 'spatiotemporal_noisy_x2' else [0.0]
 
-    n_repeats = 50
+    n_repeats = 100
 
     # -----------------------------------------------------------------
     # 1. Load data once per (roi, epoch) pair, not once per repeat/condition.
@@ -507,6 +507,6 @@ if __name__ == '__main__':
         save_dir=save_dir,
         switch=switch,
         pca_var=pca_var,
-        out_path=f'cca_decode_results_LS_pca_{to_save}_grant.csv',
+        out_path=f'cca_decode_results_LS_pca_{to_save}_prelim.csv',
         n_jobs=-1,
     )
