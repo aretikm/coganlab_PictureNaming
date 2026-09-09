@@ -48,7 +48,6 @@ from decode_utils import load_roi_data, sample_fold
 tmin, tmax = 0, 1
 pca_var = 0.3            # PCA: keep components explaining this fraction of variance
 max_cca_components = 10  # cap on shared-latent-space dimensionality
-test_size = 0.2          # fraction of trials held out for testing
 random_state = 0         # controls the train/test split
 
 roi1, epoch1 = 'SM_common_AIT', 'stim_sound_LS'   # "domain A"
