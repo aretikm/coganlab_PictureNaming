@@ -1178,22 +1178,6 @@ def plot_network_coverage_rgb(chans_list, colors, labels=None,
         vals = np.ones(len(pos))
         return compute_density(pos, vals, verts, bandwidth=bandwidth, max_distance=max_distance)
 
-    # def composite_rgb(dens_list):
-    #     dens_list = [np.nan_to_num(d, nan=0.0) for d in dens_list]
-    #     norms = [d / d.max() if d.max() > 0 else d for d in dens_list]
-    #     total = np.sum(norms, axis=0)
-    #     strength = np.clip(total, 0, 1)[:, None]
-
-    #     blend = np.zeros((len(dens_list[0]), 3))
-    #     nz = total > 0
-    #     weighted_sum = np.zeros((len(dens_list[0]), 3))
-    #     for norm, color in zip(norms, colors):
-    #         weighted_sum[nz] += np.outer(norm[nz], color)
-    #     blend[nz] = weighted_sum[nz] / total[nz, None]
-
-    #     rgb = np.array(base_gray) * (1 - strength) + blend * strength
-    #     return np.clip(rgb, 0, 1)
-
     def composite_rgb(dens_list, colors, base_gray=(0.99, 0.99, 0.99), sharpness=4.0):
         dens_list = [np.nan_to_num(d, nan=0.0) for d in dens_list]
         norms = [d / d.max() if d.max() > 0 else d for d in dens_list]
@@ -1235,7 +1219,7 @@ def plot_network_coverage_rgb(chans_list, colors, labels=None,
 
         return rgb
 
-    plotter = pv.Plotter()
+    plotter = pv.Plotter(off_screen=True) 
 
     for hemi in ('lh', 'rh'):
         verts, faces_pv = load_fsaverage_mesh(subj_dir, hemi, surf='pial')
@@ -1248,16 +1232,10 @@ def plot_network_coverage_rgb(chans_list, colors, labels=None,
         mesh["colors"] = (rgb * 255).astype(np.uint8)
 
         plotter.add_mesh(mesh, scalars="colors", rgb=True, smooth_shading=True,
-                          ambient=0.5, diffuse=0.6, specular=0.0)
+                            ambient=0.5, diffuse=0.6, specular=0.0)
 
     plotter.background_color = 'white'
-    # plotter.add_legend(
-    #     labels=list(zip(labels, colors)),
-    #     bcolor='white',
-    #     face='rectangle',
-    #     size=(0.18, 0.12),
-    #     loc='lower right',
-    # )
+
     def rgb_to_hex(rgb):
         return '#{:02x}{:02x}{:02x}'.format(*(int(round(c * 255)) for c in rgb))
 
@@ -1270,8 +1248,24 @@ def plot_network_coverage_rgb(chans_list, colors, labels=None,
         size=(0.18, 0.12),
         loc='lower right',
     )
-    plotter.camera_position = 'xy'
-    plotter.show()
+
+    big_lab = "-".join([l.replace(" ", "_") for l in labels])
+    save_to = os.path.join(ROOT, 'derivatives', 'grouped', 'density', f'{int(bandwidth)}bw_{int(max_distance)}md', big_lab)
+    os.makedirs(save_to, exist_ok=True)
+
+    plotter.camera_position = 'yz'
+    plotter.render()
+
+    plotter.screenshot(os.path.join(save_to, f"{big_lab}_rh.png"))
+
+    plotter.camera.position = (
+        -plotter.camera.position[0],
+        plotter.camera.position[1],
+        plotter.camera.position[2],
+    )
+    plotter.render()
+    plotter.screenshot(os.path.join(save_to, f"{big_lab}_lh.png"))
+
     return plotter
 
 
@@ -1606,9 +1600,10 @@ if __name__ == "__main__":
 
     _, _, chans_A = load_roi_data(ROOT, 'SM_sound_AV', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
     _, _, chans_B = load_roi_data(ROOT, 'SM_common_AV', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
-    _, _, chans_C = load_roi_data(ROOT, 'SM_visual_AV', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
+    # _, _, chans_C = load_roi_data(ROOT, 'SM_visual_AV', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
 
-    plot_network_coverage_rgb([chans_A, chans_B, chans_C], [(0,0,1), (1, 0.75,0), (0,0.82,0)], labels=['Auditory Sensory-Motor', 'Common Sensory-Motor', 'Visual Sensory-Motor'])
+    plotter = plot_network_coverage_rgb([chans_A, chans_B], [(0,0,1), (1, 0.75,0)], labels=['Auditory Sensory-Motor', 'Common Sensory-Motor'],
+                                        bandwidth=4.0, max_distance=12.0)
 
     SAVE_ROOT = os.path.join(ROOT, 'derivatives', 'decoding', 'sliding_window_movies')
 
