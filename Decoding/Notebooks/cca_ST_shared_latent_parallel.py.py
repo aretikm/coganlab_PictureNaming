@@ -181,7 +181,7 @@ def run_cca_decode_shared_latent(
 
     if use_rand:
         X1 = np.random.RandomState(repeat).randn(*X1.shape)
-        X2 = np.random.RandomState(repeat).randn(*X2.shape)
+        X2 = np.random.RandomState(repeat + 1000).randn(*X2.shape)
 
     cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=repeat)
     rng = np.random.RandomState(repeat)
@@ -345,6 +345,8 @@ def main(
 
     rois = [
         ('SM_common_AIT', 'SM_common_AIT'),
+        ('SM_sound_AIT', 'SM_sound_AIT'),
+        ('SM_image_AIT', 'SM_image_AIT'),
 
         # ('sensory_sound_AIT', 'sensory_sound_AIT'),
         # ('sensory_image_AIT', 'sensory_image_AIT'),
@@ -355,9 +357,10 @@ def main(
     epoch_pairs = [
         ('stim_sound_LS', 'stim_image_LS'),
         ('stim_image_LS', 'stim_sound_LS'),
+        
     ]
 
-    n_repeats = 100
+    n_repeats = 200
 
     # -----------------------------------------------------------------
     # 1. Load data once per (roi, epoch) pair, not once per repeat/condition.
@@ -461,7 +464,7 @@ if __name__ == '__main__':
     tmin = 0
     tmax = 1
 
-    pca_var = 0.4  # change this and re-run for each value you want to test
+    pca_var = 0.3  # change this and re-run for each value you want to test
     to_save = str(pca_var).split(".")[-1]
 
     all_df = main(

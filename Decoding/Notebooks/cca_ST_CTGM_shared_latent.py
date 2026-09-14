@@ -259,7 +259,7 @@ def run_cca_decode_ctg_shared_latent(
 ):
     if use_rand:
         X1 = np.random.RandomState(repeat).randn(*X1.shape)
-        X2 = np.random.RandomState(repeat + 10_000).randn(*X2.shape)
+        X2 = np.random.RandomState(repeat + 1000).randn(*X2.shape)
 
     n_trials, n_ch, n_t = X1.shape
     fs = n_t / (tmax - tmin)
@@ -330,9 +330,11 @@ def run_cca_decode_ctg_shared_latent(
             # this row, reused for every test window j and BOTH directions ---
             n_comp = min(pca1.n_components_, pca2.n_components_, max_cca_components)
             cca = CCA(n_components=n_comp)
-            cca.fit(X1_tr_pca, X2_tr_pca)
+            # cca.fit(X1_tr_pca, X2_tr_pca)
+            cca.fit(X2_tr_pca, X1_tr_pca)
 
-            Z1_tr, Z2_tr = cca.transform(X1_tr_pca, X2_tr_pca)
+            # Z1_tr, Z2_tr = cca.transform(X1_tr_pca, X2_tr_pca)
+            Z2_tr, Z1_tr = cca.transform(X2_tr_pca, X1_tr_pca)
 
             svm_a = SVC(kernel='linear')
             svm_a.fit(Z1_tr, y1_tr)
@@ -365,7 +367,8 @@ def run_cca_decode_ctg_shared_latent(
                 # x_scores/y_scores are computed independently of one
                 # another in sklearn's CCA.transform, so it's safe to pass
                 # both domains' real window-j data in one call.
-                Z1_te_j, Z2_te_j = cca.transform(X1_te_j_pca, X2_te_j_pca)
+                # Z1_te_j, Z2_te_j = cca.transform(X1_te_j_pca, X2_te_j_pca)
+                Z2_te_j, Z1_te_j = cca.transform(X2_te_j_pca, X1_te_j_pca)
 
                 # direction A: trained on dom1@i, tested on dom2@j
                 pred_a = svm_a.predict(Z2_te_j)
@@ -590,7 +593,7 @@ if __name__ == '__main__':
 
     pca_var = 0.3
     to_save = str(pca_var).split(".")[-1]
-    switch = 'ctg'  # or 'ctg' for the original single-direction behavior
+    switch = 'ctg_shared_latent'  # or 'ctg' for the original single-direction behavior
 
 
     # Start with a coarse, cheap grid to sanity-check timing and the shape
@@ -605,7 +608,7 @@ if __name__ == '__main__':
         window_step_sec=0.05,
         pca_var=pca_var,
         switch=switch,
-        out_path=f'cca_decode_ctg_results_LS_pca_{to_save}_stim.csv',
+        out_path=f'cca_decode_ctg_results_LS_pca_{to_save}_stim_shared_opposite.csv',
         n_jobs=-1,
         n_repeats=10,
         n_perm_shuff=200,
