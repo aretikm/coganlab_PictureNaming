@@ -1598,41 +1598,41 @@ if __name__ == "__main__":
     import os
     # ROOT = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
 
-    _, _, chans_A = load_roi_data(ROOT, 'SM_sound_AV', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
-    _, _, chans_B = load_roi_data(ROOT, 'SM_common_AV', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
+    # _, _, chans_A = load_roi_data(ROOT, 'SM_sound_AV', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
+    # _, _, chans_B = load_roi_data(ROOT, 'SM_common_AV', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
     # _, _, chans_C = load_roi_data(ROOT, 'SM_visual_AV', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
 
-    plotter = plot_network_coverage_rgb([chans_A, chans_B], [(0,0,1), (1, 0.75,0)], labels=['Auditory Sensory-Motor', 'Common Sensory-Motor'],
-                                        bandwidth=4.0, max_distance=12.0)
+    # plotter = plot_network_coverage_rgb([chans_A, chans_B], [(0,0,1), (1, 0.75,0)], labels=['Auditory Sensory-Motor', 'Common Sensory-Motor'],
+    #                                     bandwidth=4.0, max_distance=12.0)
 
     SAVE_ROOT = os.path.join(ROOT, 'derivatives', 'decoding', 'sliding_window_movies')
 
     to_run = [
-        ('SM_common_AIT', 'stim_sound_LS'),
-        ('SM_common_AIT', 'stim_image_LS'),
-        ('SM_sound_AIT', 'stim_sound_LS'),
-        ('SM_sound_AIT', 'stim_image_LS'),
-        ('SM_image_AIT', 'stim_sound_LS'),
-        ('SM_image_AIT', 'stim_image_LS')
+        ('SM_common_AI', 'stim_sound_LS'),
+        ('SM_common_AI', 'stim_image_LS'),
+        ('SM_sound_AI', 'stim_sound_LS'),
+        ('SM_sound_AI', 'stim_image_LS'),
+        ('SM_image_AI', 'stim_sound_LS'),
+        ('SM_image_AI', 'stim_image_LS')
     ]
     # --- SVM sliding-window + Haufe weight pipeline ---
 
-    # for roi, epoch in to_run:
-    #     print(f"Running SVM pipeline for ROI {roi} and epoch {epoch}...")
-    #     svm_out = run_svm_pipeline(
-    #         root=ROOT,
-    #         save_root=SAVE_ROOT,
-    #         roi=roi,
-    #         epoch=epoch,
-    #         tmin=-0.5,
-    #         tmax=1,
-    #         rerun_decode=True,
-    #         window_size=10,
-    #         step_size=1,
-    #         n_splits=10,
-    #         chance=0.25,
-    #         condition_for_color="sound" if "sound" in epoch else "image",
-    #     )
+    for roi, epoch in to_run:
+        print(f"Running SVM pipeline for ROI {roi} and epoch {epoch}...")
+        svm_out = run_svm_pipeline(
+            root=ROOT,
+            save_root=SAVE_ROOT,
+            roi=roi,
+            epoch=epoch,
+            tmin=-0.5,
+            tmax=1,
+            rerun_decode=True,
+            window_size=10,
+            step_size=1,
+            n_splits=10,
+            chance=0.25,
+            condition_for_color="sound" if "sound" in epoch else "image",
+        )
     # svm_out = run_svm_pipeline(
     #     root=ROOT,
     #     save_root=SAVE_ROOT,

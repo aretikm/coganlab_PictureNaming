@@ -33,7 +33,7 @@ import h5py
 
 
 from group import load_arr_h5, get_sig_dict, save_sig, chs2atlas, format_chans, remove_wm
-from plotters import get_conjunctions, get_conjunctions_old
+from group import get_conjunctions_v2, get_conjunctions_old
 import config as config
 import numpy as np
 
@@ -393,7 +393,7 @@ combos_test = [
 if __name__ == '__main__':
     # reload_data(root, subjects, conds, out_path, time=(-2,2))
 
-    zscore = load_arr_h5(root, subjects, conds, 'zscore', timing=(-2,2), n_jobs=1, avg=False)
+    # zscore = load_arr_h5(root, subjects, conds, 'zscore', timing=(-2,2), n_jobs=1, avg=False)
     mask = load_stats(out_path, 'mask')
     reload_sig_idx(root, out_path, mask, combos)
     get_roi_specific()
