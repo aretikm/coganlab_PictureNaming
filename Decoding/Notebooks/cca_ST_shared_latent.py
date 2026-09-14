@@ -1,37 +1,35 @@
-"""
-Single-run, step-through version of the shared-latent-space spatiotemporal
-CCA decode.
-
-This is NOT parallelized and does NOT loop over repeats/conditions/ROI
-pairs -- it runs ONE train/test split for ONE roi pair + epoch pair, so you
-can step through it line by line in a debugger / notebook and inspect every
-intermediate array. It mirrors exactly what `run_cca_decode_shared_latent`
-in cca_ST_shared_latent_parallel.py does inside a single CV fold.
-
-Everything you'd want to plot (PCA'd data, canonical variates, predictions)
-is left sitting in a plain variable -- nothing is hidden inside a function
-you'd have to reach into.
-"""
 import os
+# IMPORTANT: set these before numpy/sklearn are imported anywhere in the
+# process, including in worker processes. Prevents BLAS thread oversubscription
+# when joblib spawns multiple worker processes that each also try to
+# multithread linear algebra ops.
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+os.environ.setdefault("VECLIB_MAXIMUM_THREADS", "1")
+os.environ.setdefault("NUMEXPR_NUM_THREADS", "1")
+
 import numpy as np
-import matplotlib.pyplot as plt
+import pandas as pd
 from einops import rearrange
+from joblib import Parallel, delayed
 from sklearn.cross_decomposition import CCA
 from sklearn.decomposition import PCA
-from sklearn.metrics import accuracy_score, confusion_matrix
-from sklearn.model_selection import train_test_split, StratifiedKFold
+from sklearn.metrics import accuracy_score
+from sklearn.model_selection import StratifiedKFold
 from sklearn.svm import SVC
 
 from sys import platform
 import sys
 if platform == 'linux':
-    directory = '/hpc/home/akm87/scripts/coganlab_PictureNaming'
+    directory ='/hpc/home/akm87/scripts/coganlab_PictureNaming'
     root = '/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS'
 elif platform == 'darwin':
     directory = '/Users/areti/Documents/Duke/CoganLab/coganlab_PictureNaming'
 else:
-    directory = 'C:\\Users\\akm87\\Documents\\github\\coganlab_PictureNaming'
+    directory ='C:\\Users\\akm87\\Documents\\github\\coganlab_PictureNaming'
     root = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
+
 
 preproc = os.path.join(directory, 'Preprocessing')
 utils = os.path.join(directory, 'Preprocessing', 'utils')
@@ -39,172 +37,443 @@ analysis = os.path.join(directory, 'Decoding')
 sys.path.append(preproc)
 sys.path.append(utils)
 sys.path.append(analysis)
-from decode_utils import load_roi_data, sample_fold
+from decode_utils import (load_roi_data, sample_fold, stratified_half_split,
+                          get_channel_names, plot_brain_from_weights, tile_brain_plots,
+                          plot_combo, plot_tokens, plot_on_average_AM)
 
 
-# ===========================================================================
-# 0. Settings -- edit these and re-run.
-# ===========================================================================
-tmin, tmax = 0, 1
-pca_var = 0.3            # PCA: keep components explaining this fraction of variance
-max_cca_components = 10  # cap on shared-latent-space dimensionality
-random_state = 0         # controls the train/test split
+# ---------------------------------------------------------------------------
+# Spatiotemporal variant (unchanged from cca_ST_parallel.py): PCA per
+# channel-timepoint, then flatten to (channel x time) features BEFORE CCA.
+# One CCA per fold, decoding only 1 -> 2.
+# ---------------------------------------------------------------------------
+def run_cca_decode(
+    root,
+    X1,
+    y1,
+    X2,
+    y2,
+    roi1,
+    roi2,
+    epoch1,
+    epoch2,
+    tmin,
+    tmax,
+    pca_var=0.3,
+    max_cca_components=10,
+    n_splits=10,
+    shuff=False,
+    use_rand=False,
+    repeat=0,
+):
 
-roi1, epoch1 = 'SM_common_AIT', 'stim_sound_LS'   # "domain A"
-roi2, epoch2 = 'SM_common_AIT', 'stim_image_LS'   # "domain B"
+    if use_rand:
+        X1 = np.random.RandomState(repeat).randn(*X1.shape)
 
+    cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=repeat)
+    rng = np.random.RandomState(repeat)
 
-# ===========================================================================
-# 1. Load data.
-# X1, X2 have shape (trials, channels, time); y1, y2 are the trial labels.
-# Trials are assumed paired across domains (same stimuli, different
-# ROI/epoch), so we can use one shared train/test split for both.
-# ===========================================================================
-X1, y1 = load_roi_data(root, roi1, epoch1, tmin=tmin, tmax=tmax, use_suff='v2')
-X2, y2 = load_roi_data(root, roi2, epoch2, tmin=tmin, tmax=tmax, use_suff='v2')
+    acc = []
 
-print(f'Domain A ({roi1}, {epoch1}): X1 shape = {X1.shape}')
-print(f'Domain B ({roi2}, {epoch2}): X2 shape = {X2.shape}')
-assert X1.shape[0] == X2.shape[0], 'Domains must have the same number of (paired) trials'
+    for tr_idx, te_idx in cv.split(X1, y1):
 
+        X1_tr, X1_te, y1_tr, y1_te = sample_fold(X1, y1, tr_idx, te_idx)
+        X2_tr, X2_te, y2_tr, y2_te = sample_fold(X2, y2, tr_idx, te_idx)
 
-# ===========================================================================
-# 2. Train/test split. One split, shared across both domains since trials
-# are paired. Swap in `stratified_half_split` / a CV fold here if you want
-# to match the parallel pipeline exactly instead of a single held-out split.
-# ===========================================================================
-cv = StratifiedKFold(n_splits=10, shuffle=True, random_state=0)
-tr_idx, te_idx = next(cv.split(X1, y1))
+        if shuff:
+            y1_tr = rng.permutation(y1_tr)
 
-X1_tr, X1_te, y1_tr, y1_te = sample_fold(X1, y1, tr_idx, te_idx)
-X2_tr, X2_te, y2_tr, y2_te = sample_fold(X2, y2, tr_idx, te_idx)
+        _, _, t1 = X1_tr.shape
 
-n_time = X1_tr.shape[-1]
+        if roi1 == roi2 and epoch1 == epoch2:
+            X1_tr_svm = rearrange(X1_tr, 'o c t -> o (c t)')
+            X2_te_svm = rearrange(X2_te, 'o c t -> o (c t)')
+        else:
+            X1_tr_r = rearrange(X1_tr, 'o c t -> (o t) c')
+            X2_tr_r = rearrange(X2_tr, 'o c t -> (o t) c')
+            X1_te_r = rearrange(X1_te, 'o c t -> (o t) c')
+            X2_te_r = rearrange(X2_te, 'o c t -> (o t) c')
 
+            pca1 = PCA(n_components=pca_var)
+            pca2 = PCA(n_components=pca_var)
 
-# ===========================================================================
-# 3. PCA per domain, fit on train only, applied to (obs*time, chan) rows so
-# each channel-timepoint gets its own PCA loading.
-# ===========================================================================
-X1_tr_flat = rearrange(X1_tr, 'o c t -> (o t) c')
-X2_tr_flat = rearrange(X2_tr, 'o c t -> (o t) c')
-X1_te_flat = rearrange(X1_te, 'o c t -> (o t) c')
-X2_te_flat = rearrange(X2_te, 'o c t -> (o t) c')
+            X1_tr_pca = pca1.fit_transform(X1_tr_r)
+            X2_tr_pca = pca2.fit_transform(X2_tr_r)
 
-pca1 = PCA(n_components=pca_var).fit(X1_tr_flat)
-pca2 = PCA(n_components=pca_var).fit(X2_tr_flat)
+            X1_te_pca = pca1.transform(X1_te_r)
+            X2_te_pca = pca2.transform(X2_te_r)
 
-print(f'PCA domain A: {pca1.n_components_} components kept')
-print(f'PCA domain B: {pca2.n_components_} components kept')
+            X1_tr_pca = rearrange(X1_tr_pca, '(o t) c -> o (c t)', t=t1)
+            X2_tr_pca = rearrange(X2_tr_pca, '(o t) c -> o (c t)', t=t1)
+            X1_te_pca = rearrange(X1_te_pca, '(o t) c -> o (c t)', t=t1)
+            X2_te_pca = rearrange(X2_te_pca, '(o t) c -> o (c t)', t=t1)
 
-X1_tr_pca = pca1.transform(X1_tr_flat)
-X2_tr_pca = pca2.transform(X2_tr_flat)
-X1_te_pca = pca1.transform(X1_te_flat)
-X2_te_pca = pca2.transform(X2_te_flat)
+            n_comp = min(pca1.n_components_, pca2.n_components_, max_cca_components)
 
-# back to (trials, components * time) -- this is the "spatiotemporal" part:
-# channel(now PC)-by-time gets flattened into one feature vector per trial.
-X1_tr_pca = rearrange(X1_tr_pca, '(o t) c -> o (c t)', t=n_time)
-X2_tr_pca = rearrange(X2_tr_pca, '(o t) c -> o (c t)', t=n_time)
-X1_te_pca = rearrange(X1_te_pca, '(o t) c -> o (c t)', t=n_time)
-X2_te_pca = rearrange(X2_te_pca, '(o t) c -> o (c t)', t=n_time)
+            cca = CCA(n_components=n_comp)
+            cca.fit(X1_tr_pca, X2_tr_pca)
 
+            X1_tr_cca, _ = cca.transform(X1_tr_pca, X2_tr_pca)
+            _, X2_te_cca = cca.transform(X1_te_pca, X2_te_pca)
+            X1_tr_svm = X1_tr_cca
+            X2_te_svm = X2_te_cca
 
-# ===========================================================================
-# 4. Fit ONE CCA on the training data of both domains. This single fit
-# defines the shared latent space -- everything downstream (both decoding
-# directions, any plots) uses projections from THIS SAME `cca` object.
-# ===========================================================================
-n_comp = min(pca1.n_components_, pca2.n_components_, max_cca_components)
-cca = CCA(n_components=n_comp)
-cca.fit(X1_tr_pca, X2_tr_pca)
+        svm = SVC(kernel='linear')
+        svm.fit(X1_tr_svm, y1_tr)
 
-print(f'Shared latent space: {n_comp} canonical components')
-# print('Per-component train canonical correlations:',
-#       np.round([np.corrcoef(cca.x_scores_[:, i], cca.y_scores_[:, i])[0, 1]
-#                 for i in range(n_comp)], 3))
+        pred = svm.predict(X2_te_svm)
 
+        acc.append(accuracy_score(y2_te, pred))
 
-# ===========================================================================
-# 5. Project everything -- train and test, both domains -- into that same
-# shared latent space. Z1_* comes from domain A's rotation, Z2_* from
-# domain B's rotation, but both rotations were learned jointly in step 4.
-# ===========================================================================
-Z1_tr, Z2_tr = cca.transform(X1_tr_pca, X2_tr_pca)
-Z1_te, Z2_te = cca.transform(X1_te_pca, X2_te_pca)
-
-
-# ===========================================================================
-# 6. Decode direction A -> B: train an SVM on domain-A's latent train
-# scores, test it on domain-B's latent test scores.
-# ===========================================================================
-svm_a_to_b = SVC(kernel='linear')
-svm_a_to_b.fit(Z1_tr, y1_tr)
-pred_a_to_b = svm_a_to_b.predict(Z2_te)
-acc_a_to_b = accuracy_score(y2_te, pred_a_to_b)
-print(f'\nDirection A -> B ({roi1}/{epoch1} -> {roi2}/{epoch2}): acc = {acc_a_to_b:.3f}')
+    return {
+        'roi1': roi1,
+        'roi2': roi2,
+        'epoch1': epoch1,
+        'epoch2': epoch2,
+        'pca_var': pca_var,
+        'mean_acc': np.mean(acc),
+        'std_acc': np.std(acc),
+        'fold_acc': acc,
+        'repeat': repeat,
+        'direction': f'{roi1}/{epoch1} -> {roi2}/{epoch2}',
+    }
 
 
-# ===========================================================================
-# 7. Decode direction B -> A: train an SVM on domain-B's latent train
-# scores, test it on domain-A's latent test scores. SAME cca fit as above.
-# ===========================================================================
-svm_b_to_a = SVC(kernel='linear')
-svm_b_to_a.fit(Z2_tr, y2_tr)
-pred_b_to_a = svm_b_to_a.predict(Z1_te)
-acc_b_to_a = accuracy_score(y1_te, pred_b_to_a)
-print(f'Direction B -> A ({roi2}/{epoch2} -> {roi1}/{epoch1}): acc = {acc_b_to_a:.3f}')
+# ---------------------------------------------------------------------------
+# NEW: shared-latent-space spatiotemporal variant.
+#
+# The key difference from run_cca_decode above: we fit ONE CCA per fold on
+# (domain1, domain2) training data -- that CCA defines a single shared
+# latent space. We then project BOTH domains, BOTH train and test, into
+# THAT SAME space, and decode in both directions out of it:
+#   direction A: train SVM on domain-1 latent scores, test on domain-2 latent scores
+#   direction B: train SVM on domain-2 latent scores, test on domain-1 latent scores
+#
+# This is different from calling run_cca_decode twice with domain1/domain2
+# swapped, because that would fit two *separate* CCA models (one per call),
+# each defining its own latent space. Here both directions come out of the
+# exact same fitted CCA, which is what makes the "shared" latent space
+# comparison meaningful (e.g. for later plotting canonical variates).
+#
+# Returns a LIST of result dicts (one per direction, or just one for the
+# same-domain sanity-check case) so `_run_job` / `main` can flatten them
+# into the results DataFrame.
+# ---------------------------------------------------------------------------
+def run_cca_decode_shared_latent(
+    root,
+    X1,
+    y1,
+    X2,
+    y2,
+    roi1,
+    roi2,
+    epoch1,
+    epoch2,
+    tmin,
+    tmax,
+    pca_var=0.3,
+    max_cca_components=10,
+    n_splits=10,
+    shuff=False,
+    use_rand=False,
+    repeat=0,
+):
+
+    if use_rand:
+        X1 = np.random.RandomState(repeat).randn(*X1.shape)
+        X2 = np.random.RandomState(repeat + 1000).randn(*X2.shape)
+
+    cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=repeat)
+    rng = np.random.RandomState(repeat)
+
+    same_domain = (roi1 == roi2 and epoch1 == epoch2)
+
+    acc_a_to_b = []  # domain 1 -> domain 2
+    acc_b_to_a = []  # domain 2 -> domain 1
+
+    for tr_idx, te_idx in cv.split(X1, y1):
+
+        X1_tr, X1_te, y1_tr, y1_te = sample_fold(X1, y1, tr_idx, te_idx)
+        X2_tr, X2_te, y2_tr, y2_te = sample_fold(X2, y2, tr_idx, te_idx)
+
+        if shuff:
+            y1_tr = rng.permutation(y1_tr)
+            y2_tr = rng.permutation(y2_tr)
 
 
-# ===========================================================================
-# 8. Plot. Two simple panels:
-#   (left)  bar chart of the two decoding directions' accuracy
-#   (right) the shared latent space itself: canonical component 1 vs 2,
-#           test-set points from both domains overlaid (circle = domain A,
-#           triangle = domain B), colored by true label. If the CCA is doing
-#           its job, same-label points from BOTH domains should cluster
-#           together in this space even though the SVMs were only trained
-#           on one domain at a time.
-# ===========================================================================
-fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
+        _, _, t1 = X1_tr.shape
 
-axes[0].bar(['A -> B', 'B -> A'], [acc_a_to_b, acc_b_to_a], color=['#4C72B0', '#DD8452'])
-axes[0].axhline(1 / len(np.unique(y1)), color='k', linestyle='--', linewidth=1, label='chance')
-axes[0].set_ylim(0, 1)
-axes[0].set_ylabel('Accuracy')
-axes[0].set_title('Decoding accuracy, shared latent space')
-axes[0].legend()
+        if same_domain:
+            # nothing to share a latent space with -- just the plain
+            # same-domain SVM sanity check, same as run_cca_decode.
+            X1_tr_svm = rearrange(X1_tr, 'o c t -> o (c t)')
+            X2_te_svm = rearrange(X2_te, 'o c t -> o (c t)')
 
-if n_comp >= 2:
-    labels = np.unique(y1)
-    cmap = plt.get_cmap('tab10')
-    label_to_color = {lab: cmap(i % 10) for i, lab in enumerate(labels)}
+            svm = SVC(kernel='linear')
+            svm.fit(X1_tr_svm, y1_tr)
+            pred = svm.predict(X2_te_svm)
+            acc_a_to_b.append(accuracy_score(y2_te, pred))
+            continue
 
-    for lab in labels:
-        m_a = y1_te == lab
-        m_b = y2_te == lab
-        axes[1].scatter(Z1_te[m_a, 0], Z1_te[m_a, 1], marker='o',
-                         color=label_to_color[lab], label=f'{lab} (domain A)', alpha=0.8)
-        axes[1].scatter(Z2_te[m_b, 0], Z2_te[m_b, 1], marker='^',
-                         color=label_to_color[lab], label=f'{lab} (domain B)', alpha=0.8)
+        # --- Step 1: flatten to (obs*time, chan) so PCA is per-channel-timepoint ---
+        X1_tr_r = rearrange(X1_tr, 'o c t -> (o t) c')
+        X2_tr_r = rearrange(X2_tr, 'o c t -> (o t) c')
+        X1_te_r = rearrange(X1_te, 'o c t -> (o t) c')
+        X2_te_r = rearrange(X2_te, 'o c t -> (o t) c')
 
-    axes[1].set_xlabel('Canonical component 1')
-    axes[1].set_ylabel('Canonical component 2')
-    axes[1].set_title('Shared latent space (test set)')
-    axes[1].legend(fontsize=7, ncol=2)
-else:
-    axes[1].text(0.5, 0.5, 'Need >= 2 canonical components to scatter-plot',
-                 ha='center', va='center')
+        # --- Step 2: PCA per domain, fit on train only ---
+        pca1 = PCA(n_components=pca_var)
+        pca2 = PCA(n_components=pca_var)
 
-fig.tight_layout()
-fig.savefig('cca_shared_latent_explore.png', dpi=150)
-print("\nSaved figure to cca_shared_latent_explore.png")
-plt.show()
+        X1_tr_pca = pca1.fit_transform(X1_tr_r)
+        X2_tr_pca = pca2.fit_transform(X2_tr_r)
+        X1_te_pca = pca1.transform(X1_te_r)
+        X2_te_pca = pca2.transform(X2_te_r)
+
+        # --- Step 3: flatten (channel x time) BEFORE CCA -- spatiotemporal variant ---
+        X1_tr_pca = rearrange(X1_tr_pca, '(o t) c -> o (c t)', t=t1)
+        X2_tr_pca = rearrange(X2_tr_pca, '(o t) c -> o (c t)', t=t1)
+        X1_te_pca = rearrange(X1_te_pca, '(o t) c -> o (c t)', t=t1)
+        X2_te_pca = rearrange(X2_te_pca, '(o t) c -> o (c t)', t=t1)
+
+        # --- Step 4: fit ONE CCA -- this defines the shared latent space ---
+        n_comp = min(pca1.n_components_, pca2.n_components_, max_cca_components)
+        cca = CCA(n_components=n_comp)
+        cca.fit(X1_tr_pca, X2_tr_pca)
+
+        # --- Step 5: project everything (train + test, both domains) into
+        # that SAME shared space. cca.transform(X, Y) returns (x_scores, y_scores)
+        # using the rotations learned from the single fit above.
+        Z1_tr, Z2_tr = cca.transform(X1_tr_pca, X2_tr_pca)
+        Z1_te, Z2_te = cca.transform(X1_te_pca, X2_te_pca)
+
+        # --- Step 6: decode direction A -- train on domain-1 latent scores,
+        # test on domain-2 latent scores ---
+        svm_a = SVC(kernel='linear')
+        svm_a.fit(Z1_tr, y1_tr)
+        pred_a = svm_a.predict(Z2_te)
+        acc_a_to_b.append(accuracy_score(y2_te, pred_a))
+
+        # --- Step 7: decode direction B -- train on domain-2 latent scores,
+        # test on domain-1 latent scores. SAME cca fit as direction A. ---
+        svm_b = SVC(kernel='linear')
+        svm_b.fit(Z2_tr, y2_tr)
+        pred_b = svm_b.predict(Z1_te)
+        acc_b_to_a.append(accuracy_score(y1_te, pred_b))
+
+    if same_domain:
+        return [{
+            'roi1': roi1, 'roi2': roi2,
+            'epoch1': epoch1, 'epoch2': epoch2,
+            'pca_var': pca_var,
+            'mean_acc': np.mean(acc_a_to_b),
+            'std_acc': np.std(acc_a_to_b),
+            'fold_acc': acc_a_to_b,
+            'repeat': repeat,
+            'direction': f'{roi1}/{epoch1} (same domain)',
+        }]
+
+    return [
+        {
+            'roi1': roi1, 'roi2': roi2,
+            'epoch1': epoch1, 'epoch2': epoch2,
+            'pca_var': pca_var,
+            'mean_acc': np.mean(acc_a_to_b),
+            'std_acc': np.std(acc_a_to_b),
+            'fold_acc': acc_a_to_b,
+            'repeat': repeat,
+            'direction': f'{roi1}/{epoch1} -> {roi2}/{epoch2}',
+        },
+        {
+            'roi1': roi2, 'roi2': roi1,
+            'epoch1': epoch2, 'epoch2': epoch1,
+            'pca_var': pca_var,
+            'mean_acc': np.mean(acc_b_to_a),
+            'std_acc': np.std(acc_b_to_a),
+            'fold_acc': acc_b_to_a,
+            'repeat': repeat,
+            'direction': f'{roi2}/{epoch2} -> {roi1}/{epoch1}',
+        },
+    ]
 
 
-# ===========================================================================
-# Optional: confusion matrices, if you want to see which classes are
-# getting confused in each direction.
-# ===========================================================================
-print('\nConfusion matrix, A -> B:\n', confusion_matrix(y2_te, pred_a_to_b))
-print('\nConfusion matrix, B -> A:\n', confusion_matrix(y1_te, pred_b_to_a))
+# ---------------------------------------------------------------------------
+# Map each `switch` value to the decode function it should run. Add new
+# entries here if you add more variants later.
+# ---------------------------------------------------------------------------
+DECODE_FNS = {
+    'spatiotemporal': run_cca_decode,
+    'spatiotemporal_shared_latent': run_cca_decode_shared_latent,
+}
+
+
+# ---------------------------------------------------------------------------
+# Worker wrapper: dispatches to the correct decode function based on
+# `switch`, and tags the result(s) with `condition` (real / shuff / rand) so
+# everything can live in one combined DataFrame. Decode functions may return
+# either a single dict (old-style) or a list of dicts (new shared-latent
+# style, one dict per direction) -- this always normalizes to a list so
+# `main` can flatten uniformly.
+# ---------------------------------------------------------------------------
+def _run_job(job):
+    job = dict(job)  # shallow copy so we don't mutate the shared dict
+    condition = job.pop('condition')
+    switch = job.pop('switch')
+
+    decode_fn = DECODE_FNS[switch]
+    res = decode_fn(**job)
+
+    res_list = res if isinstance(res, list) else [res]
+    for r in res_list:
+        r['condition'] = condition
+    return res_list
+
+
+def main(
+    root,
+    tmin,
+    tmax,
+    save_dir,
+    switch='spatiotemporal_shared_latent',
+    pca_var=0.3,
+    out_path='cca_decode_results.csv',
+    n_jobs=-1,
+):
+
+    if switch not in DECODE_FNS:
+        raise ValueError(f"switch must be one of {list(DECODE_FNS)}, got {switch!r}")
+
+    rois = [
+        ('SM_common_AIT', 'SM_common_AIT'),
+        ('SM_sound_AIT', 'SM_sound_AIT'),
+        ('SM_image_AIT', 'SM_image_AIT'),
+
+        # ('sensory_sound_AIT', 'sensory_sound_AIT'),
+        # ('sensory_image_AIT', 'sensory_image_AIT'),
+        # ('sensory_sound_AIT', 'sensory_image_AIT'),
+        # ('sensory_image_AIT', 'sensory_sound_AIT'),
+    ]
+
+    epoch_pairs = [
+        ('stim_sound_LS', 'stim_image_LS'),
+        ('stim_image_LS', 'stim_sound_LS'),
+        
+    ]
+
+    n_repeats = 200
+
+    # -----------------------------------------------------------------
+    # 1. Load data once per (roi, epoch) pair, not once per repeat/condition.
+    # -----------------------------------------------------------------
+    needed_roi_epochs = set()
+    for roi1, roi2 in rois:
+        for ep1, ep2 in epoch_pairs:
+            needed_roi_epochs.add((roi1, ep1))
+            needed_roi_epochs.add((roi2, ep2))
+
+    data_cache = {}
+    for roi, ep in needed_roi_epochs:
+        X, y = load_roi_data(root, roi, ep, tmin=tmin, tmax=tmax, use_suff='v2')
+        data_cache[(roi, ep)] = (X, y)
+
+    # -----------------------------------------------------------------
+    # 2. Build the flat list of jobs.
+    #
+    # For the shared-latent switch, a single job already computes BOTH
+    # directions (A->B and B->A) from one shared CCA fit, so we only need
+    # to submit each *unordered* (domain1, domain2) pair once -- e.g.
+    # ('sensory_sound_AIT','stim_sound_LS') vs ('sensory_image_AIT','stim_image_LS')
+    # should be one job, not two. `seen_pairs` below dedupes that; for the
+    # old single-direction `switch`, dedup is skipped so behavior is
+    # unchanged from cca_ST_parallel.py.
+    # -----------------------------------------------------------------
+    jobs = []
+    seen_pairs = set()
+    for roi1, roi2 in rois:
+        for ep1, ep2 in epoch_pairs:
+
+            domain_a = (roi1, ep1)
+            domain_b = (roi2, ep2)
+
+            if switch == 'spatiotemporal_shared_latent':
+                pair_key = frozenset([domain_a, domain_b]) if domain_a != domain_b else (domain_a, domain_b)
+                if pair_key in seen_pairs:
+                    continue
+                seen_pairs.add(pair_key)
+
+            X1, y1 = data_cache[domain_a]
+
+            if domain_a == domain_b:
+                print(f"Using same data for both domains: {roi1} in {ep1}")
+                X2, y2 = X1, y1
+            else:
+                X2, y2 = data_cache[domain_b]
+
+            for repeat in range(n_repeats):
+                for condition, kwargs in [
+                    ('real',  {}),
+                    ('shuff', {'shuff': True}),
+                    ('rand',  {'use_rand': True}),
+                ]:
+                    jobs.append(dict(
+                        root=root, X1=X1, y1=y1, X2=X2, y2=y2,
+                        roi1=roi1, roi2=roi2, epoch1=ep1, epoch2=ep2,
+                        tmin=tmin, tmax=tmax,
+                        pca_var=pca_var,
+                        repeat=repeat, condition=condition,
+                        switch=switch,
+                        **kwargs,
+                    ))
+
+    print(f'Running {len(jobs)} jobs at pca_var={pca_var}...')
+
+    # -----------------------------------------------------------------
+    # 3. Run in parallel. Each job now returns a LIST of result dicts
+    # (1 for same-domain / old-style, 2 for shared-latent cross-domain),
+    # so flatten before building the DataFrame.
+    # -----------------------------------------------------------------
+    raw_results = Parallel(n_jobs=n_jobs, backend='loky', verbose=5)(
+        delayed(_run_job)(job) for job in jobs
+    )
+    all_results = [r for job_result in raw_results for r in job_result]
+
+    all_df = pd.DataFrame(all_results)
+
+    # -----------------------------------------------------------------
+    # 4. Save.
+    # -----------------------------------------------------------------
+    full_path = os.path.join(save_dir, out_path)
+    all_df.to_csv(full_path, index=False)
+    print(f'Saved {len(all_df)} rows to {full_path}')
+
+    return all_df
+
+
+if __name__ == '__main__':
+
+    switch = 'spatiotemporal_shared_latent'  # or 'spatiotemporal' for the original single-direction behavior
+
+    if switch == 'spatiotemporal':
+        save_fold = 'cca-ct'
+    elif switch == 'spatiotemporal_shared_latent':
+        save_fold = 'cca-ct-shared-latent'
+
+    save_dir = os.path.join(root, 'derivatives', 'decoding', save_fold)
+    os.makedirs(save_dir, exist_ok=True)
+
+    tmin = 0
+    tmax = 1
+
+    pca_var = 0.3  # change this and re-run for each value you want to test
+    to_save = str(pca_var).split(".")[-1]
+
+    all_df = main(
+        root=root,
+        tmin=tmin,
+        tmax=tmax,
+        save_dir=save_dir,
+        switch=switch,
+        pca_var=pca_var,
+        out_path=f'cca_decode_results_LS_pca_{to_save}.csv',
+        n_jobs=-1,
+    )
