@@ -345,17 +345,12 @@ def main(
 
     rois = [
         ('SM_common_AIT', 'SM_common_AIT'),
-        ('SM_sound_AIT', 'SM_sound_AIT'),
-        ('SM_image_AIT', 'SM_image_AIT'),
-
-        # ('sensory_sound_AIT', 'sensory_sound_AIT'),
-        # ('sensory_image_AIT', 'sensory_image_AIT'),
-        # ('sensory_sound_AIT', 'sensory_image_AIT'),
-        # ('sensory_image_AIT', 'sensory_sound_AIT'),
+        ('sensory_sound_AIT', 'sensory_sound_AIT'),
+        ('sensory_image_AIT', 'sensory_image_AIT'),
     ]
 
     epoch_pairs = [
-        ('stim_sound_LS', 'stim_image_LS'),
+        ('stim_image_LS', 'stim_sound_LS'),
         ('stim_image_LS', 'stim_sound_LS'),
         
     ]
@@ -474,6 +469,6 @@ if __name__ == '__main__':
         save_dir=save_dir,
         switch=switch,
         pca_var=pca_var,
-        out_path=f'cca_decode_results_LS_pca_{to_save}.csv',
+        out_path=f'cca_decode_results_LS_pca_{to_save}_prelim.csv',
         n_jobs=-1,
     )

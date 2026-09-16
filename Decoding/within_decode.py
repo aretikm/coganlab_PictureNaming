@@ -21,8 +21,13 @@ import re
 import glob
 import numpy as np
 from decode_utils import sample_fold, load_roi_data, plot_on_average_AM
-
-
+from tqdm import tqdm
+from joblib import Parallel, delayed
+from sklearn.model_selection import StratifiedKFold
+from einops import rearrange
+from sklearn.preprocessing import StandardScaler
+from sklearn.svm import LinearSVC
+from sklearn.metrics import accuracy_score
 
 def svm_decoder(
     X, y, tmin, tmax,
@@ -444,12 +449,16 @@ if __name__ == "__main__":
     SAVE_ROOT = os.path.join(ROOT, 'derivatives', 'decoding', 'sliding_window_movies')
 
     to_run = [
-        ('SM_common_AI', 'stim_sound_LS'),
-        ('SM_common_AI', 'stim_image_LS'),
-        ('SM_sound_AI', 'stim_sound_LS'),
-        ('SM_sound_AI', 'stim_image_LS'),
-        ('SM_image_AI', 'stim_sound_LS'),
-        ('SM_image_AI', 'stim_image_LS')
+        # ('SM_common_AIT', 'stim_sound_LS'),
+        # ('SM_common_AIT', 'stim_image_LS'),
+        # ('SM_sound_AIT', 'stim_sound_LS'),
+        # ('SM_sound_AIT', 'stim_image_LS'),
+        # ('SM_image_AIT', 'stim_sound_LS'),
+        # ('SM_image_AIT', 'stim_image_LS')
+        ('sensory_sound_AIT', 'stim_sound_LS'),
+        ('sensory_sound_AIT', 'stim_image_LS'),
+        ('sensory_image_AIT', 'stim_sound_LS'),
+        ('sensory_image_AIT', 'stim_image_LS')
     ]
     # --- SVM sliding-window + Haufe weight pipeline ---
 
@@ -462,10 +471,4 @@ if __name__ == "__main__":
             epoch=epoch,
             tmin=-0.5,
             tmax=1,
-            rerun_decode=True,
-            window_size=10,
-            step_size=1,
-            n_splits=10,
-            chance=0.25,
-            condition_for_color="sound" if "sound" in epoch else "image",
         )
