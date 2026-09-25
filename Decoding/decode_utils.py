@@ -36,7 +36,7 @@ def load_roi_data(
     tmin,
     tmax,
     use_dir=None,
-    use_suff=None,
+    use_suff='v2_nowm',
     return_chans=False
 ):
     """Load and preprocess neural data from a specific brain region (ROI).
@@ -57,6 +57,13 @@ def load_roi_data(
         Start time of the temporal window in seconds
     tmax : float
         End time of the temporal window in seconds
+    use_dir : str, optional
+        Subdirectory of 'derivatives/stats' to use (default: 'group')
+    use_suff : str
+        Suffix for the significant indices file (default: v2_nowm)
+        v2_nowm : better exclusivity in electrode groups, no WM electrodes
+    return_chans : bool, optional
+        If True, also return the list of channel names used in decoding (default: False)
         
     Returns
     -------
@@ -64,12 +71,16 @@ def load_roi_data(
         Neural time series data cropped to [tmin tmax] window
     y : ndarray, shape (n_epochs,)
         Class labels for each epoch
+    chans : list of str, optional
         
     Raises
     ------
     ValueError
         If data is not epoched from -0.5 to 1s
     """
+    import json
+    from ieeg.arrays.label import LabeledArray
+
     if use_dir:
         group_type = use_dir
     else:
