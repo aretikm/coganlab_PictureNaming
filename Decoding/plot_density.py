@@ -9,6 +9,7 @@ import matplotlib.pyplot as plt
 import matplotlib.colors as mcolors
 import matplotlib.cm as cm
 import sys
+import os
 if platform == 'linux':
     directory ='/hpc/home/akm87/scripts/coganlab_PictureNaming'
     ROOT = '/hpc/home/akm87/workspace/BIDS-1.3_PictureNaming/BIDS'
@@ -140,7 +141,8 @@ def compute_density(electrode_coords_mm, electrode_values, surf_verts_mm,
 
 def plot_network_coverage_rgb(chans_list, colors, labels=None,
                                bandwidth=10.0, max_distance=24.0,
-                               base_gray=(0.99, 0.99, 0.99)):
+                               base_gray=(0.99, 0.99, 0.99),
+                               n_show=None):
     """
     chans_list : list of channel-name lists, one per network
     colors     : list of (r, g, b) tuples, one per network, same length as chans_list
@@ -151,6 +153,11 @@ def plot_network_coverage_rgb(chans_list, colors, labels=None,
     assert len(chans_list) == len(colors), "chans_list and colors must be the same length"
     if labels is None:
         labels = [f'Network {i+1}' for i in range(len(chans_list))]
+
+    if n_show is not None:
+        chans_list = chans_list[:n_show]
+        colors = colors[:n_show]
+        labels = labels[:n_show]
 
     subj_dir = get_sub_dir()
 
@@ -178,28 +185,6 @@ def plot_network_coverage_rgb(chans_list, colors, labels=None,
 
         rgb = np.array(base_gray) * (1 - strength) + blend * strength
         return np.clip(rgb, 0, 1)
-
-    def composite_rgb_categorical(dens_list, colors, base_gray=(0.99, 0.99, 0.99), min_thresh=0.05):
-        """
-        Winner-take-all coloring: each vertex gets the color of whichever
-        group has the highest normalized density there, above a minimum threshold.
-        No blending between groups.
-        """
-        dens_list = [np.nan_to_num(d, nan=0.0) for d in dens_list]
-        norms = np.array([d / d.max() if d.max() > 0 else d for d in dens_list])  # (n_groups, n_verts)
-
-        n_verts = norms.shape[1]
-        rgb = np.tile(np.array(base_gray), (n_verts, 1))
-
-        max_val = norms.max(axis=0)          # strongest group's value per vertex
-        winner = norms.argmax(axis=0)        # which group wins per vertex
-        active = max_val > min_thresh        # skip near-zero vertices, keep them gray
-
-        for k, color in enumerate(colors):
-            mask = active & (winner == k)
-            rgb[mask] = color
-
-        return rgb
 
     plotter = pv.Plotter(off_screen=True) 
 
@@ -249,6 +234,190 @@ def plot_network_coverage_rgb(chans_list, colors, labels=None,
     plotter.screenshot(os.path.join(save_to, f"{big_lab}_lh.png"))
 
     return plotter
+
+
+def plot_network_coverage_medial(
+    chans_list, colors, labels=None,
+    bandwidth=10.0, max_distance=24.0,
+    base_gray=(0.99, 0.99, 0.99),
+    n_show=None
+):
+    """
+    Plot density coverage on the medial surface of each hemisphere.
+    Uses the same Gaussian density and RGB blending as the lateral plot.
+    """
+
+    from ieeg.viz.mri import get_sub_dir
+
+    assert len(chans_list) == len(colors)
+
+    if labels is None:
+        labels = [f'Network {i+1}' for i in range(len(chans_list))]
+
+    if n_show is not None:
+        chans_list = chans_list[:n_show]
+        colors = colors[:n_show]
+        labels = labels[:n_show]
+
+    subj_dir = get_sub_dir()
+
+    def hemi_density(chans, verts):
+        coords = get_coor(chans, method='group')
+        pos = coords[['x', 'y', 'z']].dropna().values
+        vals = np.ones(len(pos))
+
+        return compute_density(
+            pos, vals, verts,
+            bandwidth=bandwidth,
+            max_distance=max_distance
+        )
+
+    def composite_rgb(dens_list, colors, sharpness=4.0):
+
+        dens_list = [
+            np.nan_to_num(d, nan=0.0)
+            for d in dens_list
+        ]
+
+        norms = [
+            d / d.max() if d.max() > 0 else d
+            for d in dens_list
+        ]
+
+        norms_sharp = [n ** sharpness for n in norms]
+
+        total = np.sum(norms_sharp, axis=0)
+
+        strength = np.clip(
+            np.sum(norms, axis=0), 0, 1
+        )[:, None]
+
+        n_verts = len(dens_list[0])
+        blend = np.zeros((n_verts, 3))
+
+        nz = total > 0
+
+        weighted_sum = np.zeros((n_verts, 3))
+
+        for norm_sharp, color in zip(norms_sharp, colors):
+            weighted_sum[nz] += np.outer(
+                norm_sharp[nz], color
+            )
+
+        blend[nz] = weighted_sum[nz] / total[nz, None]
+
+        rgb = (
+            np.array(base_gray) * (1 - strength)
+            + blend * strength
+        )
+
+        return np.clip(rgb, 0, 1)
+
+    # Save directory
+    big_lab = "-".join([
+        l.replace(" ", "_") for l in labels
+    ])
+
+    save_to = os.path.join(
+        ROOT,
+        'derivatives',
+        'grouped',
+        'density',
+        f'{int(bandwidth)}bw_{int(max_distance)}md',
+        big_lab
+    )
+    print("Saving medial plots to:", save_to)
+
+    os.makedirs(save_to, exist_ok=True)
+
+    plotters = {}
+
+    # Plot each hemisphere separately
+    for hemi in ('lh', 'rh'):
+
+        verts, faces_pv = load_fsaverage_mesh(
+            subj_dir, hemi, surf='pial'
+        )
+
+        dens_list = [
+            hemi_density(chans, verts)
+            for chans in chans_list
+        ]
+
+        rgb = composite_rgb(dens_list, colors)
+
+        mesh = pv.PolyData(verts, faces_pv)
+        mesh["colors"] = (rgb * 255).astype(np.uint8)
+
+        plotter = pv.Plotter(
+            off_screen=True,
+            window_size=(1600, 1000)
+        )
+
+        plotter.add_mesh(
+            mesh,
+            scalars="colors",
+            rgb=True,
+            smooth_shading=True,
+            ambient=0.5,
+            diffuse=0.6,
+            specular=0.0
+        )
+
+        plotter.background_color = 'white'
+
+        # Legend
+        def rgb_to_hex(rgb):
+            return '#{:02x}{:02x}{:02x}'.format(
+                *(int(round(c * 255)) for c in rgb)
+            )
+
+        legend_entries = [
+            [label, rgb_to_hex(color)]
+            for label, color in zip(labels, colors)
+        ]
+
+        plotter.add_legend(
+            labels=legend_entries,
+            bcolor='white',
+            face='rectangle',
+            size=(0.18, 0.12),
+            loc='lower right'
+        )
+
+        # Medial camera
+        center = np.array(mesh.center)
+
+        if hemi == 'lh':
+            direction = np.array([1, 0, 0])
+        else:
+            direction = np.array([-1, 0, 0])
+
+        camera_pos = center + 300 * direction
+
+        plotter.camera_position = [
+            camera_pos,
+            center,
+            (0, 0, 1)
+        ]
+
+        plotter.camera.parallel_projection = True
+        plotter.camera.parallel_scale = 95
+
+        plotter.render()
+
+        plotter.screenshot(
+            os.path.join(
+                save_to,
+                f"{big_lab}_{hemi}_medial.png"
+            )
+        )
+        filename = os.path.join(save_to, f"{big_lab}_{hemi}_medial.png")
+        print(f"Saved {hemi}: {os.path.isfile(filename)}")
+
+        plotters[hemi] = plotter
+
+    return plotters
 
 
 ##### CHANNEL IMPORTANCE STUFF ##### 
@@ -449,11 +618,38 @@ def plot_heatmaps(channel_importance, masked_importance, null_importance, time):
 
 if __name__ == "__main__":
     import os
-    # ROOT = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
+    from group import get_color
+    ROOT = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
 
-    # _, _, chans_A = load_roi_data(ROOT, 'SM_sound_AV', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
-    # _, _, chans_B = load_roi_data(ROOT, 'SM_common_AV', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
-    # _, _, chans_C = load_roi_data(ROOT, 'SM_visual_AV', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
+    _, _, chans_A = load_roi_data(ROOT, 'sensory_sound_AIT', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
+    _, _, chans_B = load_roi_data(ROOT, 'sensory_image_AIT', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
+    _, _, chans_C = load_roi_data(ROOT, 'motor_common_AIT', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
+    _, _, chans_D = load_roi_data(ROOT, 'SM_common_AIT', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
 
-    # plotter = plot_network_coverage_rgb([chans_A, chans_B], [(0,0,1), (1, 0.75,0)], labels=['Auditory Sensory-Motor', 'Common Sensory-Motor'],
-    #                                     bandwidth=4.0, max_distance=12.0)
+    plot_list = [chans_A, chans_B, chans_C, chans_D]
+    labs = ['Auditory Perception', 'Visual Perception', 'Production', 'P+P']
+    color_list = [get_color('sound'), get_color('image'), get_color('text'), get_color('sensorimotor')]
+    
+    plotter = plot_network_coverage_rgb(plot_list, color_list, labels=labs,
+                                        bandwidth=8.0, max_distance=12.0)
+
+    # for n in range(1, 5):
+    #     plot_network_coverage_rgb(
+    #         plot_list,
+    #         color_list,
+    #         labels=labs,
+    #         bandwidth=8.0,
+    #         max_distance=20.0,
+    #         n_show=n
+    #     )
+    # for n in range(1, 5):
+    #     plot_network_coverage_medial(
+    #         plot_list,
+    #         color_list,
+    #         labels=labs,
+    #         bandwidth=8.0,
+    #         max_distance=20.0,
+    #         n_show=n
+    #     )
+
+    print('pause')
