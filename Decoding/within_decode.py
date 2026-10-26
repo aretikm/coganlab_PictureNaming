@@ -449,16 +449,16 @@ if __name__ == "__main__":
     SAVE_ROOT = os.path.join(ROOT, 'derivatives', 'decoding', 'sliding_window_movies')
 
     to_run = [
-        # ('SM_common_AIT', 'stim_sound_LS'),
-        # ('SM_common_AIT', 'stim_image_LS'),
+        ('SM_common_AIT', 'stim_sound_LS'),
+        ('SM_common_AIT', 'stim_image_LS'),
         # ('SM_sound_AIT', 'stim_sound_LS'),
         # ('SM_sound_AIT', 'stim_image_LS'),
         # ('SM_image_AIT', 'stim_sound_LS'),
         # ('SM_image_AIT', 'stim_image_LS')
-        ('sensory_sound_AIT', 'stim_sound_LS'),
-        ('sensory_sound_AIT', 'stim_image_LS'),
-        ('sensory_image_AIT', 'stim_sound_LS'),
-        ('sensory_image_AIT', 'stim_image_LS')
+        # ('sensory_sound_AIT', 'stim_sound_LS'),
+        # ('sensory_sound_AIT', 'stim_image_LS'),
+        # ('sensory_image_AIT', 'stim_sound_LS'),
+        # ('sensory_image_AIT', 'stim_image_LS')
     ]
     # --- SVM sliding-window + Haufe weight pipeline ---
 

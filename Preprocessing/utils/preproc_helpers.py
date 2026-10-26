@@ -416,6 +416,293 @@ def run_multitaper_spec(root, sub, good, ep, plot, njobs: int = -1):
         epoch, t, names = zip(*epochs) #unzips into epoch, t, and name
         check = plot_chans(root, sub, conds=names, spec_type='multitaper')
 
+def run_multitaper_spec(
+    root,
+    sub,
+    good,
+    ep,
+    plot,
+    njobs=-1,
+    baseline_epoch="StartCue",
+    baseline_t=(-1, 1),
+    baseline_window=(-0.5, 0),
+    f_low=10,
+    f_high=200,
+    window=0.25,
+    step=0.05,
+    time_bandwidth=5,
+):
+    """
+    Creates baseline-normalized multitaper spectrogram TFR files
+    and optionally plots them.
+
+    Parameters
+    ----------
+    root : str or layout
+        Project root.
+
+    sub : str
+        Subject ID.
+
+    good : mne.Raw
+        Preprocessed iEEG data.
+
+    ep
+        Epoch definitions passed to zip_epochs().
+
+    plot : bool
+        If True, plot saved spectrograms.
+
+    njobs : int
+        Number of parallel jobs.
+
+    baseline_epoch : str
+        Event used to define the baseline.
+
+    baseline_t : tuple
+        Epoch extracted around the baseline event.
+
+    baseline_window : tuple
+        Portion of baseline_t used to calculate baseline PSD.
+
+    f_low, f_high : float
+        Frequency range in Hz.
+
+    window : float
+        Multitaper window duration in seconds.
+
+    step : float
+        Desired time step in seconds.
+
+    time_bandwidth : float
+        Multitaper time-bandwidth product.
+    """
+
+    import os
+    import logging
+    import numpy as np
+    import mne
+
+    from ieeg.navigate import trial_ieeg, outliers_to_nan
+    from ieeg.timefreq.utils import crop_pad
+
+    # --------------------------------------------------
+    # Setup
+    # --------------------------------------------------
+
+    if type(root) is not str:
+        root = root.root
+
+    logging.info(f"{sub}: Running Multitaper")
+
+    save_dir = os.path.join(
+        root,
+        "derivatives",
+        "spec",
+        "multitaper",
+        sub
+    )
+
+    os.makedirs(save_dir, exist_ok=True)
+
+    # Frequency grid
+    freqs = np.arange(
+        f_low,
+        f_high + 1,
+        2
+    )
+
+    # Constant-duration window at every frequency
+    n_cycles = freqs * window
+
+    # Convert desired step size to decimation factor
+    decim = round(
+        good.info["sfreq"] * step
+    )
+
+    logging.info(
+        f"{sub}: sfreq={good.info['sfreq']} Hz, "
+        f"window={window * 1000:.0f} ms, "
+        f"decim={decim}, "
+        f"actual step="
+        f"{decim / good.info['sfreq'] * 1000:.2f} ms"
+    )
+
+    # ==================================================
+    # BASELINE
+    # ==================================================
+
+    base_trials = trial_ieeg(
+        good,
+        baseline_epoch,
+        baseline_t,
+        preload=True
+    )
+
+    outliers_to_nan(
+        base_trials,
+        outliers=10
+    )
+
+    base_spec = base_trials.compute_tfr(
+        method="multitaper",
+        freqs=freqs,
+        n_cycles=n_cycles,
+        time_bandwidth=time_bandwidth,
+        average=False,
+        return_itc=False,
+        decim=decim,
+        n_jobs=njobs,
+    )
+
+    # Keep only desired baseline period
+    base_spec.crop(
+        tmin=baseline_window[0],
+        tmax=baseline_window[1]
+    )
+
+    # base_spec.data:
+    # trials × channels × frequencies × time
+    #
+    # Average across trials AND baseline time:
+    # channels × frequencies
+    baseline_psd = np.nanmean(
+        base_spec.data,
+        axis=(0, 3)
+    )
+
+    # trials × channels × frequencies × time
+    # broadcasting shape
+    baseline_psd = baseline_psd[
+        np.newaxis, :, :, np.newaxis
+    ]
+
+    del base_trials
+    del base_spec
+
+    # ==================================================
+    # EPOCHS
+    # ==================================================
+
+    epochs = zip_epochs(ep)
+
+    for epoch, t, name in epochs:
+
+        logging.info(
+            f"{sub}: Multitaper - {name}"
+        )
+
+        # Padding for edge effects
+        times = (
+            t[0] - 0.5,
+            t[1] + 0.5
+        )
+
+        trials = trial_ieeg(
+            good,
+            epoch,
+            times,
+            preload=True
+        )
+
+        outliers_to_nan(
+            trials,
+            outliers=10
+        )
+
+        spectra = trials.compute_tfr(
+            method="multitaper",
+            freqs=freqs,
+            n_cycles=n_cycles,
+            time_bandwidth=time_bandwidth,
+            average=False,
+            return_itc=False,
+            decim=decim,
+            n_jobs=njobs,
+        )
+
+        del trials
+
+        # Remove padding
+        crop_pad(
+            spectra,
+            "0.5s"
+        )
+
+        # ----------------------------------------------
+        # Baseline normalization
+        # ----------------------------------------------
+
+        # Divide each trial by average baseline PSD
+        ratio = (
+            spectra.data
+            / baseline_psd
+        )
+
+        # Average normalized power across trials
+        mean_ratio = np.nanmean(
+            ratio,
+            axis=0
+        )
+
+        # Power ratio -> dB
+        db = (
+            10
+            * np.log10(mean_ratio)
+        )
+
+        # ----------------------------------------------
+        # Create averaged TFR
+        # ----------------------------------------------
+
+        spectra_avg = spectra.average(
+            lambda x: np.nanmean(
+                x,
+                axis=0
+            ),
+            copy=True
+        )
+
+        spectra_avg._data = db
+
+        # ----------------------------------------------
+        # Metadata
+        # ----------------------------------------------
+
+        fnames = [
+            os.path.relpath(f, root)
+            for f in good.filenames
+        ]
+
+        spectra_avg.info["description"] = (
+            "files: " + ",".join(fnames)
+        )
+
+        spectra_avg.info["bads"] = (
+            good.info["bads"]
+        )
+
+        # ----------------------------------------------
+        # Save
+        # ----------------------------------------------
+
+        filename = os.path.join(
+            save_dir,
+            f"{name}-tfr.h5"
+        )
+
+        mne.time_frequency.write_tfrs(
+            filename,
+            spectra_avg,
+            overwrite=True
+        )
+
+        del spectra
+        del spectra_avg
+        del ratio
+        del mean_ratio
+        del db
+
 
 def run_gamma_perm(root, sub, good, ep, base_epoch: str = 'start', base_time: tuple = (-0.5, 0), plot: bool = False, njobs: int = -1):
     from ieeg.calc import stats, scaling

@@ -350,8 +350,8 @@ def main(
     ]
 
     epoch_pairs = [
-        ('stim_image_LS', 'stim_sound_LS'),
-        ('stim_image_LS', 'stim_sound_LS'),
+        ('stim_image_JL', 'stim_sound_JL'),
+        ('stim_sound_JL', 'stim_image_JL'),
         
     ]
 
@@ -469,6 +469,6 @@ if __name__ == '__main__':
         save_dir=save_dir,
         switch=switch,
         pca_var=pca_var,
-        out_path=f'cca_decode_results_LS_pca_{to_save}_prelim.csv',
+        out_path=f'cca_decode_results_JL_pca_{to_save}_prelim.csv',
         n_jobs=-1,
     )

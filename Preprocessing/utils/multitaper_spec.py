@@ -1,109 +1,305 @@
-## Description: Produce spectrograms for each subject
-
 import os
-import sys
-os.environ["QT_QPA_PLATFORM_PLUGIN_PATH"] = os.path.join(os.path.dirname(sys.executable), "Library", "plugins", "platforms")
-
-import mne.time_frequency
-from bids import BIDSLayout 
-
-from ieeg.io import get_data, raw_from_layout
-from ieeg.navigate import trial_ieeg, channel_outlier_marker, crop_empty_data,\
-    outliers_to_nan
-from ieeg.calc.scaling import rescale
-import os
-from ieeg.timefreq.utils import wavelet_scaleogram, crop_pad
+HOME = os.path.expanduser("~")
 import numpy as np
 
-print("Finished loading packages")
-print("_______Setting paths________")
-# paths
-HOME = os.path.expanduser("~")
-LAB_root = os.path.join(HOME, "Box", "CoganLab")
-PN_path = os.path.join(LAB_root, "BIDS-1.3_PictureNaming", "BIDS")
-print(PN_path)
+from ieeg.io import raw_from_layout
+import sys
+# directory =f'{HOME}/Documents/github/coganlab_PictureNaming/Preprocessing/utils/'
+directory =f'{HOME}/scripts/coganlab_PictureNaming/Preprocessing/utils/'
+sys.path.append(directory)
+directory =f'{HOME}/scripts/coganlab_PictureNaming/Preprocessing/'
+sys.path.append(directory)
+from ieeg.io import get_data, raw_from_layout, save_derivative
+import mne
+from ieeg.mt_filter import line_filter
+from ieeg.navigate import crop_empty_data, outliers_to_nan, trial_ieeg, channel_outlier_marker
+import preproc_helpers as ph
+import config as config
 
-# layout is a lightweight container for all files in a BIDS directory
-layout = BIDSLayout(PN_path, derivatives=True)
+def get_multitaper_specs(
+    good,
+    epochs,
+    baseline_epoch="StartCue",
+    baseline_t=(-1, 1),
+    baseline_window=(-0.5, 0),
+    f_low=10,
+    f_high=200,
+    njobs=-1,
+    window=0.25
+):
+    import numpy as np
+    from ieeg.navigate import trial_ieeg, outliers_to_nan
+    from ieeg.timefreq.utils import crop_pad
 
-subjects = layout.get(return_type="id", target="subject")
-print(subjects)
-not_done = []
+    # --------------------------------------------------
+    # Parameters matching paper
+    # --------------------------------------------------
 
-print("paths and layout set")
+    freqs = np.arange(f_low, f_high + 1, 2)
 
-########## Focusing on D76 ###############
-subjects = ['D0077']
+    # 500-ms window at every frequency
+    n_cycles = freqs * window
 
-for sub in subjects:
-    if '75' in sub:
-        continue
-    
-    try:
-         # load data
-        filt = raw_from_layout(layout.derivatives["derivatives/clean"], subject = sub, desc = 'clean', extension = '.edf', preload=False)
+    # ~50-ms step
+    decim = round(good.info["sfreq"] * 0.05)
 
-        ## Crop raw data to minimize processing time
-        good = crop_empty_data(filt, ).copy()
+    print(
+        f"sfreq = {good.info['sfreq']} Hz | "
+        f"decim = {decim} | "
+        f"actual step = {decim / good.info['sfreq'] * 1000:.2f} ms"
+    )
 
-        if "Trigger" in filt.ch_names:
-                filt.drop_channels(["Trigger"])
+    # --------------------------------------------------
+    # BASELINE
+    # --------------------------------------------------
 
-        # mark channel outliers as bad, only need to do once
-        # good.info['bads'] = channel_outlier_marker(good, 3, 2)
-        print("Dropping bad channels: {}".format(filt.info['bads']))
-        # Drop the bad channels, load data, do common average referencing
-        good.drop_channels(filt.info['bads'])
-        good.load_data()
+    base_trials = trial_ieeg(
+        good,
+        baseline_epoch,
+        baseline_t,
+        preload=True
+    )
 
-        ch_type = filt.get_channel_types(only_data_chs=True)[0]
-        good.set_eeg_reference(ref_channels="average", ch_type=ch_type)
+    outliers_to_nan(base_trials, outliers=10)
 
-        save_dir = os.path.join(layout.root, 'derivatives', 'spec', 'multitaper', sub)
-        if not os.path.exists(save_dir):
-            os.makedirs(save_dir)
+    base_spec = base_trials.compute_tfr(
+        method="multitaper",
+        freqs=freqs,
+        n_cycles=n_cycles,
+        time_bandwidth=5,
+        average=False,
+        return_itc=False,
+        decim=decim,
+        n_jobs=njobs,
+    )
 
-        print("_____________Running multitaper spectrograms_____________")
-        for epoch, t, name in zip(
-                    ("StartCue", "Stimulus/image", "Stimulus/text", "Stimulus/sound", "GoCue/ListenSpeak", "Response"),
-                    ((-0.5, 0.5), (-0.5, 2), (-0.5, 2), (-0.5, 2), (-1, 2), (-1, 1)),
-                    ("start", "stim_vis", "stim_text", "stim_aud", "go", "resp", )):
-                t1 = t[0] - 0.5
-                t2 = t[1] + 0.5
-                trials = trial_ieeg(good, epoch, (t1, t2), preload=True)
-                outliers_to_nan(trials, outliers=10)
-                freq = np.linspace(0.5, 200, num=80) # change to 200
-                kwargs = dict(average=False, n_jobs=-2, freqs=freq, return_itc=False,
-                            n_cycles=freq/2, time_bandwidth=4,
-                            # n_fft=int(trials.info['sfreq'] * 2.75),
-                            decim=20, )
-                            # adaptive=True)
+    # Select only -0.5 to 0 s
+    base_spec.crop(
+        tmin=baseline_window[0],
+        tmax=baseline_window[1]
+    )
 
-                spectra = trials.compute_tfr(method="multitaper",  **kwargs)
-                del trials
-                crop_pad(spectra, "0.5s")
-                if name == "start":
-                    base = spectra.average(lambda x: np.nanmean(x, axis=0), copy=True)
-                    base = base.crop(-0.5, 0) # try a baseline before timepoint 0? check notes
+    # Average across BOTH trials and baseline time
+    #
+    # base_spec.data:
+    # trials × channels × frequencies × time
+    #
+    # baseline_psd:
+    # channels × frequencies
+    baseline_psd = np.nanmean(
+        base_spec.data,
+        axis=(0, 3)
+    )
 
-                spectra = spectra.average(lambda x: np.nanmean(x, axis=0), copy=True)
-                rescale(spectra._data, base._data, mode='ratio', axis=-1)
+    # Add dimensions so it broadcasts across
+    # trials and time
+    baseline_psd = baseline_psd[
+        np.newaxis, :, :, np.newaxis
+    ]
 
-                # new
-                #spectra = rescale(spectra_1, base, copy=True, mode='ratio').average(
-                    # lambda x: np.nanmean(x, axis=0), copy=True)
+    # --------------------------------------------------
+    # EPOCHS
+    # --------------------------------------------------
 
-                fnames = [os.path.relpath(f, layout.root) for f in good.filenames]
-                spectra.info['subject_info']['files'] = tuple(fnames)
-                spectra.info['bads'] = good.info['bads']
-                filename = os.path.join(save_dir, f'{name}-tfr.h5')
-                mne.time_frequency.write_tfrs(filename, spectra, overwrite=True)
-    except:
-         print("Skipping patient {}".format(sub))
-         not_done.append(sub)
+    specs = {}
+
+    for label, (epoch, t) in epochs.items():
+
+        # 500-ms padding for edge effects
+        times = (
+            t[0] - 0.5,
+            t[1] + 0.5
+        )
+
+        trials = trial_ieeg(
+            good,
+            epoch,
+            times,
+            preload=True
+        )
+
+        outliers_to_nan(trials, outliers=10)
+
+        spec = trials.compute_tfr(
+            method="multitaper",
+            freqs=freqs,
+            n_cycles=n_cycles,
+            time_bandwidth=5,
+            average=False,
+            return_itc=False,
+            decim=decim,
+            n_jobs=njobs,
+        )
+
+        # Remove padding
+        crop_pad(spec, "0.5s")
+
+        # --------------------------------------------------
+        # Baseline normalize EACH trial
+        # --------------------------------------------------
+
+        ratio = spec.data / baseline_psd
+
+        # --------------------------------------------------
+        # Average normalized power across trials
+        # --------------------------------------------------
+
+        mean_ratio = np.nanmean(
+            ratio,
+            axis=0
+        )
+
+        # --------------------------------------------------
+        # Power ratio -> dB
+        # --------------------------------------------------
+
+        db = 10 * np.log10(mean_ratio)
+
+        # Convert the trial-wise TFR object into an
+        # averaged TFR object, then replace its data
+        spec_avg = spec.average(
+            lambda x: np.nanmean(x, axis=0),
+            copy=True
+        )
+
+        spec_avg._data = db
+
+        specs[label] = spec_avg
+
+    return specs
 
 
-print("_____________________SUBJECTS NOT COMPLETED________________")
-print(not_done)
-          
-    
+
+sub = sys.argv[1]
+
+# ---------------------------------------
+# Load layout
+# ---------------------------------------
+
+print(f"Running subject: {sub}")
+layout = get_data(
+    "PictureNaming",
+    root=config.LAB_root
+)
+
+print(layout)
+
+# ---------------------------------------
+# Load clean data
+# ---------------------------------------
+
+raw = raw_from_layout(
+    layout.derivatives["derivatives/clean"],
+    subject=sub,
+    extension=".edf",
+    preload=False
+)
+
+if "Trigger" in raw.ch_names:
+    raw.drop_channels(["Trigger"])
+
+
+# ---------------------------------------
+# Crop empty data / identify bad channels
+# ---------------------------------------
+
+good = crop_empty_data(raw)
+
+raw.info["bads"] = channel_outlier_marker(
+    good,
+    3,
+    2
+)
+
+print(
+    "Dropping bad channels: {}".format(
+        raw.info["bads"]
+    )
+)
+
+good.drop_channels(
+    raw.info["bads"]
+)
+
+
+
+# ---------------------------------------
+# Load + CAR
+# ---------------------------------------
+
+good.load_data(
+    verbose="INFO"
+)
+
+ch_type = raw.get_channel_types(
+    only_data_chs=True
+)[0]
+
+good.set_eeg_reference(
+    ref_channels="average",
+    ch_type=ch_type
+)
+
+
+# ---------------------------------------
+# Epochs
+# ---------------------------------------
+epochs = {
+    "Stim_sound": ("Stimulus/sound/ListenSpeak", (-1, 1)),
+    "Stim_image": ("Stimulus/image/ListenSpeak", (-1, 1)),
+    "Response": ("Response/sound/ListenSpeak", (-1, 1)),
+    "GoCue": ("GoCue/sound/ListenSpeak", (-1, 1))
+}
+
+
+# ---------------------------------------
+# Multitaper
+# ---------------------------------------
+
+# Number of CPUs allocated by SLURM
+njobs = int(
+    os.environ.get(
+        "SLURM_CPUS_PER_TASK",
+        1
+    )
+)
+
+specs_mt = get_multitaper_specs(
+    good,
+    epochs,
+    njobs=njobs
+)
+
+# ---------------------------------------
+# Save
+# ---------------------------------------
+
+save_dir = os.path.join(
+    layout.root,
+    "derivatives",
+    "spec",
+    "multitaper",
+    sub
+)
+
+os.makedirs(
+    save_dir,
+    exist_ok=True
+)
+
+for label, spec in specs_mt.items():
+
+    filename = os.path.join(
+        save_dir,
+        f"{label}-tfr.h5"
+    )
+
+    print(f"Saving {filename}")
+
+    spec.save(
+        filename,
+        overwrite=True
+    )
+
+
+print(f"Finished {sub}")
