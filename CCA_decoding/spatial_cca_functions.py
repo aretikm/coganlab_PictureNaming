@@ -35,7 +35,8 @@ def aligned_decode(X_tar, y_tar, y_align_tar=None, aligner=None,
                    X_src=None, y_src=None, y_align_src=None,
                    full_tw=None, align_tw=None, decode_tw=None,
                    n_folds=10, n_iter=10, model=None, tar_in_train=True,
-                   n_comp_align=0.9, n_comp_decode=0.8, n_jobs=-1):
+                   n_comp_align=0.9, n_comp_decode=0.8, n_jobs=-1,
+                   control="real", random_seed=42):
     if full_tw is None:
         full_tw = [-1, 1]
     if align_tw is None:
@@ -60,6 +61,13 @@ def aligned_decode(X_tar, y_tar, y_align_tar=None, aligner=None,
     if X_src is not None and y_align_src is None:
         y_align_src = y_src
 
+    base_model = model
+    if control not in ("real", "shuffled_labels", "random_source"):
+        raise ValueError(f"Unknown control: {control}")
+    if control != "real" and (X_src is None or y_src is None):
+        raise ValueError("Controls require source data and labels")
+    rng = np.random.default_rng(random_seed)
+
     if X_src is not None and y_src is not None:
         pool = True
         if aligner is None:
@@ -78,10 +86,30 @@ def aligned_decode(X_tar, y_tar, y_align_tar=None, aligner=None,
     scores = np.zeros(n_iter)
 
     for i in tqdm(range(n_iter), desc='Decoding iterations'):
+        # For controls, regenerate source data or labels ONCE per CV iteration.
+        # Every fold in that iteration sees the same control source dataset.
+        if pool and control != "real":
+            iter_X_src = ([rng.standard_normal(size=x.shape) for x in X_src]
+                          if control == "random_source" else X_src)
+            iter_y_src = ([rng.permutation(y) for y in y_src]
+                          if control == "shuffled_labels" else y_src)
+            source_data = list(zip(iter_X_src, iter_y_src, y_align_src))
+            if aligner is None:
+                iter_model = crossPtDecoder_sepDimRed(
+                    source_data, base_model,
+                    tar_in_train=tar_in_train, n_comp=n_comp_align)
+            else:
+                iter_model = crossPtDecoder_twSepAlign(
+                    source_data, base_model, aligner,
+                    full_tw, align_tw, decode_tw,
+                    tar_in_train=tar_in_train, n_comp=n_comp_align)
+        else:
+            iter_model = model
+
         if pool:
             results = Parallel(n_jobs=n_jobs)(
                 delayed(run_fold)(train_idx, test_idx, X_tar, y_tar,
-                                  y_align_tar, clone(model), aligner)
+                                  y_align_tar, clone(iter_model), aligner)
                 for train_idx, test_idx in cv.split(X_tar, y_tar))
             y_pred_iter = np.empty(len(y_tar), dtype=y_tar.dtype)
             for test_idx, y_pred in results:

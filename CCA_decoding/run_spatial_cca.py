@@ -78,13 +78,11 @@ def run_task(task_id, args):
     roi_idx = ROIS.index(roi)
     direction_idx = DIRECTIONS.index(direction)
     seed = RANDOM_SEED + roi_idx * 100 + direction_idx
-    rng = np.random.default_rng(seed)
-    shuffled_labels = rng.permutation(y_src)
-    random_source = rng.standard_normal(size=X_src_real.shape)
-
-    X_src = random_source if condition == "random_source" else X_src_real
-    y_src_decode = shuffled_labels if condition == "shuffled_labels" else y_src.copy()
-    y_align_src = y_src.copy()  # True labels for CCA in all conditions.
+    # The decoder regenerates shuffled labels or Gaussian source activity
+    # independently for each CV iteration. True labels remain for CCA alignment.
+    X_src = X_src_real
+    y_src_decode = y_src.copy()
+    y_align_src = y_src.copy()
 
     model = make_pipeline(
         NaNImputer3D(),
@@ -98,6 +96,7 @@ def run_task(task_id, args):
         n_folds=N_FOLDS, n_iter=N_ITER, model=model,
         tar_in_train=TAR_IN_TRAIN, n_comp_align=N_COMP_ALIGN,
         n_comp_decode=N_COMP_DECODE, n_jobs=args.n_jobs,
+        control=condition, random_seed=seed,
     )
 
     out = (Path(args.output_dir).expanduser() if args.output_dir
@@ -105,9 +104,9 @@ def run_task(task_id, args):
     out = out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     time_str = f"{DECODE_TW[0]:g}-{DECODE_TW[1]:g}s"
-    train_type = "source_target" if TAR_IN_TRAIN else "source_only"
-    stem = (f"{roi}_{direction}_spatial_{kernel}_{time_str}_{condition}_"
-            f"{train_type}_align{N_COMP_ALIGN:g}_decode{N_COMP_DECODE:g}")
+    direction_short = {"visual_to_auditory": "V2A", "auditory_to_visual": "A2V"}[direction]
+    condition_short = {"real": "real", "shuffled_labels": "shuff", "random_source": "rand"}[condition]
+    stem = f"{roi}_{direction_short}_{kernel}_{time_str}_{condition_short}"
     metadata = dict(task_id=task_id, roi=roi, source=source_name,
                     target=target_name, direction=direction, kernel=kernel,
                     condition=condition, n_source_trials=len(y_src),
@@ -115,7 +114,8 @@ def run_task(task_id, args):
                     tar_in_train=TAR_IN_TRAIN, n_comp_align=N_COMP_ALIGN,
                     n_comp_decode=N_COMP_DECODE, full_tw=str(FULL_TW),
                     align_tw=str(ALIGN_TW), decode_tw=str(DECODE_TW),
-                    use_suff=USE_SUFF, random_seed=seed)
+                    use_suff=USE_SUFF, random_seed=seed,
+                    fresh_control_each_iteration=(condition != "real"))
     score_df = pd.DataFrame([
         {**metadata, "iteration": i, "balanced_accuracy": float(score)}
         for i, score in enumerate(scores, 1)
