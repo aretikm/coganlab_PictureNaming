@@ -420,6 +420,111 @@ def plot_network_coverage_medial(
     return plotters
 
 
+def plot_network_coverage_individual(
+    chans_list, colors, labels=None,
+    bandwidth=10.0, max_distance=24.0,
+    base_gray=(0.99, 0.99, 0.99)
+):
+    from ieeg.viz.mri import get_sub_dir
+
+    assert len(chans_list) == len(colors)
+
+    if labels is None:
+        labels = [f'Network {i+1}' for i in range(len(chans_list))]
+
+    subj_dir = get_sub_dir()
+
+    def hemi_density(chans, verts):
+        coords = get_coor(chans, method='group')
+        pos = coords[['x', 'y', 'z']].dropna().values
+        vals = np.ones(len(pos))
+
+        return compute_density(
+            pos, vals, verts,
+            bandwidth=bandwidth,
+            max_distance=max_distance
+        )
+
+    def density_to_rgb(density, color):
+        density = np.nan_to_num(density, nan=0.0)
+
+        norm = density / density.max() if density.max() > 0 else density
+
+        strength = np.clip(norm, 0, 1)[:, None]
+
+        rgb = (
+            np.array(base_gray) * (1 - strength)
+            + np.array(color) * strength
+        )
+
+        return np.clip(rgb, 0, 1)
+
+    save_to = os.path.join(
+        ROOT, 'derivatives', 'grouped', 'density',
+        f'{int(bandwidth)}bw_{int(max_distance)}md',
+        'individual'
+    )
+    os.makedirs(save_to, exist_ok=True)
+    # print(save_to)
+
+    plotters = {}
+
+    for i, (chans, color, label) in enumerate(zip(chans_list, colors, labels)):
+
+        print(f'Plotting {label}')
+
+        plotter = pv.Plotter(off_screen=True)
+
+        for hemi in ('lh', 'rh'):
+
+            verts, faces_pv = load_fsaverage_mesh(
+                subj_dir, hemi, surf='pial'
+            )
+
+            density = hemi_density(chans, verts)
+            rgb = density_to_rgb(density, color)
+
+            mesh = pv.PolyData(verts, faces_pv)
+            mesh['colors'] = (rgb * 255).astype(np.uint8)
+
+            plotter.add_mesh(
+                mesh,
+                scalars='colors',
+                rgb=True,
+                smooth_shading=True,
+                ambient=0.5,
+                diffuse=0.6,
+                specular=0.0
+            )
+
+        plotter.background_color = 'white'
+
+        label_clean = label.replace(' ', '_')
+
+        plotter.camera_position = 'yz'
+        plotter.render()
+
+        plotter.screenshot(
+            os.path.join(save_to, f'{label_clean}_rh.png')
+        )
+
+        plotter.camera.position = (
+            -plotter.camera.position[0],
+            plotter.camera.position[1],
+            plotter.camera.position[2]
+        )
+
+        plotter.render()
+
+        plotter.screenshot(
+            os.path.join(save_to, f'{label_clean}_lh.png')
+        )
+
+        plotters[label] = plotter
+
+    return plotters
+
+
 ##### CHANNEL IMPORTANCE STUFF ##### 
 def get_channel_importance(output, time_agg='mean', baseline_window=None, use_null=False):
     """
@@ -630,8 +735,8 @@ if __name__ == "__main__":
     labs = ['Auditory Perception', 'Visual Perception', 'Production', 'P+P']
     color_list = [get_color('sound'), get_color('image'), get_color('text'), get_color('sensorimotor')]
     
-    plotter = plot_network_coverage_rgb(plot_list, color_list, labels=labs,
-                                        bandwidth=8.0, max_distance=12.0)
+    # plotter = plot_network_coverage_rgb(plot_list, color_list, labels=labs,
+    #                                     bandwidth=8.0, max_distance=12.0)
 
     # for n in range(1, 5):
     #     plot_network_coverage_rgb(
@@ -651,5 +756,13 @@ if __name__ == "__main__":
     #         max_distance=20.0,
     #         n_show=n
     #     )
+
+    plotters = plot_network_coverage_individual(
+        plot_list,
+        color_list,
+        labels=labs,
+        bandwidth=8.0,
+        max_distance=20.0
+    )
 
     print('pause')
