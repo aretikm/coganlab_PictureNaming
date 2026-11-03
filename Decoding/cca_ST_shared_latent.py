@@ -350,12 +350,12 @@ def main(
     ]
 
     epoch_pairs = [
-        ('stim_image_JL', 'stim_sound_JL'),
-        ('stim_sound_JL', 'stim_image_JL'),
+        ('stim_image_LS', 'stim_sound_LS'),
+        ('stim_sound_LS', 'stim_image_LS'),
         
     ]
 
-    n_repeats = 200
+    n_repeats = 1000
 
     # -----------------------------------------------------------------
     # 1. Load data once per (roi, epoch) pair, not once per repeat/condition.
@@ -408,7 +408,7 @@ def main(
                 for condition, kwargs in [
                     ('real',  {}),
                     ('shuff', {'shuff': True}),
-                    ('rand',  {'use_rand': True}),
+                    # ('rand',  {'use_rand': True}),
                 ]:
                     jobs.append(dict(
                         root=root, X1=X1, y1=y1, X2=X2, y2=y2,
@@ -469,6 +469,6 @@ if __name__ == '__main__':
         save_dir=save_dir,
         switch=switch,
         pca_var=pca_var,
-        out_path=f'cca_decode_results_JL_pca_{to_save}_prelim.csv',
+        out_path=f'cca_decode_results_LS_pca_{to_save}_prelim_1000IT.csv',
         n_jobs=-1,
     )
