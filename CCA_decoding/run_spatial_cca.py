@@ -22,7 +22,9 @@ from utils.decoders import DimRedReshape, NaNImputer3D
 from utils.align_cca import AlignCCA
 from spatial_cca_functions import aligned_decode
 
-ROIS = ["SM_common_AIT", "sensory_sound_AIT", "sensory_visual_AIT", "SM_sound_AIT", "SM_visual_AIT"]
+# ROIS = ["SM_common_AIT", "sensory_sound_AIT", "sensory_image_AIT", "SM_sound_AIT", "SM_image_AIT"]
+ROIS = ["sensory_image_AIT",  "SM_image_AIT"]
+
 DIRECTIONS = ["visual_to_auditory", "auditory_to_visual"]
 KERNELS = ["linear", "rbf"]
 CONDITIONS = ["real", "shuffled_labels", "random_source"]
