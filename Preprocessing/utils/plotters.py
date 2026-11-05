@@ -10,7 +10,7 @@ except ModuleNotFoundError:
     directory ='C:\\Users\\akm87.DHE\\Documents\\github\\coganlab_PictureNaming\\Preprocessing\\utils\\'
     sys.path.append(directory)
     import config as config
-    from utils.group import *
+    from group import *
 
 
 # PLOT GAMMA MASKS

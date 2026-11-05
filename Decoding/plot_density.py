@@ -735,8 +735,8 @@ if __name__ == "__main__":
     labs = ['Auditory Perception', 'Visual Perception', 'Production', 'P+P']
     color_list = [get_color('sound'), get_color('image'), get_color('text'), get_color('sensorimotor')]
     
-    # plotter = plot_network_coverage_rgb(plot_list, color_list, labels=labs,
-    #                                     bandwidth=8.0, max_distance=12.0)
+    plotter = plot_network_coverage_rgb(plot_list, color_list, labels=labs,
+                                        bandwidth=8.0, max_distance=12.0)
 
     # for n in range(1, 5):
     #     plot_network_coverage_rgb(
@@ -757,12 +757,12 @@ if __name__ == "__main__":
     #         n_show=n
     #     )
 
-    plotters = plot_network_coverage_individual(
-        plot_list,
-        color_list,
-        labels=labs,
-        bandwidth=8.0,
-        max_distance=20.0
-    )
+    # plotters = plot_network_coverage_individual(
+    #     plot_list,
+    #     color_list,
+    #     labels=labs,
+    #     bandwidth=8.0,
+    #     max_distance=20.0
+    # )
 
     print('pause')

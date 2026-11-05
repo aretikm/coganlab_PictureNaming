@@ -25,12 +25,15 @@ from sklearn.model_selection import StratifiedKFold, KFold
 from sklearn.metrics import balanced_accuracy_score
 from sklearn.base import clone
 
+sys.path.append(str(Path(__file__).resolve().parent.parent))  # Add parent directory to sys.path for utils imports
+
 from utils.decoders import DimRedReshape, NaNImputer3D
 from utils.align_cca import AlignCCA
 from utils.crossPt_decoders import crossPtDecoder_sepDimRed, crossPtDecoder_twSepAlign
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s', stream=sys.stdout)
 logger = logging.getLogger(__name__)
+
 
 # ---- Change these two values ----
 ROOT = r"C:\Users\akm87\Box\CoganLab\BIDS-1.3_PictureNaming\BIDS"
@@ -47,8 +50,8 @@ N_FOLDS = 10
 N_ITER = 10
 N_JOBS = -1
 TAR_IN_TRAIN = False
-SHUFFLE_SOURCE_LABELS = False
-RANDOM_SOURCE = True
+SHUFFLE_SOURCE_LABELS = True
+RANDOM_SOURCE = False
 N_COMP_ALIGN = 0.9
 N_COMP_DECODE = 0.8
 SVM_KERNEL = "rbf"
@@ -167,7 +170,7 @@ def main():
         raise ValueError("Source and target token labels differ")
     
 
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    # OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     for target_name, X_tar, y_tar, source_name, X_src, y_src in [
         ("auditory", X_sound, y_sound, "visual", X_image, y_image),
         ("visual", X_image, y_image, "auditory", X_sound, y_sound),
@@ -228,10 +231,10 @@ def main():
             "balanced_accuracy": scores
         })
 
-        scores_df.to_csv(
-            OUTPUT_DIR / f"{stem}_scores.csv",
-            index=False
-        )
+        # scores_df.to_csv(
+        #     OUTPUT_DIR / f"{stem}_scores.csv",
+        #     index=False
+        # )
 
         # Save predictions
         preds_df = pd.DataFrame(
@@ -239,10 +242,10 @@ def main():
             columns=[str(x) for x in y_tar]
         )
 
-        preds_df.to_csv(
-            OUTPUT_DIR / f"{stem}_predictions.csv",
-            index=False
-        )
+        # preds_df.to_csv(
+        #     OUTPUT_DIR / f"{stem}_predictions.csv",
+        #     index=False
+        # )
 
         print(
             f"{stem}: "
