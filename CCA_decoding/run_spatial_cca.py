@@ -23,7 +23,7 @@ from utils.align_cca import AlignCCA
 from spatial_cca_functions import aligned_decode
 
 # ROIS = ["SM_common_AIT", "sensory_sound_AIT", "sensory_image_AIT", "SM_sound_AIT", "SM_image_AIT"]
-ROIS = ["sensory_image_AIT",  "SM_image_AIT"]
+ROIS = ["all_AIT"]
 
 DIRECTIONS = ["visual_to_auditory", "auditory_to_visual"]
 KERNELS = ["linear", "rbf"]

@@ -344,9 +344,10 @@ def main(
         raise ValueError(f"switch must be one of {list(DECODE_FNS)}, got {switch!r}")
 
     rois = [
-        ('SM_common_AIT', 'SM_common_AIT'),
-        ('sensory_sound_AIT', 'sensory_sound_AIT'),
-        ('sensory_image_AIT', 'sensory_image_AIT'),
+        # ('SM_common_AIT', 'SM_common_AIT'),
+        # ('sensory_sound_AIT', 'sensory_sound_AIT'),
+        # ('sensory_image_AIT', 'sensory_image_AIT'),
+        ('all_elecs', 'all_elecs')
     ]
 
     epoch_pairs = [
@@ -355,7 +356,7 @@ def main(
         
     ]
 
-    n_repeats = 1000
+    n_repeats = 200
 
     # -----------------------------------------------------------------
     # 1. Load data once per (roi, epoch) pair, not once per repeat/condition.
@@ -408,7 +409,7 @@ def main(
                 for condition, kwargs in [
                     ('real',  {}),
                     ('shuff', {'shuff': True}),
-                    # ('rand',  {'use_rand': True}),
+                    ('rand',  {'use_rand': True}),
                 ]:
                     jobs.append(dict(
                         root=root, X1=X1, y1=y1, X2=X2, y2=y2,
