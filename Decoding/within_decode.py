@@ -27,6 +27,7 @@ from sklearn.model_selection import StratifiedKFold
 from einops import rearrange
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import LinearSVC
+from sklearn.svm import SVC
 from sklearn.metrics import accuracy_score
 
 def svm_decoder(
@@ -68,43 +69,46 @@ def svm_decoder(
             scaler = StandardScaler()
             X_train_z = scaler.fit_transform(X_train_flat)
             X_test_z = scaler.transform(X_test_flat)
+            X_train_z = X_train_flat
+            X_test_z = X_test_flat
 
-            clf = LinearSVC(multi_class='ovr')
+            # clf = LinearSVC(multi_class='ovr')
+            clf = SVC(kernel='linear')
             clf.fit(X_train_z, y_train)
             score = clf.score(X_test_z, y_test)
             scores.append(score)
 
-            # --- Haufe transformation ---
-            w = clf.coef_  # classes x features
-            fold_patterns = []
+            # # --- Haufe transformation ---
+            # w = clf.coef_  # classes x features
+            # fold_patterns = []
 
-            for k in range(w.shape[0]):
-                score = X_train_z @ w[k]
+            # for k in range(w.shape[0]):
+            #     score = X_train_z @ w[k]
 
-                # Cov(z, score)
-                pattern_z = X_train_z.T @ score / max(len(y_train) - 1, 1)
+            #     # Cov(z, score)
+            #     pattern_z = X_train_z.T @ score / max(len(y_train) - 1, 1)
 
-                # Convert back to original feature units
-                pattern = pattern_z * scaler.scale_
+            #     # Convert back to original feature units
+            #     pattern = pattern_z #* scaler.scale_
 
-                fold_patterns.append(
-                    rearrange(pattern, "(c t) -> c t", c=n_channels)
-                )
+            #     fold_patterns.append(
+            #         rearrange(pattern, "(c t) -> c t", c=n_channels)
+            #     )
 
-            fold_patterns = np.stack(fold_patterns)  # classes x channels x time
+            # fold_patterns = np.stack(fold_patterns)  # classes x channels x time
 
-            importance = np.mean(np.abs(fold_patterns), axis=0)
+            # importance = np.mean(np.abs(fold_patterns), axis=0)
 
-            weights.append(w)
-            patterns.append(fold_patterns)
-            importances.append(importance)
+            # weights.append(w)
+            # patterns.append(fold_patterns)
+            # importances.append(importance)
 
         return {
                 "fold_accuracy": scores,
                 "accuracy": np.mean(scores),
-                "svm_weights": weights,
-                "haufe_patterns": patterns,
-                "importance": importances,
+                # "svm_weights": weights,
+                # "haufe_patterns": patterns,
+                # "importance": importances,
             }
 
     # --- real (unshuffled) decode, repeated over different fold splits ---
@@ -118,19 +122,19 @@ def svm_decoder(
 
     real_accuracy = np.array([r["accuracy"] for r in real_outs])          # (n_repeats,)
     real_fold_accuracy = np.array([r["fold_accuracy"] for r in real_outs])  # (n_repeats, n_folds)
-    real_importance = np.stack([np.mean(r["importance"], axis=0) for r in real_outs])  # (n_repeats, ch, time)
-    mean_importance = real_importance.mean(axis=0)
+    # real_importance = np.stack([np.mean(r["importance"], axis=0) for r in real_outs])  # (n_repeats, ch, time)
+    # mean_importance = real_importance.mean(axis=0)
 
     output = {
         "tmin": tmin, "tmax": tmax,
         "accuracy": real_accuracy.mean(), "accuracy_std": real_accuracy.std(),
         "real_accuracy": real_accuracy,
         "fold_accuracy": real_fold_accuracy,  # now (n_repeats, n_folds)
-        "svm_weights": [r["svm_weights"] for r in real_outs],
-        "haufe_patterns": [r["haufe_patterns"] for r in real_outs],
-        "importance": real_importance, "mean_importance": mean_importance,
+        # "svm_weights": [r["svm_weights"] for r in real_outs],
+        # "haufe_patterns": [r["haufe_patterns"] for r in real_outs],
+        # "importance": real_importance, "mean_importance": mean_importance,
         "channel_names": channel_names, "n_channels": n_channels,
-        "window_size": tmax - tmin,
+        # "window_size": tmax - tmin,
     }
 
     if compute_null:
@@ -143,18 +147,18 @@ def svm_decoder(
                     delayed(_fit_one)(y_shuf, null_fold_splits) for y_shuf in tqdm(y_shuffles, desc="Label shuffles")
                 )
 
-        null_importance = np.stack([np.mean(n["importance"], axis=0) for n in null_outs])
+        # null_importance = np.stack([np.mean(n["importance"], axis=0) for n in null_outs])
         null_accuracy = np.array([n["accuracy"] for n in null_outs])
         null_fold_accuracy = np.array([n["fold_accuracy"] for n in null_outs])
 
-        null_mean = null_importance.mean(axis=0)
-        null_std = null_importance.std(axis=0)
-        null_std_safe = np.where(null_std == 0, np.finfo(float).eps, null_std)
+        # null_mean = null_importance.mean(axis=0)
+        # null_std = null_importance.std(axis=0)
+        # null_std_safe = np.where(null_std == 0, np.finfo(float).eps, null_std)
 
-        output["null_mean"] = null_mean
-        output["null_std"] = null_std
-        output["importance_z"] = (mean_importance - null_mean) / null_std_safe
-        output["null_importance"] = null_importance
+        # output["null_mean"] = null_mean
+        # output["null_std"] = null_std
+        # output["importance_z"] = (mean_importance - null_mean) / null_std_safe
+        # output["null_importance"] = null_importance
         output["null_accuracy"] = null_accuracy
         output["null_fold_accuracy"] = null_fold_accuracy
     if save_path is not None:
@@ -205,7 +209,8 @@ def svm_sliding_decoder(
                 X_train_z = scaler.fit_transform(X_train)
                 X_test_z = scaler.transform(X_test)
 
-                clf = LinearSVC(multi_class='ovr')
+                # clf = LinearSVC(multi_class='ovr')
+                clf = SVC(kernel='linear')
                 clf.fit(X_train_z, y_train)
                 fold_scores.append(clf.score(X_test_z, y_test))
 
@@ -427,16 +432,19 @@ def run_svm_pipeline(root, save_root, roi, epoch, tmin, tmax,
         root, roi, epoch, tmin=tmin, tmax=tmax, use_suff=use_suff, return_chans=True
     )
     print(f"Running single-window SVM decode for {roi} {epoch}...")
-    ST_results = svm_decoder(X, y, tmin=tmin, tmax=tmax, channel_names=chans)
+    ST_results = svm_decoder(X, y, tmin=0, tmax=1, channel_names=chans)
     np.save(os.path.join(save_results_path, f"{roi}_{epoch}_svm_ST.npy"), ST_results, allow_pickle=True)
 
     # --- sliding window decode + shuffle baseline ---
-    print(f"Running sliding-window SVM decode for {roi} {epoch}...")
-    SW_results = svm_sliding_decoder(
-        X, y, window_size=window_size, step_size=step_size, n_splits=n_splits,
-        channel_names=chans, shuffle_labels=True, n_shuffles=n_shuffles,
-    )
-    np.save(os.path.join(save_results_path, f"{roi}_{epoch}_svm_SW.npy"), SW_results, allow_pickle=True)
+    # print(f"Running sliding-window SVM decode for {roi} {epoch}...")
+    # X, y, chans = load_roi_data(
+    #         root, roi, epoch, tmin=tmin, tmax=tmax, use_suff=use_suff, return_chans=True
+    #     )
+    # SW_results = svm_sliding_decoder(
+    #     X, y, window_size=window_size, step_size=step_size, n_splits=n_splits,
+    #     channel_names=chans, shuffle_labels=True, n_shuffles=n_shuffles,
+    # )
+    # np.save(os.path.join(save_results_path, f"{roi}_{epoch}_svm_SW.npy"), SW_results, allow_pickle=True)
     
 
 
@@ -446,21 +454,20 @@ def run_svm_pipeline(root, save_root, roi, epoch, tmin, tmax,
 if __name__ == "__main__":
     import os
 
-    SAVE_ROOT = os.path.join(ROOT, 'derivatives', 'decoding', 'sliding_window_movies')
+    SAVE_ROOT = os.path.join(ROOT, 'derivatives', 'decoding', 'within')
 
     to_run = [
-        ('SM_common_AIT', 'stim_sound_LS'),
-        ('SM_common_AIT', 'stim_image_LS'),
+        # ('SM_common_AIT', 'stim_sound_LS'),
+        # ('SM_common_AIT', 'stim_image_LS'),
         # ('SM_sound_AIT', 'stim_sound_LS'),
         # ('SM_sound_AIT', 'stim_image_LS'),
-        # ('SM_image_AIT', 'stim_sound_LS'),
-        # ('SM_image_AIT', 'stim_image_LS')
+        ('SM_image_AIT', 'stim_sound_LS'),
+        ('SM_image_AIT', 'stim_image_LS')
         # ('sensory_sound_AIT', 'stim_sound_LS'),
         # ('sensory_sound_AIT', 'stim_image_LS'),
         # ('sensory_image_AIT', 'stim_sound_LS'),
         # ('sensory_image_AIT', 'stim_image_LS')
     ]
-    # --- SVM sliding-window + Haufe weight pipeline ---
 
     for roi, epoch in to_run:
         print(f"Running SVM pipeline for ROI {roi} and epoch {epoch}...")

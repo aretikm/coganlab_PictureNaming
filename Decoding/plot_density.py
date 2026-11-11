@@ -726,17 +726,16 @@ if __name__ == "__main__":
     from group import get_color
     ROOT = 'C:\\Users\\akm87\\Box\\CoganLab\\BIDS-1.3_PictureNaming\\BIDS'
 
-    _, _, chans_A = load_roi_data(ROOT, 'sensory_sound_AIT', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
-    _, _, chans_B = load_roi_data(ROOT, 'sensory_image_AIT', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
-    _, _, chans_C = load_roi_data(ROOT, 'motor_common_AIT', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
+    _, _, chans_A = load_roi_data(ROOT, 'SM_sound_AIT', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
+    _, _, chans_B = load_roi_data(ROOT, 'SM_image_AIT', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
     _, _, chans_D = load_roi_data(ROOT, 'SM_common_AIT', 'stim_sound_LS', tmin=0, tmax=0.1, use_suff='v2', return_chans=True)
 
-    plot_list = [chans_A, chans_B, chans_C, chans_D]
-    labs = ['Auditory Perception', 'Visual Perception', 'Production', 'P+P']
-    color_list = [get_color('sound'), get_color('image'), get_color('text'), get_color('sensorimotor')]
+    plot_list = [chans_A, chans_B, chans_D]
+    labs = ['Auditory SM', 'Visual SM', 'SM Common']
+    color_list = [get_color('sound'), get_color('visual'), get_color('sensorimotor')]
     
     plotter = plot_network_coverage_rgb(plot_list, color_list, labels=labs,
-                                        bandwidth=8.0, max_distance=12.0)
+                                        bandwidth=8.0, max_distance=20.0)
 
     # for n in range(1, 5):
     #     plot_network_coverage_rgb(
