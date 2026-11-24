@@ -22,12 +22,13 @@ from utils.decoders import DimRedReshape, NaNImputer3D
 from utils.align_cca import AlignCCA
 from spatial_cca_functions import aligned_decode
 
-# ROIS = ["SM_common_AIT", "sensory_sound_AIT", "sensory_image_AIT", "SM_sound_AIT", "SM_image_AIT"]
-ROIS = ["all_AIT"]
+ROIS = ["SM_common_AIT", "sensory_sound_AIT", "sensory_image_AIT", "SM_sound_AIT", "SM_image_AIT", "all_AIT"]
+# ROIS = ["all_AIT"]
 
 DIRECTIONS = ["visual_to_auditory", "auditory_to_visual"]
 KERNELS = ["linear", "rbf"]
-CONDITIONS = ["real", "shuffled_labels", "random_source"]
+# CONDITIONS = ["real", "shuffled_labels", "random_source", "shuffled_alignment"]
+CONDITIONS = ["shuffled_data"]
 FULL_TW = (0.0, 1.0)
 ALIGN_TW = (0.0, 1.0)
 DECODE_TW = (0.0, 1.0)
@@ -107,7 +108,7 @@ def run_task(task_id, args):
     out.mkdir(parents=True, exist_ok=True)
     time_str = f"{DECODE_TW[0]:g}-{DECODE_TW[1]:g}s"
     direction_short = {"visual_to_auditory": "V2A", "auditory_to_visual": "A2V"}[direction]
-    condition_short = {"real": "real", "shuffled_labels": "shuff", "random_source": "rand"}[condition]
+    condition_short = {"real": "real", "shuffled_labels": "shuff", "random_source": "rand", "shuffled_alignment": "shuff_align", "shuffled_data": "shuff_data"}[condition]
     stem = f"{roi}_{direction_short}_{kernel}_{time_str}_{condition_short}"
     metadata = dict(task_id=task_id, roi=roi, source=source_name,
                     target=target_name, direction=direction, kernel=kernel,

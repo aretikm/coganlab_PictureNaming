@@ -62,7 +62,7 @@ def aligned_decode(X_tar, y_tar, y_align_tar=None, aligner=None,
         y_align_src = y_src
 
     base_model = model
-    if control not in ("real", "shuffled_labels", "random_source"):
+    if control not in ("real", "shuffled_labels", "random_source", "shuffled_alignment", "shuffled_data"):
         raise ValueError(f"Unknown control: {control}")
     if control != "real" and (X_src is None or y_src is None):
         raise ValueError("Controls require source data and labels")
@@ -89,11 +89,30 @@ def aligned_decode(X_tar, y_tar, y_align_tar=None, aligner=None,
         # For controls, regenerate source data or labels ONCE per CV iteration.
         # Every fold in that iteration sees the same control source dataset.
         if pool and control != "real":
-            iter_X_src = ([rng.standard_normal(size=x.shape) for x in X_src]
-                          if control == "random_source" else X_src)
-            iter_y_src = ([rng.permutation(y) for y in y_src]
-                          if control == "shuffled_labels" else y_src)
-            source_data = list(zip(iter_X_src, iter_y_src, y_align_src))
+            if control == "random_source":
+                iter_X_src = [
+                    rng.standard_normal(size=x.shape) for x in X_src
+                ]
+            elif control == "shuffled_data":
+                iter_X_src = [
+                    shuffle_data_no_match(x, y, rng)
+                    for x, y in zip(X_src, y_src)
+                ]
+            else:
+                iter_X_src = X_src
+
+            iter_y_src = (
+                [rng.permutation(y) for y in y_src]
+                if control == "shuffled_labels" else y_src
+            )
+
+            iter_y_align_src = (
+                [rng.permutation(y) for y in y_align_src]
+                if control == "shuffled_alignment" else y_align_src
+            )
+
+            source_data = list(zip(iter_X_src, iter_y_src, iter_y_align_src))
+            
             if aligner is None:
                 iter_model = crossPtDecoder_sepDimRed(
                     source_data, base_model,
@@ -127,5 +146,39 @@ def aligned_decode(X_tar, y_tar, y_align_tar=None, aligner=None,
     return scores, y_pred_all
 
 
+def shuffle_data_no_match(X, y, rng):
 
+    y = np.asarray(y)
+    n = len(y)
 
+    _, counts = np.unique(y, return_counts=True)
+
+    if counts.max() > n / 2:
+        raise ValueError("Cannot shuffle without matching labels.")
+
+    # Start with a random permutation
+    perm = rng.permutation(n)
+
+    # Fix trials that retain their original label
+    while True:
+
+        matches = np.where(y[perm] == y)[0]
+
+        if len(matches) == 0:
+            break
+
+        i = rng.choice(matches)
+
+        # Find trials that can be swapped without creating a match
+        candidates = np.where(
+            (y[perm] != y[i]) &
+            (y != y[perm[i]])
+        )[0]
+
+        j = rng.choice(candidates)
+
+        perm[i], perm[j] = perm[j], perm[i]
+
+    assert np.all(y[perm] != y)
+
+    return X[perm]
