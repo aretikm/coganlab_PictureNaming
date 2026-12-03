@@ -178,88 +178,125 @@ def run_cca_decode_shared_latent(
     use_rand=False,
     repeat=0,
 ):
-
-    if use_rand:
-        X1 = np.random.RandomState(repeat).randn(*X1.shape)
-        X2 = np.random.RandomState(repeat + 1000).randn(*X2.shape)
-
-    cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=repeat)
-    rng = np.random.RandomState(repeat)
+    def pair_by_label(X1, y1, X2, y2, rng):
+        i1_all, i2_all = [], []
+        for c in np.unique(y1):
+            i1 = np.flatnonzero(y1 == c)
+            i2 = np.flatnonzero(y2 == c)
+            n = min(len(i1), len(i2))
+            i1_all.append(rng.choice(i1, n, replace=False))
+            i2_all.append(rng.choice(i2, n, replace=False))
+        i1 = np.concatenate(i1_all); i2 = np.concatenate(i2_all)
+        return X1[i1], y1[i1], X2[i2], y2[i2]
 
     same_domain = (roi1 == roi2 and epoch1 == epoch2)
 
-    acc_a_to_b = []  # domain 1 -> domain 2
-    acc_b_to_a = []  # domain 2 -> domain 1
+    # Pair trials across domains by label, with a fresh seeded pairing per repeat.
+    # For the same-domain case, X2 must be the SAME ordering as X1 -- otherwise
+    # tr_idx/te_idx would point at different trials and test trials could leak
+    # into training.
+    X1, y1, X2, y2 = pair_by_label(X1, y1, X2, y2, np.random.RandomState(repeat))
+    if same_domain:
+        X2, y2 = X1, y1
+    assert np.array_equal(y1, y2)
 
-    for tr_idx, te_idx in cv.split(X1, y1):
+    def _fold_loop(X1a, X2a):
+        """Run the CV loop on (X1a, X2a); returns (acc_a_to_b, acc_b_to_a)."""
+        cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=repeat)
+        rng = np.random.RandomState(repeat)
 
-        X1_tr, X1_te, y1_tr, y1_te = sample_fold(X1, y1, tr_idx, te_idx)
-        X2_tr, X2_te, y2_tr, y2_te = sample_fold(X2, y2, tr_idx, te_idx)
+        acc_a_to_b = []  # domain 1 -> domain 2
+        acc_b_to_a = []  # domain 2 -> domain 1
 
-        if shuff:
-            y1_tr = rng.permutation(y1_tr)
-            y2_tr = rng.permutation(y2_tr)
+        for tr_idx, te_idx in cv.split(X1a, y1):
+
+            X1_tr, X1_te, y1_tr, y1_te = sample_fold(X1a, y1, tr_idx, te_idx)
+            X2_tr, X2_te, y2_tr, y2_te = sample_fold(X2a, y2, tr_idx, te_idx)
+
+            if shuff:
+                y1_tr = rng.permutation(y1_tr)
+                y2_tr = rng.permutation(y2_tr)
 
 
-        _, _, t1 = X1_tr.shape
+            _, _, t1 = X1_tr.shape
 
+            if same_domain:
+                # nothing to share a latent space with -- just the plain
+                # same-domain SVM sanity check, same as run_cca_decode.
+                X1_tr_svm = rearrange(X1_tr, 'o c t -> o (c t)')
+                X2_te_svm = rearrange(X2_te, 'o c t -> o (c t)')
+
+                svm = SVC(kernel='linear')
+                svm.fit(X1_tr_svm, y1_tr)
+                pred = svm.predict(X2_te_svm)
+                acc_a_to_b.append(accuracy_score(y2_te, pred))
+                continue
+
+            # --- Step 1: flatten to (obs*time, chan) so PCA is per-channel-timepoint ---
+            X1_tr_r = rearrange(X1_tr, 'o c t -> (o t) c')
+            X2_tr_r = rearrange(X2_tr, 'o c t -> (o t) c')
+            X1_te_r = rearrange(X1_te, 'o c t -> (o t) c')
+            X2_te_r = rearrange(X2_te, 'o c t -> (o t) c')
+
+            # --- Step 2: PCA per domain, fit on train only ---
+            pca1 = PCA(n_components=pca_var)
+            pca2 = PCA(n_components=pca_var)
+
+            X1_tr_pca = pca1.fit_transform(X1_tr_r)
+            X2_tr_pca = pca2.fit_transform(X2_tr_r)
+            X1_te_pca = pca1.transform(X1_te_r)
+            X2_te_pca = pca2.transform(X2_te_r)
+
+            # --- Step 3: flatten (channel x time) BEFORE CCA -- spatiotemporal variant ---
+            X1_tr_pca = rearrange(X1_tr_pca, '(o t) c -> o (c t)', t=t1)
+            X2_tr_pca = rearrange(X2_tr_pca, '(o t) c -> o (c t)', t=t1)
+            X1_te_pca = rearrange(X1_te_pca, '(o t) c -> o (c t)', t=t1)
+            X2_te_pca = rearrange(X2_te_pca, '(o t) c -> o (c t)', t=t1)
+
+            # --- Step 4: fit ONE CCA -- this defines the shared latent space ---
+            n_comp = min(pca1.n_components_, pca2.n_components_, max_cca_components)
+            cca = CCA(n_components=n_comp)
+            cca.fit(X1_tr_pca, X2_tr_pca)
+
+            # --- Step 5: project everything (train + test, both domains) into
+            # that SAME shared space. cca.transform(X, Y) returns (x_scores, y_scores)
+            # using the rotations learned from the single fit above.
+            Z1_tr, Z2_tr = cca.transform(X1_tr_pca, X2_tr_pca)
+            Z1_te, Z2_te = cca.transform(X1_te_pca, X2_te_pca)
+
+            # --- Step 6: decode direction A -- train on domain-1 latent scores,
+            # test on domain-2 latent scores ---
+            svm_a = SVC(kernel='linear')
+            svm_a.fit(Z1_tr, y1_tr)
+            pred_a = svm_a.predict(Z2_te)
+            acc_a_to_b.append(accuracy_score(y2_te, pred_a))
+
+            # --- Step 7: decode direction B -- train on domain-2 latent scores,
+            # test on domain-1 latent scores. SAME cca fit as direction A. ---
+            svm_b = SVC(kernel='linear')
+            svm_b.fit(Z2_tr, y2_tr)
+            pred_b = svm_b.predict(Z1_te)
+            acc_b_to_a.append(accuracy_score(y1_te, pred_b))
+
+        return acc_a_to_b, acc_b_to_a
+
+    # -----------------------------------------------------------------
+    # Random-data null: only the TRAINING domain is replaced with noise;
+    # the test domain stays real. The two directions train on different
+    # domains, so they need two separate runs (two separate CCA fits):
+    #   A (1 -> 2): X1 random, X2 real  -> keep acc_a_to_b only
+    #   B (2 -> 1): X1 real,  X2 random -> keep acc_b_to_a only
+    # -----------------------------------------------------------------
+    if use_rand:
+        X1_rand = np.random.RandomState(repeat).randn(*X1.shape)
         if same_domain:
-            # nothing to share a latent space with -- just the plain
-            # same-domain SVM sanity check, same as run_cca_decode.
-            X1_tr_svm = rearrange(X1_tr, 'o c t -> o (c t)')
-            X2_te_svm = rearrange(X2_te, 'o c t -> o (c t)')
-
-            svm = SVC(kernel='linear')
-            svm.fit(X1_tr_svm, y1_tr)
-            pred = svm.predict(X2_te_svm)
-            acc_a_to_b.append(accuracy_score(y2_te, pred))
-            continue
-
-        # --- Step 1: flatten to (obs*time, chan) so PCA is per-channel-timepoint ---
-        X1_tr_r = rearrange(X1_tr, 'o c t -> (o t) c')
-        X2_tr_r = rearrange(X2_tr, 'o c t -> (o t) c')
-        X1_te_r = rearrange(X1_te, 'o c t -> (o t) c')
-        X2_te_r = rearrange(X2_te, 'o c t -> (o t) c')
-
-        # --- Step 2: PCA per domain, fit on train only ---
-        pca1 = PCA(n_components=pca_var)
-        pca2 = PCA(n_components=pca_var)
-
-        X1_tr_pca = pca1.fit_transform(X1_tr_r)
-        X2_tr_pca = pca2.fit_transform(X2_tr_r)
-        X1_te_pca = pca1.transform(X1_te_r)
-        X2_te_pca = pca2.transform(X2_te_r)
-
-        # --- Step 3: flatten (channel x time) BEFORE CCA -- spatiotemporal variant ---
-        X1_tr_pca = rearrange(X1_tr_pca, '(o t) c -> o (c t)', t=t1)
-        X2_tr_pca = rearrange(X2_tr_pca, '(o t) c -> o (c t)', t=t1)
-        X1_te_pca = rearrange(X1_te_pca, '(o t) c -> o (c t)', t=t1)
-        X2_te_pca = rearrange(X2_te_pca, '(o t) c -> o (c t)', t=t1)
-
-        # --- Step 4: fit ONE CCA -- this defines the shared latent space ---
-        n_comp = min(pca1.n_components_, pca2.n_components_, max_cca_components)
-        cca = CCA(n_components=n_comp)
-        cca.fit(X1_tr_pca, X2_tr_pca)
-
-        # --- Step 5: project everything (train + test, both domains) into
-        # that SAME shared space. cca.transform(X, Y) returns (x_scores, y_scores)
-        # using the rotations learned from the single fit above.
-        Z1_tr, Z2_tr = cca.transform(X1_tr_pca, X2_tr_pca)
-        Z1_te, Z2_te = cca.transform(X1_te_pca, X2_te_pca)
-
-        # --- Step 6: decode direction A -- train on domain-1 latent scores,
-        # test on domain-2 latent scores ---
-        svm_a = SVC(kernel='linear')
-        svm_a.fit(Z1_tr, y1_tr)
-        pred_a = svm_a.predict(Z2_te)
-        acc_a_to_b.append(accuracy_score(y2_te, pred_a))
-
-        # --- Step 7: decode direction B -- train on domain-2 latent scores,
-        # test on domain-1 latent scores. SAME cca fit as direction A. ---
-        svm_b = SVC(kernel='linear')
-        svm_b.fit(Z2_tr, y2_tr)
-        pred_b = svm_b.predict(Z1_te)
-        acc_b_to_a.append(accuracy_score(y1_te, pred_b))
+            acc_a_to_b, acc_b_to_a = _fold_loop(X1_rand, X1)
+        else:
+            X2_rand = np.random.RandomState(repeat + 1000).randn(*X2.shape)
+            acc_a_to_b, _ = _fold_loop(X1_rand, X2)
+            _, acc_b_to_a = _fold_loop(X1, X2_rand)
+    else:
+        acc_a_to_b, acc_b_to_a = _fold_loop(X1, X2)
 
     if same_domain:
         return [{
@@ -344,10 +381,12 @@ def main(
         raise ValueError(f"switch must be one of {list(DECODE_FNS)}, got {switch!r}")
 
     rois = [
-        # ('SM_common_AIT', 'SM_common_AIT'),
-        # ('sensory_sound_AIT', 'sensory_sound_AIT'),
-        # ('sensory_image_AIT', 'sensory_image_AIT'),
-        ('all_elecs', 'all_elecs')
+        ('SM_common_AIT', 'SM_common_AIT'),
+        ('sensory_sound_AIT', 'sensory_sound_AIT'),
+        ('sensory_image_AIT', 'sensory_image_AIT'),
+        ('SM_sound_AIT', 'SM_sound_AIT'),
+        ('SM_image_AIT', 'SM_image_AIT'),
+        # ('all_elecs', 'all_elecs')
     ]
 
     epoch_pairs = [
@@ -356,7 +395,7 @@ def main(
         
     ]
 
-    n_repeats = 200
+    n_repeats = 100
 
     # -----------------------------------------------------------------
     # 1. Load data once per (roi, epoch) pair, not once per repeat/condition.
@@ -470,6 +509,6 @@ if __name__ == '__main__':
         save_dir=save_dir,
         switch=switch,
         pca_var=pca_var,
-        out_path=f'cca_decode_results_LS_pca_{to_save}_prelim_1000IT.csv',
+        out_path=f'cca_decode_results_LS_pca_{to_save}_testRAND.csv',
         n_jobs=-1,
     )
