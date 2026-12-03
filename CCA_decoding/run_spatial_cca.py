@@ -27,8 +27,8 @@ ROIS = ["SM_common_AIT", "sensory_sound_AIT", "sensory_image_AIT", "SM_sound_AIT
 
 DIRECTIONS = ["visual_to_auditory", "auditory_to_visual"]
 KERNELS = ["linear", "rbf"]
-# CONDITIONS = ["real", "shuffled_labels", "random_source", "shuffled_alignment"]
-CONDITIONS = ["shuffled_data"]
+CONDITIONS = ["real",  "random_source", "shuffled_data"]
+# CONDITIONS = ["shuffled_data"]
 FULL_TW = (0.0, 1.0)
 ALIGN_TW = (0.0, 1.0)
 DECODE_TW = (0.0, 1.0)
@@ -92,7 +92,7 @@ def run_task(task_id, args):
         DimRedReshape(PCA, n_components=N_COMP_DECODE),
         SVC(kernel=kernel, class_weight="balanced"),
     )
-    scores, y_preds = aligned_decode(
+    scores, y_preds, canon_corrs = aligned_decode(
         X_tar, y_tar, y_align_tar=y_tar, aligner=AlignCCA,
         X_src=[X_src], y_src=[y_src_decode], y_align_src=[y_align_src],
         full_tw=list(FULL_TW), align_tw=list(ALIGN_TW), decode_tw=list(DECODE_TW),
@@ -130,7 +130,17 @@ def run_task(task_id, args):
     pred_df.to_csv(out / f"{stem}_predictions.csv", index=False)
     pd.DataFrame({"trial": np.arange(len(y_tar)), "true_label": y_tar}).to_csv(
         out / f"{stem}_true_labels.csv", index=False)
+    # Canonical correlations per iteration/fold/component, for comparing
+    # alignment quality between real and control conditions.
+    cc_df = pd.DataFrame(canon_corrs)
+    for key in ("roi", "direction", "kernel", "condition"):
+        cc_df.insert(0, key, metadata[key])
+    cc_df.to_csv(out / f"{stem}_canon_corrs.csv", index=False)
     print(f"Saved {stem}: mean={np.mean(scores):.4f}, SD={np.std(scores):.4f}", flush=True)
+    if len(cc_df):
+        first = cc_df[cc_df["component"] == 1]["canon_corr"]
+        print(f"Canonical corrs: mean all={cc_df['canon_corr'].mean():.3f}, "
+              f"mean 1st comp={first.mean():.3f}", flush=True)
 
 
 def main():

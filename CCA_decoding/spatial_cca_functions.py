@@ -28,7 +28,12 @@ def run_fold(train_idx, test_idx, X, y, y_align, model, aligner):
 
     model.fit(X_train, y_train)
     y_pred = model.predict(X_test)
-    return test_idx, y_pred
+
+    # Canonical correlations of each fitted source->target aligner (one array
+    # per source dataset). Empty when no aligner is used.
+    canon_corrs = [np.asarray(algn.canon_corrs).copy()
+                   for algn in getattr(model, "algns", [])]
+    return test_idx, y_pred, canon_corrs
 
 
 def aligned_decode(X_tar, y_tar, y_align_tar=None, aligner=None,
@@ -84,6 +89,8 @@ def aligned_decode(X_tar, y_tar, y_align_tar=None, aligner=None,
 
     y_pred_all = np.empty((n_iter, len(y_tar)), dtype=y_tar.dtype)
     scores = np.zeros(n_iter)
+    # Long-format records: one per (iteration, fold, source, component).
+    canon_corr_records = []
 
     for i in tqdm(range(n_iter), desc='Decoding iterations'):
         # For controls, regenerate source data or labels ONCE per CV iteration.
@@ -94,10 +101,7 @@ def aligned_decode(X_tar, y_tar, y_align_tar=None, aligner=None,
                     rng.standard_normal(size=x.shape) for x in X_src
                 ]
             elif control == "shuffled_data":
-                iter_X_src = [
-                    shuffle_data_no_match(x, y, rng)
-                    for x, y in zip(X_src, y_src)
-                ]
+                iter_X_src = [shuffle_data_trials(x, rng) for x in X_src]
             else:
                 iter_X_src = X_src
 
@@ -131,8 +135,22 @@ def aligned_decode(X_tar, y_tar, y_align_tar=None, aligner=None,
                                   y_align_tar, clone(iter_model), aligner)
                 for train_idx, test_idx in cv.split(X_tar, y_tar))
             y_pred_iter = np.empty(len(y_tar), dtype=y_tar.dtype)
-            for test_idx, y_pred in results:
+            for fold, (test_idx, y_pred, fold_ccs) in enumerate(results):
                 y_pred_iter[test_idx] = y_pred
+                for src_idx, ccs in enumerate(fold_ccs):
+                    for comp, cc in enumerate(ccs):
+                        canon_corr_records.append(dict(
+                            iteration=i + 1, fold=fold + 1, source=src_idx,
+                            component=comp + 1, canon_corr=float(cc)))
+            iter_ccs = [r["canon_corr"] for r in canon_corr_records
+                        if r["iteration"] == i + 1]
+            if iter_ccs:
+                top = [r["canon_corr"] for r in canon_corr_records
+                       if r["iteration"] == i + 1 and r["component"] <= 3]
+                logger.info(f'Iteration {i + 1}/{n_iter} - canonical corrs: '
+                            f'mean={np.mean(iter_ccs):.3f}, '
+                            f'mean top-3={np.mean(top):.3f}, '
+                            f'n_comp/fold={len(iter_ccs) // len(results)}')
         else:
             from sklearn.model_selection import cross_val_predict
             y_pred_iter = cross_val_predict(model, X_tar, y_tar, cv=cv,
@@ -143,42 +161,15 @@ def aligned_decode(X_tar, y_tar, y_align_tar=None, aligner=None,
                      f'balanced accuracy: {scores[i]:.4f}')
         y_pred_all[i, :] = y_pred_iter
 
-    return scores, y_pred_all
+    return scores, y_pred_all, canon_corr_records
 
 
-def shuffle_data_no_match(X, y, rng):
+def shuffle_data_trials(X, rng):
+    """Randomly permute source trials, independent of their labels.
 
-    y = np.asarray(y)
-    n = len(y)
-
-    _, counts = np.unique(y, return_counts=True)
-
-    if counts.max() > n / 2:
-        raise ValueError("Cannot shuffle without matching labels.")
-
-    # Start with a random permutation
-    perm = rng.permutation(n)
-
-    # Fix trials that retain their original label
-    while True:
-
-        matches = np.where(y[perm] == y)[0]
-
-        if len(matches) == 0:
-            break
-
-        i = rng.choice(matches)
-
-        # Find trials that can be swapped without creating a match
-        candidates = np.where(
-            (y[perm] != y[i]) &
-            (y != y[perm[i]])
-        )[0]
-
-        j = rng.choice(candidates)
-
-        perm[i], perm[j] = perm[j], perm[i]
-
-    assert np.all(y[perm] != y)
-
-    return X[perm]
+    An unconstrained permutation destroys the trial-label correspondence.
+    (A "no trial keeps its own class" derangement does NOT: each class mean
+    becomes a sign-flipped, scaled copy of the true class mean, which CCA
+    undoes, leaking label information into the control.)
+    """
+    return X[rng.permutation(X.shape[0])]
