@@ -26,7 +26,7 @@ ROIS = ["SM_common_AIT", "sensory_sound_AIT", "sensory_image_AIT", "SM_sound_AIT
 # ROIS = ["all_AIT"]
 
 DIRECTIONS = ["visual_to_auditory", "auditory_to_visual"]
-KERNELS = ["linear", "rbf"]
+KERNELS = ["linear"]  # CCA is kernel-independent; linear only for the n_comp_align sweep
 CONDITIONS = ["real",  "random_source", "shuffled_data"]
 # CONDITIONS = ["shuffled_data"]
 FULL_TW = (0.0, 1.0)
@@ -35,7 +35,7 @@ DECODE_TW = (0.0, 1.0)
 N_FOLDS = 10
 N_ITER = 10
 TAR_IN_TRAIN = False
-N_COMP_ALIGN = 0.9
+N_COMP_ALIGN = 0.9  # default; override with --n-comp-align (int = n PCs, float < 1 = variance fraction)
 N_COMP_DECODE = 0.8
 USE_SUFF = "v2"
 USE_DIR = None
@@ -47,6 +47,18 @@ LOCAL_BIDS_ROOT = r"C:\Users\akm87\Box\CoganLab\BIDS-1.3_PictureNaming\BIDS"
 TASKS = [(roi, direction, kernel, condition)
          for roi in ROIS for direction in DIRECTIONS
          for kernel in KERNELS for condition in CONDITIONS]
+
+
+def parse_n_comp(value):
+    """Parse --n-comp-align: "5" -> 5 (number of PCs), "0.9" -> 0.9 (variance fraction)."""
+    v = float(value)
+    if v >= 1:
+        if not v.is_integer():
+            raise argparse.ArgumentTypeError("n_comp_align >= 1 must be a whole number")
+        return int(v)
+    if v <= 0:
+        raise argparse.ArgumentTypeError("n_comp_align must be > 0")
+    return v
 
 
 def load_modality(loader, root, roi, epoch_name):
@@ -97,14 +109,15 @@ def run_task(task_id, args):
         X_src=[X_src], y_src=[y_src_decode], y_align_src=[y_align_src],
         full_tw=list(FULL_TW), align_tw=list(ALIGN_TW), decode_tw=list(DECODE_TW),
         n_folds=N_FOLDS, n_iter=N_ITER, model=model,
-        tar_in_train=TAR_IN_TRAIN, n_comp_align=N_COMP_ALIGN,
+        tar_in_train=TAR_IN_TRAIN, n_comp_align=args.n_comp_align,
         n_comp_decode=N_COMP_DECODE, n_jobs=args.n_jobs,
         control=condition, random_seed=seed,
     )
 
     out = (Path(args.output_dir).expanduser() if args.output_dir
            else Path(args.root).expanduser() / "derivatives" / "decoding" / "spatial_CCA")
-    out = out.resolve()
+    # One subfolder per alignment dimensionality, e.g. .../ncomp_5
+    out = (out / f"ncomp_{args.n_comp_align}").resolve()
     out.mkdir(parents=True, exist_ok=True)
     time_str = f"{DECODE_TW[0]:g}-{DECODE_TW[1]:g}s"
     direction_short = {"visual_to_auditory": "V2A", "auditory_to_visual": "A2V"}[direction]
@@ -114,7 +127,7 @@ def run_task(task_id, args):
                     target=target_name, direction=direction, kernel=kernel,
                     condition=condition, n_source_trials=len(y_src),
                     n_target_trials=len(y_tar), n_folds=N_FOLDS, n_iter=N_ITER,
-                    tar_in_train=TAR_IN_TRAIN, n_comp_align=N_COMP_ALIGN,
+                    tar_in_train=TAR_IN_TRAIN, n_comp_align=args.n_comp_align,
                     n_comp_decode=N_COMP_DECODE, full_tw=str(FULL_TW),
                     align_tw=str(ALIGN_TW), decode_tw=str(DECODE_TW),
                     use_suff=USE_SUFF, random_seed=seed,
@@ -155,6 +168,8 @@ def main():
     parser.add_argument("--output-dir", default=os.environ.get("CCA_OUTPUT_DIR"),
                         help="Optional override; default: BIDS/derivatives/decoding/spatial_CCA")
     parser.add_argument("--n-jobs", type=int, default=1, help="Parallel CV workers within one task")
+    parser.add_argument("--n-comp-align", type=parse_n_comp, default=N_COMP_ALIGN,
+                        help="Alignment PCA components: integer = number of PCs, float < 1 = variance fraction. Results go to an ncomp_<value> subfolder.")
     args = parser.parse_args()
     if args.list:
         for i, task in enumerate(TASKS):
