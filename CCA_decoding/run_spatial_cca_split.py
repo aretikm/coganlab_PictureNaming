@@ -40,7 +40,7 @@ FULL_TW = (0.0, 1.0)
 ALIGN_TW = (0.0, 1.0)
 DECODE_TW = (0.0, 1.0)
 N_FOLDS = 10
-N_ITER = 10
+N_ITER = 10  # default; override with --n-iter
 TAR_IN_TRAIN = False
 N_COMP_ALIGN = 0.9  # default; override with --n-comp-align (int = n PCs, float < 1 = variance fraction)
 N_COMP_DECODE = 0.8
@@ -113,7 +113,7 @@ def run_task_split(task_id, args):
         X_tar, y_tar, X_src=[X_src], y_src=[y_src.copy()], aligner=AlignCCA,
         y_align_tar=y_tar, y_align_src=[y_src.copy()],
         full_tw=list(FULL_TW), align_tw=list(ALIGN_TW), decode_tw=list(DECODE_TW),
-        n_folds=N_FOLDS, n_iter=N_ITER, model=model,
+        n_folds=N_FOLDS, n_iter=args.n_iter, model=model,
         tar_in_train=TAR_IN_TRAIN, n_comp_align=args.n_comp_align,
         n_comp_decode=N_COMP_DECODE, n_jobs=args.n_jobs,
         control=condition, random_seed=seed, n_align_folds=N_ALIGN_FOLDS,
@@ -121,8 +121,12 @@ def run_task_split(task_id, args):
 
     out = (Path(args.output_dir).expanduser() if args.output_dir
            else Path(args.root).expanduser() / "derivatives" / "decoding" / OUTPUT_SUBDIR)
-    # One subfolder per alignment dimensionality, e.g. .../ncomp_5
-    out = (out / f"ncomp_{args.n_comp_align}").resolve()
+    # One subfolder per alignment dimensionality, e.g. .../ncomp_5;
+    # non-default iteration counts get their own folder, e.g. .../ncomp_20_iter300
+    sub = f"ncomp_{args.n_comp_align}"
+    if args.n_iter != N_ITER:
+        sub += f"_iter{args.n_iter}"
+    out = (out / sub).resolve()
     out.mkdir(parents=True, exist_ok=True)
     time_str = f"{DECODE_TW[0]:g}-{DECODE_TW[1]:g}s"
     direction_short = {"visual_to_auditory": "V2A", "auditory_to_visual": "A2V"}[direction]
@@ -132,7 +136,7 @@ def run_task_split(task_id, args):
     metadata = dict(task_id=task_id, roi=roi, source=source_name,
                     target=target_name, direction=direction, kernel=kernel,
                     condition=condition, n_source_trials=len(y_src),
-                    n_target_trials=len(y_tar), n_folds=N_FOLDS, n_iter=N_ITER,
+                    n_target_trials=len(y_tar), n_folds=N_FOLDS, n_iter=args.n_iter,
                     tar_in_train=TAR_IN_TRAIN, n_comp_align=args.n_comp_align,
                     n_comp_decode=N_COMP_DECODE, full_tw=str(FULL_TW),
                     align_tw=str(ALIGN_TW), decode_tw=str(DECODE_TW),
@@ -179,6 +183,8 @@ def main():
     parser.add_argument("--n-jobs", type=int, default=1, help="Parallel CV workers within one task")
     parser.add_argument("--n-comp-align", type=parse_n_comp, default=N_COMP_ALIGN,
                         help="Alignment PCA components: integer = number of PCs, float < 1 = variance fraction. Results go to an ncomp_<value> subfolder.")
+    parser.add_argument("--n-iter", type=int, default=N_ITER,
+                        help=f"Decoding iterations (default {N_ITER}). Non-default values add an _iter<N> suffix to the output subfolder.")
     args = parser.parse_args()
     if args.list:
         for i, task in enumerate(TASKS):
