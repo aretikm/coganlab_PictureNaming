@@ -8,6 +8,8 @@ by a mapping that saw it, and all source trials are still used for training.
 SLURM array task IDs enumerate ROI x direction x kernel x condition
 (run with --list to see the mapping and the number of tasks).
 
+Each iteration's score is the mean over N_SPLITS_PER_ITER CV/alignment splits.
+
 Results go to BIDS/derivatives/decoding/spatial_CCA_split (or
 $CCA_SPLIT_OUTPUT_DIR), so the original spatial_CCA results are untouched.
 
@@ -41,6 +43,9 @@ ALIGN_TW = (0.0, 1.0)
 DECODE_TW = (0.0, 1.0)
 N_FOLDS = 10
 N_ITER = 10  # default; override with --n-iter
+# Every iteration's score is the mean over this many independent CV/alignment
+# splits (same source draw), so single iterations aren't dominated by split luck.
+N_SPLITS_PER_ITER = 10
 TAR_IN_TRAIN = False
 N_COMP_ALIGN = 0.9  # default; override with --n-comp-align (int = n PCs, float < 1 = variance fraction)
 N_COMP_DECODE = 0.8
@@ -109,7 +114,7 @@ def run_task_split(task_id, args):
         DimRedReshape(PCA, n_components=N_COMP_DECODE),
         SVC(kernel=kernel, class_weight="balanced"),
     )
-    scores, y_preds, canon_corrs = aligned_decode_split(
+    scores, y_preds, canon_corrs, rep_scores = aligned_decode_split(
         X_tar, y_tar, X_src=[X_src], y_src=[y_src.copy()], aligner=AlignCCA,
         y_align_tar=y_tar, y_align_src=[y_src.copy()],
         full_tw=list(FULL_TW), align_tw=list(ALIGN_TW), decode_tw=list(DECODE_TW),
@@ -117,12 +122,13 @@ def run_task_split(task_id, args):
         tar_in_train=TAR_IN_TRAIN, n_comp_align=args.n_comp_align,
         n_comp_decode=N_COMP_DECODE, n_jobs=args.n_jobs,
         control=condition, random_seed=seed, n_align_folds=N_ALIGN_FOLDS,
+        n_reps=N_SPLITS_PER_ITER,
     )
 
     out = (Path(args.output_dir).expanduser() if args.output_dir
            else Path(args.root).expanduser() / "derivatives" / "decoding" / OUTPUT_SUBDIR)
     # One subfolder per alignment dimensionality, e.g. .../ncomp_5;
-    # non-default iteration counts get their own folder, e.g. .../ncomp_20_iter300
+    # non-default iteration counts get their own folder, e.g. .../ncomp_20_iter200
     sub = f"ncomp_{args.n_comp_align}"
     if args.n_iter != N_ITER:
         sub += f"_iter{args.n_iter}"
@@ -142,14 +148,19 @@ def run_task_split(task_id, args):
                     align_tw=str(ALIGN_TW), decode_tw=str(DECODE_TW),
                     use_suff=USE_SUFF, random_seed=seed,
                     fresh_control_each_iteration=(condition != "real"),
-                    align_split="crossfit", n_align_folds=N_ALIGN_FOLDS)
+                    align_split="crossfit", n_align_folds=N_ALIGN_FOLDS,
+                    n_splits_per_iter=N_SPLITS_PER_ITER)
+    # balanced_accuracy = mean over the N_SPLITS_PER_ITER splits of each iteration;
+    # split_sd = how much those splits disagreed
     score_df = pd.DataFrame([
-        {**metadata, "iteration": i, "balanced_accuracy": float(score)}
+        {**metadata, "iteration": i, "balanced_accuracy": float(score),
+         "split_sd": float(np.std(rep_scores[i - 1]))}
         for i, score in enumerate(scores, 1)
     ])
     # Keep predictions by target trial position, with true labels saved separately.
     pred_df = pd.DataFrame(y_preds, columns=[f"trial_{j:04d}" for j in range(len(y_tar))])
-    pred_df.insert(0, "iteration", np.arange(1, len(scores) + 1))
+    pred_df.insert(0, "split", np.tile(np.arange(1, N_SPLITS_PER_ITER + 1), len(scores)))
+    pred_df.insert(0, "iteration", np.repeat(np.arange(1, len(scores) + 1), N_SPLITS_PER_ITER))
     score_df.to_csv(out / f"{stem}_scores.csv", index=False)
     pred_df.to_csv(out / f"{stem}_predictions.csv", index=False)
     pd.DataFrame({"trial": np.arange(len(y_tar)), "true_label": y_tar}).to_csv(
@@ -184,8 +195,7 @@ def main():
     parser.add_argument("--n-comp-align", type=parse_n_comp, default=N_COMP_ALIGN,
                         help="Alignment PCA components: integer = number of PCs, float < 1 = variance fraction. Results go to an ncomp_<value> subfolder.")
     parser.add_argument("--n-iter", type=int, default=N_ITER,
-                        help=f"Decoding iterations (default {N_ITER}). Non-default values add an _iter<N> suffix to the output subfolder.")
-    args = parser.parse_args()
+                        help=f"Decoding iterations (default {N_ITER}). Non-default values add an _iter<N> suffix to the output subfolder.")    args = parser.parse_args()
     if args.list:
         for i, task in enumerate(TASKS):
             print(i, *task, sep="\t")

@@ -228,12 +228,25 @@ def aligned_decode_split(X_tar, y_tar, X_src, y_src, aligner,
                          full_tw=None, align_tw=None, decode_tw=None,
                          n_folds=10, n_iter=10, model=None, tar_in_train=True,
                          n_comp_align=0.9, n_comp_decode=0.8, n_jobs=-1,
-                         control="real", random_seed=42, n_align_folds=5):
+                         control="real", random_seed=42, n_align_folds=5,
+                         n_reps=1):
     """Copy of aligned_decode using crossPtDecoder_twSepAlignSplit.
 
     Requires source data and an aligner (the no-alignment / target-only paths
-    of aligned_decode are not included). Returns
-    (scores, y_pred_all, canon_corr_records).
+    of aligned_decode are not included).
+
+    n_reps (M): split repetitions per iteration. Each iteration draws its
+    source data ONCE (fresh noise / shuffle for controls), then runs M
+    independent target-CV + source-alignment splits on it; the iteration's
+    score is the mean balanced accuracy over the M splits. This averages out
+    split variability within each null draw, so control iterations and Real
+    are the same statistic (mean over M splits). n_reps=1 = original behavior.
+
+    Returns (scores, y_pred_all, canon_corr_records, rep_scores):
+        scores: (n_iter,) mean over reps
+        y_pred_all: (n_iter * n_reps, n_trials), row = (iteration, rep)
+        canon_corr_records: records for rep 1 only (keeps files small)
+        rep_scores: (n_iter, n_reps)
     """
     if full_tw is None:
         full_tw = [-1, 1]
@@ -264,9 +277,13 @@ def aligned_decode_split(X_tar, y_tar, X_src, y_src, aligner,
         raise ValueError("aligned_decode_split requires source data and an aligner")
     rng = np.random.default_rng(random_seed)
 
-    y_pred_all = np.empty((n_iter, len(y_tar)), dtype=y_tar.dtype)
+    if n_reps < 1:
+        raise ValueError("n_reps must be >= 1")
+    y_pred_all = np.empty((n_iter, n_reps, len(y_tar)), dtype=y_tar.dtype)
+    rep_scores = np.zeros((n_iter, n_reps))
     scores = np.zeros(n_iter)
-    # Long-format records: one per (iteration, fold, source, align fold, component).
+    # Long-format records: one per (iteration, fold, source, align fold, component),
+    # from the first split repetition only.
     canon_corr_records = []
 
     for i in tqdm(range(n_iter), desc='Decoding iterations'):
@@ -289,17 +306,25 @@ def aligned_decode_split(X_tar, y_tar, X_src, y_src, aligner,
             tar_in_train=tar_in_train, n_comp=n_comp_align,
             n_align_folds=n_align_folds)
 
-        splits = list(cv.split(X_tar, y_tar))
-        # A different source alignment split for every target CV fold.
-        split_seeds = rng.integers(0, 2**31 - 1, size=len(splits))
+        # M split repetitions on the SAME source draw; all (rep, fold) jobs
+        # run in one parallel batch.
+        tasks = []
+        for rep in range(n_reps):
+            splits = list(cv.split(X_tar, y_tar))
+            # A different source alignment split for every target CV fold.
+            split_seeds = rng.integers(0, 2**31 - 1, size=len(splits))
+            tasks += [(rep, fold, train_idx, test_idx, int(seed))
+                      for fold, ((train_idx, test_idx), seed)
+                      in enumerate(zip(splits, split_seeds))]
         results = Parallel(n_jobs=n_jobs)(
             delayed(run_fold_split)(train_idx, test_idx, X_tar, y_tar,
-                                    y_align_tar, clone(iter_model), int(seed))
-            for (train_idx, test_idx), seed in zip(splits, split_seeds))
+                                    y_align_tar, clone(iter_model), seed)
+            for _, _, train_idx, test_idx, seed in tasks)
 
-        y_pred_iter = np.empty(len(y_tar), dtype=y_tar.dtype)
-        for fold, (test_idx, y_pred, fold_ccs) in enumerate(results):
-            y_pred_iter[test_idx] = y_pred
+        for (rep, fold, _, _, _), (test_idx, y_pred, fold_ccs) in zip(tasks, results):
+            y_pred_all[i, rep, test_idx] = y_pred
+            if rep != 0:
+                continue
             for src_idx, align_fold, ccs in fold_ccs:
                 for comp, cc in enumerate(ccs):
                     canon_corr_records.append(dict(
@@ -316,9 +341,13 @@ def aligned_decode_split(X_tar, y_tar, X_src, y_src, aligner,
                         f'mean={np.mean(iter_ccs):.3f}, '
                         f'mean top-3={np.mean(top):.3f}')
 
-        scores[i] = balanced_accuracy_score(y_tar, y_pred_iter)
+        rep_scores[i] = [balanced_accuracy_score(y_tar, y_pred_all[i, r])
+                         for r in range(n_reps)]
+        scores[i] = rep_scores[i].mean()
+        rep_msg = (f' (mean of {n_reps} splits, SD={rep_scores[i].std():.4f})'
+                   if n_reps > 1 else '')
         logger.info(f'Iteration {i + 1}/{n_iter} - '
-                    f'balanced accuracy: {scores[i]:.4f}')
-        y_pred_all[i, :] = y_pred_iter
+                    f'balanced accuracy: {scores[i]:.4f}{rep_msg}')
 
-    return scores, y_pred_all, canon_corr_records
+    return (scores, y_pred_all.reshape(n_iter * n_reps, len(y_tar)),
+            canon_corr_records, rep_scores)
