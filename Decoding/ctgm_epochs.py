@@ -388,19 +388,21 @@ def plot_roi_overview(roi, cmap='viridis', vmin=0.25, vmax=None, sig=True,
           for e in epoch_pairs for p in pairs}
     vmax = vmax if vmax is not None else max(float(d['scores'].max()) for d in ds.values())
     fig, axes = plt.subplots(len(epoch_pairs), len(pairs),
-                             figsize=(3.2 * len(pairs), 2.8 * len(epoch_pairs)),
-                             squeeze=False)
+                             figsize=(3.4 * len(pairs) + 1.5, 3.1 * len(epoch_pairs)),
+                             squeeze=False, layout='constrained')
     for r, e in enumerate(epoch_pairs):
         for c, p in enumerate(pairs):
             ax = axes[r, c]
             im = _show(ax, ds[(e, p)], cmap, vmin, vmax, sig, sig_alpha)
-            if r == 0:
-                ax.set_title(f'{p[0]} → {p[1]}')
+            ax.set_title(f'{e[0]} → {e[1]}   |   {p[0]} → {p[1]}', fontsize=9)
+            ax.set_xlabel(f'test {e[1]}: time from {EPOCH_XLABEL[e[1]]} (s)', fontsize=8)
             if c == 0:
-                ax.set_ylabel(f'train {e[0]} (s)')
-            ax.set_xlabel(f'test {e[1]} (s)', fontsize=8)
-    fig.colorbar(im, ax=axes, label='Decoding accuracy', shrink=0.6)
-    fig.suptitle(f'{roi} (window {window} samples)')
+                ax.set_ylabel(f'train {e[0]}: time from\n{EPOCH_XLABEL[e[0]]} (s)', fontsize=8)
+            ax.tick_params(labelsize=7)
+    fig.colorbar(im, ax=axes, label='Decoding accuracy (chance 0.25)', shrink=0.5)
+    fig.suptitle(f'{roi} (window {window} samples)\n'
+                 'rows: train epoch → test epoch;  columns: train modality → test modality',
+                 fontsize=11)
     return fig
 
 
